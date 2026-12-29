@@ -1,0 +1,208 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import type { UpgradeId } from '../config';
+import { clamp, smooth, type V3 } from '../core/math';
+import { Rng, noise2 } from '../core/rng';
+import { pieceBoxes } from '../sim/chute';
+import { nearest, onRoad } from '../sim/maps/roads';
+import type { MapDef, ObstacleDef, PieceDef, Road } from '../sim/maps/types';
+import { terrainMesh, type TerrainMesh } from '../sim/terrain';
+import type { View } from '../sim/types';
+import { MODELS, make, merge, solid, type Inst } from './models';
+import { MAT, U, paint, uber } from './uber';
+
+const M4 = THREE.Matrix4, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = (x = 0, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
+export const mat4 = (p: THREE.Vector3 | V3, q = Q(), s: number | THREE.Vector3 = 1) => new M4().compose(Array.isArray(p) ? V(...p) : p, q, typeof s === 'number' ? V(s, s, s) : s);
+const boxes = new Map<string, THREE.BufferGeometry>();
+/** Brett mit weichen Kanten */
+export function plank(w: number, h: number, l: number, mat: string, ao = 1, r = 0.35, seg = 2) {
+  const k = `${w.toFixed(2)}|${h.toFixed(2)}|${l.toFixed(2)}|${mat}|${ao}|${r}|${seg}`; let g = boxes.get(k);
+  if (!g) { g = paint(new RoundedBoxGeometry(w, h, l, seg, Math.min(w, h, l) * r) as unknown as THREE.BufferGeometry, mat, (_x, y) => ao * (0.8 + 0.2 * clamp(y / h + 0.5, 0, 1))); boxes.set(k, g); }
+  return g;
+}
+export function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: string, seg = 9, ao = 0.9) {
+  const d = b.clone().sub(a), L = d.length(), g = paint(new THREE.CapsuleGeometry(r, Math.max(0.01, L - r), 3, seg), mat, ao);
+  return { g, m: new M4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()), V(1, 1, 1)) };
+}
+function strip(r: Road, a: number, la: number, b: number, lb: number, mat: string, from = 0, to = r.length, ao = 1) {
+  const S = r.samples.filter((s) => s.s >= from - 0.01 && s.s <= to + 0.01), n = S.length, P = new Float32Array(n * 6), I = new Uint32Array(Math.max(0, n - 1) * 6);
+  S.forEach((s, i) => { P.set([s.p[0] + s.n[0] * a, s.p[1] + la, s.p[2] + s.n[2] * a, s.p[0] + s.n[0] * b, s.p[1] + lb, s.p[2] + s.n[2] * b], i * 6); if (i < n - 1) { const k = i * 2; I.set([k, k + 1, k + 2, k + 2, k + 1, k + 3], i * 6); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeVertexNormals(); return paint(g, mat, ao);
+}
+export const mesh = (g: THREE.BufferGeometry, cast = true, o = {}) => { const m = new THREE.Mesh(g, uber(o)); m.castShadow = cast; m.receiveShadow = true; return m; };
+
+/** Höhe und Bewuchs aus dem Geländegitter, schnell genug für Partikel und Gras */
+export class Ground {
+  t: TerrainMesh; green: Float32Array;
+  constructor(readonly m: MapDef) { this.t = terrainMesh(m); this.green = new Float32Array(this.t.xs.length * this.t.zs.length); }
+  private cell(a: number[], v: number) { let lo = 0, hi = a.length - 2; while (lo < hi) { const k = (lo + hi + 1) >> 1; if (a[k] <= v) lo = k; else hi = k - 1; } return lo; }
+  at(x: number, z: number): { y: number; g: number } {
+    const { xs, zs, pos } = this.t, i = this.cell(xs, x), j = this.cell(zs, z), n = xs.length, u = clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1), v = clamp((z - zs[j]) / (zs[j + 1] - zs[j]), 0, 1), k = j * n + i;
+    const f = (g: (q: number) => number) => g(k) * (1 - u) * (1 - v) + g(k + 1) * u * (1 - v) + g(k + n) * (1 - u) * v + g(k + n + 1) * u * v;
+    return { y: f((q) => pos[q * 3 + 1]), g: f((q) => this.green[q]) };
+  }
+  /** Boden inklusive Fahrbahn */
+  floor(x: number, z: number, y = 99) { let h = this.at(x, z).y; for (const r of this.m.roads) { const n = nearest(r, x, z); if (n.d < r.w + 0.6 && n.y > h && n.y < y + 1.2) h = n.y; } for (const b of this.m.boxes ?? []) { const c = Math.cos(b.yaw ?? 0), s = Math.sin(b.yaw ?? 0), dx = x - b.p[0], dz = z - b.p[2]; if (Math.abs(dx * c - dz * s) < b.s[0] && Math.abs(dx * s + dz * c) < b.s[2]) { const t = b.p[1] + b.s[1]; if (t > h && t < y + 1.2) h = t; } } return h; }
+}
+
+interface PieceVis { def: PieceDef; root: THREE.Group; halves: THREE.Object3D[]; ghost: THREE.Object3D | null; legs: THREE.Object3D | null; stub: THREE.Object3D | null; state: number; pop: number }
+const ASSET: Record<string, string> = { bank: 'bank', mill: 'mill', barrel: 'barrel', silo: 'silo', bale: 'bale', cart: 'cart', logs: 'logs', milk: 'milk', hazard: 'hazard', fence: 'fence', crate: 'crate', cone: 'kegel', barrier: 'schranke' };
+
+export class Land {
+  root = new THREE.Group(); ground: Ground; pieces = new Map<string, PieceVis>(); free = new Map<string, THREE.Object3D>(); obs = new Map<string, THREE.Object3D[]>(); stubs = new Map<string, THREE.Object3D[]>(); gone = new Set<string>();
+  vault: Inst | null = null; vault2: Inst | null = null; lever: Inst | null = null; divert: Inst | null = null; mascot: Inst | null = null; crow: Inst | null = null; wheel: THREE.Object3D | null = null; flags: THREE.Object3D[] = []; water: THREE.Mesh | null = null; bridge: { a: THREE.Object3D; b: THREE.Object3D; yaw: number } | null = null; bridgeK = 0; crowHat = { t: -1, done: false }; blocks = new THREE.Group();
+  grass: Grass | null = null; sign: THREE.Object3D | null = null; seed = 0;
+  constructor(readonly m: MapDef, readonly up: UpgradeId[], quality: number) {
+    this.ground = new Ground(m); this.terrain(); this.roads(); this.obstacles(); this.props(); for (const p of m.pieces) this.pieces.set(p.id, this.piece(p));
+    if (m.id !== 'home') this.stationsHeist(); if (quality > 0 && !m.city) { this.grass = new Grass(this.ground, quality); this.root.add(this.grass.root); } this.root.add(this.blocks);
+  }
+  private terrain() {
+    const { pos, idx, xs, zs } = this.ground.t, m = this.m, n = xs.length * zs.length, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
+    const am = new Uint8Array(n * 2), tw = new Float32Array(n * 4), nor = g.getAttribute('normal'), near = m.roads.filter((r) => !r.deck);
+    for (let i = 0; i < n; i++) {
+      const x = pos[i * 3], z = pos[i * 3 + 2], s = m.ground(x, z), ny = nor.getY(i); let rd = 99; for (const r of near) { const b = r.samples; if (Math.abs(b[0].p[0] - x) > 260) continue; rd = Math.min(rd, nearest(r, x, z).d - r.w); }
+      const soil = Math.max(m.soil?.(x, z) ?? 0, 1 - smooth(0.4, 1.9, rd)), bed = s === 'riverbed' ? 1 : 0; am[i * 2] = 255; am[i * 2 + 1] = MAT[m.city ? 'concrete' : 'ground']; tw.set([0, soil, bed, 0], i * 4);
+      this.ground.green[i] = bed || rd < 0.9 || ny < 0.8 ? 0 : clamp(1 - soil * 1.3, 0, 1) * smooth(0.9, 2.2, rd);
+    }
+    // weiche Verdeckung in Mulden
+    const nx = xs.length; for (let j = 1; j < zs.length - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = j * nx + i, y = pos[k * 3 + 1]; let up = 0; for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const q = clamp(j + b, 0, zs.length - 1) * nx + clamp(i + a, 0, nx - 1), d = Math.hypot(pos[q * 3] - pos[k * 3], pos[q * 3 + 2] - pos[k * 3 + 2]); up += clamp((pos[q * 3 + 1] - y) / d, 0, 1); } am[k * 2] = Math.round(255 * clamp(1 - up * 0.13, 0.35, 1)); }
+    g.setAttribute('am', new THREE.BufferAttribute(am, 2)); g.setAttribute('tw', new THREE.BufferAttribute(tw, 4)); const t = mesh(g, true, { terrain: true, fine: true }); this.root.add(t);
+  }
+  private roads() {
+    const flat: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = [], rnd = new Rng(3);
+    for (const r of this.m.roads) {
+      const open = !r.needs || this.up.includes(r.needs);
+      if (r.deck) { this.deck(r, open, rnd); continue; }
+      if (!open) continue;
+      const mt = r.surface === 'road' ? 'road' : r.surface === 'concrete' ? 'concrete' : 'soil', sh = this.m.city ? 'kerb' : 'shoulder';
+      flat.push({ g: strip(r, -r.w, 0, r.w, 0, mt) });
+      for (const s of [-1, 1]) { const a = strip(r, s < 0 ? -r.w - 0.55 : r.w, s < 0 ? -0.05 : 0, s < 0 ? -r.w : r.w + 0.55, s < 0 ? 0 : -0.05, sh), b = strip(r, s < 0 ? -r.w - 1.2 : r.w + 0.55, s < 0 ? -0.42 : -0.05, s < 0 ? -r.w - 0.55 : r.w + 1.2, s < 0 ? -0.05 : -0.42, sh, 0, r.length, 0.85); flat.push({ g: a }, { g: b }); }
+      if (r.surface === 'road' && r.paint !== 'none') for (let s = 3; s < r.length - 3; s += 5) flat.push({ g: strip(r, -0.075, 0.014, 0.075, 0.014, 'post', s, s + 2.2) });
+      if (r.surface !== 'road' && r.surface !== 'concrete') for (const o of [-0.95, 0.95]) flat.push({ g: strip(r, o - 0.26, 0.012, o + 0.26, 0.012, 'shoulder') });
+    }
+    if (flat.length) { const m = mesh(merge(flat), false, { fine: true }); this.root.add(m); }
+    if (this.m.water) { const g = this.waterGeo(this.m.water.pts, this.m.water.y); this.water = mesh(g, false); this.water.visible = this.up.includes('mill'); this.root.add(this.water); }
+    for (const b of this.m.boxes ?? []) { const o = new THREE.Mesh(paint(new RoundedBoxGeometry(b.s[0] * 2, b.s[1] * 2, b.s[2] * 2, 2, 0.08) as unknown as THREE.BufferGeometry, b.surface === 'road' ? 'road' : b.surface === 'wood' ? 'plank' : 'concrete', (_x, y) => (y > 0 ? 1 : 0.6)), uber()); o.position.set(...b.p); o.rotation.y = b.yaw ?? 0; o.castShadow = o.receiveShadow = true; this.root.add(o); }
+  }
+  private waterGeo(pts: [number, number, number][], y: number) { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => V(x, y, z))), n = 90, P: number[] = [], I: number[] = []; for (let i = 0; i <= n; i++) { const p = c.getPoint(i / n), t = c.getTangent(i / n), f = (i / n) * (pts.length - 1), k = Math.min(pts.length - 2, Math.floor(f)), w = pts[k][2] + (pts[k + 1][2] - pts[k][2]) * (f - k); for (const s of [-1, 1]) P.push(p.x - t.z * s * w * 0.86, y, p.z + t.x * s * w * 0.86); if (i < n) { const a = i * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); g.computeVertexNormals(); if (g.getAttribute('normal').getY(0) < 0) { for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]]; g.setIndex(I); g.computeVertexNormals(); } return paint(g, 'water'); }
+  /** Holzbrücke aus einzelnen Bohlen, Trägern und Stützen */
+  private deck(r: Road, open: boolean, rnd: Rng) {
+    if (r.surface !== 'wood') { this.root.add(mesh(merge([{ g: strip(r, -r.w, 0, r.w, 0, 'concrete') }, { g: strip(r, r.w, -0.45, -r.w, -0.45, 'concrete', 0, r.length, 0.5) }, { g: strip(r, -r.w, -0.45, -r.w, 0, 'concrete') }, { g: strip(r, r.w, 0, r.w, -0.45, 'concrete') }]), true, { fine: true })); return; }
+    const parts = [[], []] as { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[][], under: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = [], half = r.length / 2, split = r.needs === 'mill';
+    for (let s = 0.2; s < r.length; ) { const w = rnd.range(0.4, 0.54), q = onRoad(r, s + w / 2), k = split && s > half ? 1 : 0; parts[k].push({ g: plank(2 * r.w + (Math.round(rnd.range(-1, 3)) * 0.12), 0.17, Math.round(w * 0.94 * 20) / 20, rnd.next() > 0.4 ? 'plank' : 'plank2', 1, 0.28), m: mat4([q.p[0], q.p[1] - 0.085 + rnd.range(-0.014, 0.01), q.p[2]], Q(-Math.asin(q.t[1]), q.yaw + rnd.range(-0.02, 0.02), rnd.range(-0.006, 0.006))) }); s += w; }
+    for (const o of [-0.7, 0.7]) for (let s = 0; s < r.length - 1; s += 3) { const a = onRoad(r, s, o * r.w, -0.33), b = onRoad(r, Math.min(r.length, s + 3.1), o * r.w, -0.33), c = rod(V(...a.p), V(...b.p), 0.16, 'rail'); (split ? parts[s > half ? 1 : 0] : under).push(c); }
+    if (!split) for (let s = 3; s < r.length - 2; s += 5.2) for (const o of [-1, 1]) { const a = onRoad(r, s, o * r.w * 0.72, -0.3), b = onRoad(r, s, o * r.w * 0.95), y = this.m.height(b.p[0], b.p[2]) - 0.4; if (y > a.p[1] - 0.6) continue; under.push(rod(V(...a.p), V(b.p[0], y, b.p[2]), 0.2, 'rail')); if (o > 0) { const c = onRoad(r, s, -r.w * 0.8), k = (a.p[1] + y) / 2; under.push(rod(V(b.p[0], k + 0.6, b.p[2]), V(c.p[0], k - 0.7, c.p[2]), 0.11, 'rail')); } }
+    if (!split) { this.root.add(mesh(merge([...parts[0], ...under]), true, { fine: true })); return; }
+    const mk = (k: 0 | 1) => { const e = onRoad(r, k ? r.length : 0), g = new THREE.Group(), o = mesh(merge(parts[k]), true, { fine: true }); g.position.set(...e.p); o.position.set(-e.p[0], -e.p[1], -e.p[2]); g.rotation.order = 'YXZ'; const inner = new THREE.Group(); inner.add(o); g.add(inner); g.userData = { t: V(...e.t).multiplyScalar(k ? 1 : -1) }; this.root.add(g); return g; };
+    this.bridge = { a: mk(0), b: mk(1), yaw: 0 }; this.bridgeK = open ? 1 : 0; this.setBridge(this.bridgeK);
+  }
+  /** 0 hochgeklappt, 1 befahrbar */
+  setBridge(k: number) { if (!this.bridge) return; for (const g of [this.bridge.a, this.bridge.b]) { const t = g.userData.t as THREE.Vector3, ax = V(-t.z, 0, t.x).normalize(); g.quaternion.setFromAxisAngle(ax, -(1 - k) * 1.22); } }
+  private obstacles() {
+    const inst = new Map<string, { m: THREE.Matrix4; id: string; src: string }[]>();
+    for (const o of this.m.obstacles) {
+      if (o.hidden || o.kind === 'rail' || o.kind === 'railgap') { if (o.kind.startsWith('rail')) { const k = o.source ? `src:${o.source}` : 'rail'; (inst.get(k) ?? inst.set(k, []).get(k)!).push({ m: mat4(o.p, Q(0, o.yaw ?? 0)), id: o.id, src: o.source ?? '' }); } continue; }
+      if (o.dynamic === 'sign') { this.makeSign(o); continue; }
+      const a = o.asset ?? ASSET[o.kind]; if (!a || !MODELS[a]) continue; const g = make(a, { fine: true }), y = o.shape === 'box' ? o.p[1] - o.s[1] : o.p[1]; g.position.set(o.p[0], y, o.p[2]); g.rotation.y = o.yaw ?? 0; g.scale.setScalar(o.scale ?? 1);
+      if (o.group) { g.visible = false; g.userData.group = o.group; this.blocks.add(g); (this.obs.get(o.id) ?? this.obs.set(o.id, []).get(o.id)!).push(g); continue; }
+      if (a === 'mill') this.wheel = g.parts.rad; (this.obs.get(o.source ?? o.id) ?? this.obs.set(o.source ?? o.id, []).get(o.source ?? o.id)!).push(g); this.root.add(g);
+      if (o.source && MODELS[o.kind === 'fence' ? 'fencebit' : 'stump'] && o.kind === 'fence') { const s = make('fencebit'); s.position.copy(g.position); s.rotation.y = g.rotation.y; s.visible = false; this.root.add(s); this.stubs.set(o.source, [s]); }
+    }
+    for (const [k, l] of inst) {
+      const add = (asset: string) => { const im = new THREE.InstancedMesh(solid(asset), uber({ fine: true }), l.length); l.forEach((x, i) => im.setMatrixAt(i, x.m)); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); this.root.add(im); return im; };
+      const im = add('rail'); if (k.startsWith('src:')) { const id = k.slice(4), st = add('railstub'); st.visible = false; this.obs.set(id, [im]); this.stubs.set(id, [st]); }
+    }
+    if (this.m.id !== 'home') { const t = make('tor', { fine: true }), g = this.m.gate; t.position.set(...g.p); t.position.y = this.m.height(g.p[0], g.p[2]); t.rotation.y = g.yaw; this.root.add(t); for (const s of [-1, 1]) { const f = make('feder'); f.position.set(g.p[0] + Math.cos(g.yaw) * s * 6.4, g.p[1] - 0.1, g.p[2] - Math.sin(g.yaw) * s * 6.4); this.flags.push(f.parts.tuch); this.root.add(f); } }
+  }
+  private makeSign(o: ObstacleDef) { const g = new THREE.Group(), p = mesh(plank(o.s[0] * 2, o.s[1] * 1.1, o.s[2] * 2, 'bank2', 1, 0.45)), f = mesh(plank(o.s[0] * 1.7, o.s[1] * 0.7, o.s[2] * 2 + 0.06, 'mail', 1, 0.4)); p.position.y = f.position.y = o.s[1] * 0.35; const post = rod(V(0, -o.s[1], 0), V(0, o.s[1], 0), 0.14, 'steel'), pm = mesh(post.g); pm.applyMatrix4(post.m); g.add(p, f, pm); g.position.set(...o.p); this.sign = g; this.root.add(g); }
+  private props() {
+    const T = 56, by = new Map<string, THREE.Matrix4[]>();
+    for (const p of this.m.props) {
+      if (p.asset === 'mascot' || p.asset === 'scarecrow') { const g = make(p.asset, { fine: true }); g.position.set(...p.p); g.rotation.y = p.yaw + Math.PI; g.scale.setScalar(p.s); this.root.add(g); if (p.asset === 'mascot') this.mascot = g; else this.crow = g; continue; }
+      const k = `${p.asset}|${Math.floor(p.p[0] / T)}|${Math.floor(p.p[2] / T)}`; (by.get(k) ?? by.set(k, []).get(k)!).push(mat4(p.p, Q(0, p.yaw), p.s));
+    }
+    for (const [k, l] of by) { const a = k.split('|')[0], plant = /^(pine|puff|corn|bush)/.test(a), im = new THREE.InstancedMesh(solid(a), uber({ sway: plant, vary: true }), l.length); l.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); this.root.add(im); }
+  }
+  private stationsHeist() {
+    const m = this.m, put = (n: string, p: V3, yaw: number, s = 1) => { const g = make(n, { fine: true }); g.position.set(...p); g.rotation.y = yaw; g.scale.setScalar(s); this.root.add(g); return g; };
+    this.vault = put('tresor', m.vault.p, m.vault.yaw - Math.PI, 1.05); this.vault2 = put('tresor2', m.vault2.p, m.vault2.yaw - Math.PI, 0.92);
+    const g = this.ground; this.lever = put('hebel', [m.lever.p[0], g.floor(m.lever.p[0], m.lever.p[2]), m.lever.p[2]], Math.PI * 0.85); this.divert = put('weiche', [m.diverter.p[0], g.floor(m.diverter.p[0], m.diverter.p[2]), m.diverter.p[2]], 0);
+  }
+  // ---------------------------------------------------------------- Rinnen
+  private boards(d: PieceDef, half: 0 | 1 | 2) {
+    const out: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = [], rnd = new Rng(d.id.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0);
+    for (const b of pieceBoxes(d)) {
+      const q = new THREE.Quaternion(...b.q), L = b.h[2] * 2, at = (x: number, y: number, z: number) => V(x, y, z).applyQuaternion(q).add(V(...b.p));
+      const z0 = half === 2 ? 0 : -L / 2, z1 = half === 1 ? 0 : L / 2, len = z1 - z0; // vorn ist -z
+      if (d.mat === 'earth') { if (b.part === 'floor') out.push({ g: plank(b.h[0] * 2 + 0.1, 0.16, len, 'soil', 0.85, 0.4), m: mat4(at(0, -0.02, (z0 + z1) / 2), q) }); else { const n = Math.max(2, Math.round(len / 0.55)); for (let i = 0; i < n; i++) { const r = rnd.range(0.26, 0.36), g = paint(new THREE.SphereGeometry(1, 12, 8), 'soil', (_x, y) => 0.65 + 0.35 * y); out.push({ g, m: mat4(at((b.part === 'left' ? -1 : 1) * 0.2, -b.h[1] + b.h[1] * 1.05, z0 + ((i + 0.5) * len) / n), q, V(r, b.h[1] * 1.25, (len / n) * 0.85)) }); } } continue; }
+      if (d.mat === 'concrete' || d.mat === 'pipe') { const mm = d.mat === 'pipe' ? 'steel' : 'concrete'; out.push({ g: plank(b.h[0] * 2 + 0.03, b.h[1] * 2 + 0.03, len, mm, b.part === 'floor' ? 0.8 : 1, 0.45), m: mat4(at(0, 0, (z0 + z1) / 2), q) }); continue; }
+      if (b.part === 'floor') { const n = Math.max(1, Math.round(len / 0.5)); for (let i = 0; i < n; i++) out.push({ g: plank(b.h[0] * 2 + (rnd.int(3) * 0.06), 0.12, Math.round((len / n) * 0.96 * 50) / 50, i % 2 ? 'plank' : 'plank2', 0.95, 0.3), m: mat4(at(rnd.range(-0.03, 0.03), 0.05 - 0.06 + rnd.range(-0.012, 0.004), z0 + ((i + 0.5) * len) / n), q.clone().multiply(Q(rnd.range(-0.02, 0.02), rnd.range(-0.04, 0.04), 0))) }); }
+      else if (b.part === 'end') out.push(...[0, 1, 2].map((i) => ({ g: plank(b.h[0] * 2 + 0.1 - i * 0.08, (b.h[1] * 2) / 3 - 0.02, 0.11, i % 2 ? 'plank' : 'rail', 1, 0.35), m: mat4(at(rnd.range(-0.03, 0.03), -b.h[1] + ((i + 0.5) * b.h[1] * 2) / 3, 0), q.clone().multiply(Q(0, 0, rnd.range(-0.04, 0.04)))) })));
+      else { const rows = b.h[1] > 0.36 ? 2 : 1, hh = (b.h[1] * 2) / rows; for (let i = 0; i < rows; i++) out.push({ g: plank(0.11, hh - 0.02, len + 0.1, d.mat === 'board' ? (i ? 'plank2' : 'plank') : i ? 'plank2' : 'rail', 1, 0.35), m: mat4(at(rnd.range(-0.012, 0.012), -b.h[1] + (i + 0.5) * hh, (z0 + z1) / 2), q.clone().multiply(Q(rnd.range(-0.012, 0.012), rnd.range(-0.008, 0.008), rnd.range(-0.05, 0.05)))) }); const s = b.part === 'left' ? -1 : 1; for (const z of [z0 + 0.25, z1 - 0.25]) out.push({ g: plank(0.09, b.h[1] * 2 + 0.16, 0.13, 'rail', 1, 0.35), m: mat4(at(s * 0.09, 0, z), q) }); }
+    }
+    return out;
+  }
+  private legsFor(d: PieceDef) {
+    if (!d.floor || d.mat === 'earth' || d.mat === 'pipe') return null; const out: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = [], a = V(...d.a), b = V(...d.b), L = a.distanceTo(b), f = b.clone().sub(a).normalize(), r = V(-f.z, 0, f.x).normalize(), n = Math.max(1, Math.round(L / 2.4));
+    for (let i = 0; i <= n; i++) { if (i === n && L < 3) continue; const p = a.clone().addScaledVector(f, clamp((i * L) / n, 0.35, L - 0.35)); const ends: THREE.Vector3[] = []; for (const s of [-1, 1]) { const t = p.clone().addScaledVector(r, s * (d.w / 2 - 0.05)); t.y -= 0.12; const e = t.clone().addScaledVector(r, s * 0.18); e.y = this.m.height(e.x, e.z) - 0.25; if (t.y - e.y < 0.3) continue; out.push(rod(t, e, 0.095, 'rail', 8)); ends.push(t, e); } if (ends.length === 4 && ends[0].y - ends[1].y > 1.3) out.push(rod(ends[0].clone().lerp(ends[1], 0.2), ends[2].clone().lerp(ends[3], 0.8), 0.06, 'plank2', 7)); }
+    return out.length ? mesh(merge(out)) : null;
+  }
+  private piece(d: PieceDef): PieceVis {
+    const root = new THREE.Group(), v: PieceVis = { def: d, root, halves: [], ghost: null, legs: this.legsFor(d), stub: null, state: -1, pop: 1 }; this.root.add(root);
+    const support = d.slot?.kind === 'support';
+    if (support) { const a = V(...d.a), b = V(...d.b), m = a.clone().add(b).multiplyScalar(0.5), f = b.clone().sub(a).normalize(), r = V(-f.z, 0, f.x), l: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = []; for (const s of [-1, 1]) { const e = m.clone().addScaledVector(r, s * 0.95); e.y = this.m.height(e.x, e.z) - 0.2; l.push(rod(m.clone().addScaledVector(r, s * 0.35).setY(m.y - 0.14), e, 0.13, 'plank')); } l.push({ g: plank(1.9, 0.16, 0.3, 'plank2'), m: mat4([m.x, m.y - 0.13, m.z], Q(0, Math.atan2(-f.x, -f.z), 0)) }); const o = mesh(merge(l)); root.add(o); v.halves = [o]; }
+    else if (d.weak) for (const h of [1, 2] as const) { const g = new THREE.Group(), e = h === 1 ? d.b : d.a; g.position.set(...e); const o = mesh(merge(this.boards(d, h)), true, { fine: true }); o.position.set(-e[0], -e[1], -e[2]); g.add(o); root.add(g); v.halves.push(g); }
+    else { const l = this.boards(d, 0); if (l.length) { const o = mesh(merge(l), true, { fine: true }); root.add(o); v.halves = [o]; } }
+    if (d.slot && v.halves[0]) { const gh = new THREE.Mesh((v.halves[0] as THREE.Mesh).geometry.clone(), uber({ ghost: true })); const a = (gh.geometry.getAttribute('am') as THREE.BufferAttribute).clone(); for (let i = 0; i < a.count; i++) { a.setX(i, 255); a.setY(i, MAT.ghost); } gh.geometry.setAttribute('am', a); gh.renderOrder = 3; root.add(gh); v.ghost = gh; if (d.slot.kind === 'wall' || d.slot.kind === 'floor') { const l: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = [], f = V(...d.b).sub(V(...d.a)).normalize(), r = V(-f.z, 0, f.x).normalize(); for (const e of [d.a, d.b]) { const p = V(...e).addScaledVector(r, d.w / 2); l.push({ g: plank(0.16, 0.34, 0.2, 'bite'), m: mat4(p.clone().setY(p.y + 0.12), Q(0.2, Math.atan2(-f.x, -f.z), 0.15)) }); } v.stub = mesh(merge(l)); root.add(v.stub); } }
+    if (v.legs) root.add(v.legs); return v;
+  }
+  private freePiece(d: PieceDef) { const g = new THREE.Group(), l = this.boards(d, 0); if (l.length) g.add(mesh(merge(l), true)); const e = this.legsFor(d); if (e) g.add(e); this.root.add(g); return g; }
+
+  // ---------------------------------------------------------------- laufend
+  update(v: View, dt: number, t: number, cam: THREE.Vector3, truck: THREE.Vector3, wind: number) {
+    const act = v.phase === 'prep' || v.phase === 'flow';
+    for (const [id, p] of this.pieces) {
+      const link = p.def.link, s = v.slots[link ?? id], st = s ? (link && s[0] === 2 ? 0 : s[0]) : 1, built = st === 1; if (st !== p.state) { if (p.state >= 0 && built) p.pop = 0; p.state = st; }
+      p.pop = Math.min(1, p.pop + dt * 3.2); const pop = p.pop >= 1 ? 1 : 1 + Math.sin(p.pop * 9) * (1 - p.pop) * 0.22 - (1 - p.pop) ** 3; const hold = !!s && !built && s[3] === 1;
+      for (const h of p.halves) { h.visible = built || (st === 2 && p.halves.length === 2); }
+      if (p.halves.length === 1 && p.def.slot) { const h = p.halves[0]; h.scale.setScalar(1); if (pop !== 1) { const m = p.def; h.position.set(0, (pop - 1) * 0.8, 0); void m; } else h.position.set(0, 0, 0); }
+      if (p.halves.length === 2) { const bend = s?.[2] ?? 0, f = V(...p.def.b).sub(V(...p.def.a)).normalize(), ax = V(-f.z, 0, f.x), sh = built && bend > 0.02 ? Math.sin(t * 38) * bend * 0.022 : 0, wob = v.coinState === 'roll' && built && v.slots[p.def.weak!]?.[0] !== 1 ? Math.sin(t * 26) * 0.02 : 0, an = st === 2 ? 1.05 : bend * 0.16 + sh + wob; p.halves[0].quaternion.setFromAxisAngle(ax, an); p.halves[1].quaternion.setFromAxisAngle(ax, -an); }
+      if (p.legs) p.legs.visible = built || p.def.floor === true && !p.def.slot; if (p.stub) p.stub.visible = !built;
+      if (p.ghost) { const need = act && !built && !hold && p.def.slot!.route === v.route && (p.def.slot!.needed || st === 2); p.ghost.visible = need; if (need) p.ghost.scale.setScalar(1), (p.ghost as THREE.Mesh).position.y = 0.03 + Math.sin(t * 3.4) * 0.03; }
+    }
+    const keep = new Set<string>(); for (const d of v.free) { keep.add(d.id); if (!this.free.has(d.id)) this.free.set(d.id, this.freePiece(d)); } for (const [id, o] of this.free) if (!keep.has(id)) { this.root.remove(o); this.free.delete(id); }
+    for (const [id, n] of Object.entries(v.sources)) { const g = n >= 1, l = this.obs.get(id); if (!l) continue; for (const o of l) o.visible = !g; for (const o of this.stubs.get(id) ?? []) o.visible = g; }
+    if (this.vault) { this.vault.parts.tuer.rotation.y = -ease(v.vaultOpen) * 2.05; const bulge = v.phase === 'flow' && v.vaultOpen < 1 ? 1 + Math.sin(t * 60) * 0.02 : 1; this.vault.parts.tuer.scale.set(bulge, bulge, v.phase === 'prep' ? 1 + Math.max(0, Math.sin(t * 1.7)) ** 6 * 0.25 : 1); }
+    if (this.vault2) this.vault2.parts.tuer.rotation.y = -ease(v.vault2Open) * 2.05;
+    if (this.lever) this.lever.parts.arm.rotation.x = THREE.MathUtils.damp(this.lever.parts.arm.rotation.x, v.phase === 'prep' ? -0.55 : 0.6, 9, dt); if (this.divert) this.divert.parts.arm.rotation.y = THREE.MathUtils.damp(this.divert.parts.arm.rotation.y, v.route === 'A' ? 0.65 : Math.PI - 0.5, 9, dt);
+    const mill = v.upgrades.includes('mill'); if (this.wheel) this.wheel.rotation.x -= mill ? dt * 0.62 : 0; if (this.water) { this.water.visible = mill; this.water.position.y = Math.sin(t * 1.3) * 0.02; }
+    if (this.bridge) { this.bridgeK = THREE.MathUtils.damp(this.bridgeK, mill ? 1 : 0, 2, dt); this.setBridge(this.bridgeK > 0.995 ? 1 : this.bridgeK); }
+    if (this.mascot) { const d = this.mascot.position.distanceTo(truck), k = clamp(1 - d / 16, 0, 1) * clamp(wind / 8, 0, 1); this.mascot.userData.spin = ((this.mascot.userData.spin as number) ?? 0) * (1 - dt * 0.6) + k * dt * 26; const m = this.mascot; m.parts.arme.rotation.y += (m.userData.spin as number) * dt; m.rotation.z = Math.sin(t * 1.6) * 0.05 + Math.sin(t * 11) * 0.02 * clamp(m.userData.spin as number, 0, 6); m.scale.y = m.scale.x * (1 + Math.sin(t * 2.2) * 0.02); }
+    if (this.crow) { const d = this.crow.position.distanceTo(truck), h = this.crow.parts.hut; if (d < 9 && !this.crowHat.done) { this.crowHat = { t: 0, done: true }; } if (this.crowHat.t >= 0) { this.crowHat.t += dt; const k = this.crowHat.t; h.position.y = Math.max(0.1, 2.42 + 5 * k - 5.2 * k * k); h.position.x = -k * 1.7; if (h.position.y > 0.11) h.rotation.z = k * 6; else if (k > 1) this.crowHat.t = -1; } }
+    this.flags.forEach((f, i) => { f.rotation.y = Math.sin(t * 2 + i) * 0.3; f.scale.x = 1 + Math.sin(t * 7 + i) * 0.06; }); if (this.sign) this.sign.rotation.y = v.sign; for (const b of this.blocks.children) b.visible = v.phase === 'drive' || v.phase === 'end' ? v.block > 0 || b.visible : false;
+    this.grass?.update(cam); U.uTime.value = t;
+  }
+  dispose() { this.root.removeFromParent(); this.root.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); }); }
+}
+const ease = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) + Math.sin(t * Math.PI) * 0.06; };
+
+/** Grasbüschel in Kacheln um die Kamera */
+class Grass {
+  root = new THREE.Group(); tiles = new Map<string, THREE.InstancedMesh[]>(); geo: THREE.BufferGeometry; flo: THREE.BufferGeometry; T = 14; R: number; dens: number;
+  constructor(readonly g: Ground, q: number) {
+    this.R = q > 1 ? 52 : 30; this.dens = q > 1 ? 1.25 : 0.7; const l: THREE.BufferGeometry[] = [], P: number[] = [], N: number[] = [], A: number[] = [], I: number[] = [], rnd = new Rng(12);
+    for (let i = 0; i < 7; i++) { const a = i * 0.9 + rnd.range(-0.2, 0.2), r = rnd.range(0.02, 0.16), h = rnd.range(0.24, 0.46), b = rnd.range(0.1, 0.24), w = 0.032, cx = Math.cos(a) * r, cz = Math.sin(a) * r, k = P.length / 3; for (let j = 0; j < 3; j++) { const f = j / 3, ww = w * (1 - f * 0.55), ox = cx + Math.cos(a) * b * f * f, oz = cz + Math.sin(a) * b * f * f; for (const s of [-1, 1]) { P.push(ox - Math.sin(a) * ww * s, h * f, oz + Math.cos(a) * ww * s); N.push(Math.cos(a) * 0.35, 0.9, Math.sin(a) * 0.35); A.push(Math.round(255 * (0.5 + f * 0.5)), MAT.grass); } } P.push(cx + Math.cos(a) * b, h, cz + Math.sin(a) * b); N.push(Math.cos(a) * 0.35, 0.9, Math.sin(a) * 0.35); A.push(255, MAT.grass); I.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4, k + 4, k + 3, k + 5, k + 4, k + 5, k + 6); }
+    void l; this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); this.geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); this.geo.setAttribute('am', new THREE.BufferAttribute(new Uint8Array(A), 2)); this.geo.setIndex(I); this.geo.computeBoundingSphere();
+    this.flo = merge([{ g: paint(new THREE.SphereGeometry(0.05, 8, 6), 'flower'), m: mat4([0, 0.3, 0], Q(), V(1, 0.7, 1)) }, rod(V(0, 0, 0), V(0, 0.29, 0), 0.008, 'leaf3', 4)]);
+  }
+  private build(i: number, j: number) {
+    const T = this.T, rnd = new Rng(((i * 73856093) ^ (j * 19349663)) >>> 0), n = Math.round(T * T * this.dens), a: THREE.Matrix4[] = [], f: THREE.Matrix4[] = [];
+    for (let k = 0; k < n; k++) { const x = (i + rnd.next()) * T, z = (j + rnd.next()) * T, s = this.g.at(x, z), r = rnd.next(); if (s.g < 0.25 + r * 0.6) continue; const c = noise2(x * 0.12, z * 0.12); if (r > 0.955 && c > 0.05) f.push(mat4([x, s.y - 0.02, z], Q(0, r * 50, 0), rnd.range(0.8, 1.5))); else a.push(mat4([x, s.y - 0.03, z], Q(0, rnd.range(0, 6.28), 0), rnd.range(0.75, 1.35) * (1 + c * 0.45))); }
+    return [[this.geo, a], [this.flo, f]].filter((q) => (q[1] as THREE.Matrix4[]).length).map(([g, l]) => { const im = new THREE.InstancedMesh(g as THREE.BufferGeometry, uber({ sway: true, vary: true, double: true }), (l as THREE.Matrix4[]).length); (l as THREE.Matrix4[]).forEach((m, q) => im.setMatrixAt(q, m)); im.receiveShadow = true; im.computeBoundingSphere(); this.root.add(im); return im; });
+  }
+  update(c: THREE.Vector3, all = false) {
+    const T = this.T, ci = Math.floor(c.x / T), cj = Math.floor(c.z / T), n = Math.ceil(this.R / T); let budget = all || !this.tiles.size ? 999 : 2;
+    for (let r = 0; r <= n; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r || budget <= 0) continue; const k = `${ci + i}|${cj + j}`; if (this.tiles.has(k) || Math.hypot(i, j) * T > this.R) continue; this.tiles.set(k, this.build(ci + i, cj + j)); budget--; }
+    if (this.tiles.size > 70) for (const [k, l] of this.tiles) { const [a, b] = k.split('|').map(Number); if (Math.hypot(a - ci, b - cj) * T > this.R + 20) { for (const m of l) { m.removeFromParent(); m.dispose(); } this.tiles.delete(k); } }
+  }
+}

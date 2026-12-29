@@ -69,6 +69,12 @@ export interface MapDef {
   traffic: RouteDef['cars'];
   roadblocks: { id: string; road: string; at: number; side: 1 | -1 }[];
   routeNames: { A: string; B: string };
+  /** offene Erde statt Wiese, 0 bis 1 (nur Bild) */
+  soil?: (x: number, z: number) => number;
+  /** Bachlauf, der nach der Reparatur der Mühle Wasser führt (nur Bild) */
+  water?: { pts: [number, number, number][]; y: number };
+  /** kein Gras auf dieser Karte (Stadt) */
+  city?: boolean;
   stations?: { id: string; p: V3; yaw: number; name: string }[];
   boxes?: { id: string; p: V3; s: V3; yaw?: number; surface: SurfaceId }[];
 }

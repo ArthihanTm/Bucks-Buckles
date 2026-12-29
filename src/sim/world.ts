@@ -341,7 +341,6 @@ export class World {
       }
       const l = rot(iq, sub(p.p, tr.pos)), dx = Math.max(0, Math.abs(l[0]) - sp.half[0]), dz = Math.max(0, Math.abs(l[2]) - sp.half[2]), d = Math.hypot(dx, dz);
       if (!p.armed && p.age > PILES.armTime && d > PILES.armDistance - 1) p.armed = true;
-      if (!p.armed && p.age > 2.2) p.armed = true;
       p.pulled = false;
       if (p.armed && Math.abs(l[1]) < 3.4 && this.phase === 'drive') {
         const side = l[0] < 0 ? -1 : 1, aim = suck ? (suck.input.aim || side) : 0;

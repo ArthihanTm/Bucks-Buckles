@@ -68,8 +68,12 @@ describe('Fahrt', () => {
     expect(hit).toBe(2400); expect(before - w.led.aboard).toBe(2400); expect(w.piles.filter((p) => p.value === 800).length).toBe(3); sum(w);
   });
   it('Haufen verfallen nach acht Sekunden und lassen sich nur einmal holen', () => {
-    const w = loaded(18000); w.chasers = []; (w as unknown as { spill: (a: number, b: number, c: number[], d: string) => void }).spill(300, 1, w.truck.pos, 'test'); expect(w.piles.length).toBe(3); run(w, 3); const q = w.piles[0]; w.piles[1].p[0] += 14; w.piles[2].p[2] += 14; w.truck.place([q.p[0], w.truck.pos[1] + 0.2, q.p[2]], w.truck.yaw); run(w, 0.2);
-    expect(w.piles.find((p) => p.id === q.id)).toBeUndefined(); expect(w.stats.back).toBeGreaterThanOrEqual(100); const ids = w.piles.map((p) => p.id).filter((x) => x <= 3); expect(ids.length).toBeGreaterThan(0); w.truck.place(w.map.truck.p, w.map.truck.yaw); run(w, 6); expect(w.piles.filter((p) => p.id <= 3).length).toBe(0); sum(w);
+    const w = loaded(18000); w.chasers = []; (w as unknown as { spill: (a: number, b: number, c: number[], d: string) => void }).spill(300, 1, w.truck.pos, 'test'); expect(w.piles.length).toBe(3); run(w, 2.5);
+    expect(w.piles.length).toBe(3); // direkt neben dem stehenden Wagen wird nichts von selbst zurückgebucht
+    const home = w.truck.pos, yaw = w.truck.yaw, q = w.piles[0]; w.piles[1].p[0] += 14; w.piles[2].p[2] += 14; w.truck.place([home[0] - 9, home[1] + 0.1, home[2]], yaw); run(w, 0.2); expect(w.piles.every((p) => p.armed)).toBe(true);
+    w.truck.place([q.p[0], home[1] + 0.2, q.p[2]], yaw); run(w, 0.2);
+    expect(w.piles.find((p) => p.id === q.id)).toBeUndefined(); expect(w.stats.back).toBe(100); const first = () => w.piles.filter((p) => p.id <= 3).length; expect(first()).toBe(2); // das Umsetzen im Test kann selbst neue Haufen auslösen
+    w.truck.place(home, yaw); run(w, 6); expect(first()).toBe(0); expect(w.stats.back % 100).toBe(0); expect(w.led.b.lost).toBeGreaterThanOrEqual(200); sum(w);
   });
   it('Festnahme nach fünf Sekunden Stillstand neben der Streife', () => {
     const w = loaded(18000); let t = 0; while (w.phase === 'drive' && t < 60) { w.step(); t += 1 / 60; } expect(w.result?.kind).toBe('busted'); expect(w.led.b.lost).toBe(18000);

@@ -158,7 +158,7 @@ const ground = (x: number, z: number): SurfaceId => (channelAt(x, z).d < channel
 
 export const smalltown: MapDef = {
   id: 'smalltown', name: 'Small Town Savings',
-  bounds: [-160, 172, -138, 116], fine: [-18, 24, -40, 12], fineCell: 0.7, cell: 3,
+  bounds: [-160, 172, -138, 116], fine: [-18, 24, -40, 12], fineCell: 0.7, cell: 2.2,
   height, ground, roads,
   truck: { p: [-6.05, 0.05, 2], yaw: Math.PI / 2 },
   spawn: [-1.5, 0.6, 5.2], spawnYaw: yawTo(6, -20),
@@ -177,4 +177,6 @@ export const smalltown: MapDef = {
   ],
   roadblocks: [{ id: 'sperre-1', road: 'land2', at: 140, side: -1 }],
   routeNames: { A: 'Lange Rinne', B: 'Steiler Kanal' },
+  soil: (x, z) => Math.max(smooth(-16, -11, x) * (1 - smooth(5, 10, x)) * smooth(-1.2, 0.4, z) * (1 - smooth(6.5, 10, z)) * 0.9, x > 58 && x < 100 && z > 12 && z < 48 ? 0.75 : 0),
+  water: { pts: channel, y: -1.75 },
 };
