@@ -14,6 +14,8 @@ export class Vehicle {
   steer = 0;
   /** Lastanteil = Bordwert / Nennkapazität */
   r = 0;
+  /** Schwerpunkt der Schüttung, -1 bis 1 */
+  loadX = 0; loadZ = 0;
   speed = 0; // vorwärts, m/s
   accLocal: V3 = [0, 0, 0];
   vel: V3 = [0, 0, 0]; ang: V3 = [0, 0, 0];
@@ -71,7 +73,7 @@ export class Vehicle {
   }
 
   /** Vor world.step(). surfaceOf liefert den Untergrund zu einem Collider. */
-  step(inp: DriveInput, surfaceOf: (h: number) => SurfaceId, parked = false) {
+  step(inp: DriveInput, surfaceOf: (h: number, x: number, z: number) => SurfaceId, parked = false) {
     const s = this.spec, b = this.body, q = this.quat, p = this.pos;
     const vNow = v3(b.linvel());
     this.accLocal = rot([-q[0], -q[1], -q[2], q[3]], mul(sub(vNow, this.vel), 1 / DT));
@@ -119,14 +121,14 @@ export class Vehicle {
       const dist = hit.timeOfImpact - 0.35;
       const comp = clamp(this.rest - dist, 0, 0.55);
       w.contact = true; contacts++;
-      w.surface = surfaceOf(hit.collider.handle);
-      const cv = prev > 0 || comp > 0 ? (comp - prev) / DT : 0;
+            const cv = prev > 0 || comp > 0 ? (comp - prev) / DT : 0;
       let N = this.k * comp + this.c * clamp(cv, -3, 4);
       if (comp > 0.42) N += (comp - 0.42) * this.k * 6;
       N = Math.max(0, N);
       w.comp = comp; w.load = N;
       const n = v3(hit.normal);
       const cp = add(top, mul(up, -hit.timeOfImpact));
+      w.surface = surfaceOf(hit.collider.handle, cp[0], cp[2]);
       const vc = this.velAt(cp);
       const dirQ = w.front ? qmul(q, axis([0, 1, 0], -this.steer)) : q;
       let fd = rot(dirQ, [0, 0, -1]); fd = norm(sub(fd, mul(n, dot(fd, n))));
@@ -152,6 +154,11 @@ export class Vehicle {
       F.push([add(mul(sd, lat), mul(fd, lon)), at]);
     }
     for (const [force, at] of F) b.applyImpulseAtPoint(xyz(mul(force, DT)), xyz(at), true);
+    // Gewicht der Beute: drückt das Heck, ohne die Beschleunigungsformel zu verändern
+    if (this.r > 0) {
+      const at = add(p, rot(q, [this.loadX * s.bed.x * 0.55, s.comY + 0.2, (s.bed.z0 + s.bed.z1) / 2 + this.loadZ * 0.3]));
+      b.applyImpulseAtPoint({ x: 0, y: -s.mass * 9.81 * 0.3 * Math.min(this.r, 1.3) * DT, z: 0 }, xyz(at), true);
+    }
     this.landed = 0;
     if (contacts === 0) { this.airTime += DT; this.fallSpeed = Math.max(this.fallSpeed, -this.vel[1]); }
     else { if (this.airTime > 0.22) this.landed = this.fallSpeed; this.airTime = 0; this.fallSpeed = 0; }

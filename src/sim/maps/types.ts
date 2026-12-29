@@ -30,6 +30,8 @@ export interface PieceDef {
   slot?: { kind: 'wall' | 'floor' | 'support' | 'dig'; cost: number; name: string; route: 'A' | 'B'; needed: boolean };
   /** wackelt schon bei der Probe und bricht unter Druck, wenn die genannte Stütze fehlt */
   weak?: string;
+  /** gehört baulich zu einer anderen Stelle und entsteht mit ihr */
+  link?: string;
   /** Rohrdeckel */
   roof?: boolean;
 }

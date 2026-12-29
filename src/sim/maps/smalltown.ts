@@ -1,7 +1,7 @@
 import type { SurfaceId } from '../../config';
 import { add, clamp, lerp, mul, smooth, yawTo, type V3 } from '../../core/math';
 import { Rng, fbm } from '../../core/rng';
-import { blendRoads, buildRoad, nearest, onRoad } from './roads';
+import { blendRoads, buildRoad, fitPieces, nearest, onRoad } from './roads';
 import type { MapDef, ObstacleDef, PieceDef, PropDef, SourceDef } from './types';
 
 const roads = [
@@ -47,18 +47,18 @@ function natural(x: number, z: number) {
   return lerp(y, -2.7 + fbm(x * 0.1, z * 0.1) * 0.3, k);
 }
 const blended = blendRoads(roads, natural);
-const height = (x: number, z: number) => blended(x, z);
-
 const pieces: PieceDef[] = [
   // Weg A: die lange Rinne
-  { id: 'A1', a: [6, 9.35, -18.2], b: [15.2, 7.35, -15.2], w: 1.15, l: 0.5, r: 0.5, floor: true, mat: 'wood' },
-  { id: 'A1e', a: [14.6, 7.38, -15.4], b: [15.7, 7.24, -15.05], w: 1.5, l: 0, r: 0, end: 1.0, mat: 'board', slot: { kind: 'wall', cost: 2, name: 'Aussenkurve', route: 'A', needed: true } },
-  { id: 'A2a', a: [17, 6.75, -14.9], b: [12.2, 5.85, -13.2], w: 1.25, l: 0.55, r: 0.7, floor: true, mat: 'wood' },
-  { id: 'A2b', a: [12.6, 5.9, -13.35], b: [7.4, 4.95, -11.5], w: 1.15, l: 0.45, r: 0.45, floor: true, mat: 'wood', weak: 'A2s' },
-  { id: 'A2s', a: [10.2, 5.2, -12.5], b: [9.8, 5.2, -12.35], w: 1, l: 0, r: 0, mat: 'board', slot: { kind: 'support', cost: 1, name: 'Wackliges Brett', route: 'A', needed: true } },
-  { id: 'A2c', a: [7.8, 4.98, -11.65], b: [1.6, 3.95, -9.4], w: 1.15, l: 0.5, r: 0.5, end: 1.05, floor: true, mat: 'wood' },
-  { id: 'A2r', a: [4.4, 4.45, -10.4], b: [1.4, 3.95, -9.35], w: 1.15, l: 0.95, r: 0.95, mat: 'board', slot: { kind: 'wall', cost: 1, name: 'Niedrige Bordwand', route: 'A', needed: false } },
-  { id: 'A3', a: [2.6, 3.62, -9.9], b: [-3.5, 2.15, 0.2], w: 1.1, l: 0.5, r: 0.5, floor: true, mat: 'wood' },
+  { id: 'A1', a: [6, 9.35, -18.2], b: [11.2, 7.5, -15.95], w: 1.35, l: 0.5, r: 0.5, floor: true, mat: 'wood' },
+  { id: 'A1e', a: [11.2, 7.4, -15.95], b: [12.55, 7.0, -15.36], w: 1.5, l: 0.85, r: 0.85, end: 1.15, mat: 'board', slot: { kind: 'wall', cost: 2, name: 'Aussenkurve', route: 'A', needed: true } },
+  { id: 'A2a', a: [12.9, 6.41, -15.56], b: [10.2, 5.76, -13.9], w: 1.8, l: 0.6, r: 0.85, floor: true, mat: 'wood' },
+  { id: 'A2x', a: [11.9, 6.17, -14.95], b: [12.92, 6.41, -15.57], w: 1.7, l: 0, r: 0, end: 0.75, mat: 'board', link: 'A1e' },
+  { id: 'A2b', a: [10.5, 5.74, -14.1], b: [6.6, 4.87, -11.9], w: 1.6, l: 0.5, r: 0.5, floor: true, mat: 'wood', weak: 'A2s' },
+  { id: 'A2s', a: [8.7, 5.1, -13.1], b: [8.3, 5.1, -12.87], w: 1.4, l: 0, r: 0, mat: 'board', slot: { kind: 'support', cost: 1, name: 'Wackliges Brett', route: 'A', needed: true } },
+  { id: 'A2c', a: [6.9, 4.85, -12.1], b: [3.1, 4.08, -10.35], w: 1.6, l: 0.5, r: 0.5, floor: true, mat: 'wood' },
+  { id: 'A3', a: [3.55, 3.68, -11.5], b: [-3.5, 2.05, 0.3], w: 2, l: 0.6, r: 0.5, floor: true, mat: 'wood' },
+  { id: 'A3b', a: [4.0, 3.85, -12.3], b: [3.45, 3.72, -11.3], w: 2.2, l: 0, r: 0.5, mat: 'wood' },
+  { id: 'A2r', a: [3.55, 3.68, -11.5], b: [1.35, 3.17, -7.85], w: 2.06, l: 0, r: 1.15, mat: 'board', slot: { kind: 'wall', cost: 1, name: 'Niedrige Bordwand', route: 'A', needed: false } },
   // Weg B: der gegrabene Kanal
   { id: 'B0', a: [5.4, 9.35, -18.4], b: [2.6, 7.15, -15.2], w: 1.3, l: 0.5, r: 0.5, floor: true, mat: 'wood' },
   { id: 'B1', a: [2.9, 7.2, -15.5], b: [-0.6, 5.35, -12.1], w: 1.45, l: 0.45, r: 0.45, floor: true, mat: 'earth', slot: { kind: 'dig', cost: 0, name: 'Oberer Graben', route: 'B', needed: true } },
@@ -66,9 +66,11 @@ const pieces: PieceDef[] = [
   { id: 'B2w', a: [-0.9, 5.2, -11.7], b: [-3.2, 4.4, -8.9], w: 1.5, l: 0, r: 1.15, mat: 'board', slot: { kind: 'wall', cost: 1, name: 'Aussenwand oben', route: 'B', needed: true } },
   { id: 'B3', a: [-2.75, 4.5, -9.6], b: [-4.1, 3.6, -5.9], w: 1.5, l: 0.45, r: 0.35, floor: true, mat: 'earth', slot: { kind: 'dig', cost: 0, name: 'Unterer Graben', route: 'B', needed: true } },
   { id: 'B3w', a: [-2.85, 4.4, -9.3], b: [-4.1, 3.6, -5.8], w: 1.5, l: 0, r: 1.05, mat: 'board', slot: { kind: 'wall', cost: 1, name: 'Aussenwand unten', route: 'B', needed: true } },
-  { id: 'B4', a: [-4.0, 3.68, -6.2], b: [-4.55, 2.7, -2.4], w: 1.4, l: 0.45, r: 0.45, floor: true, mat: 'earth', slot: { kind: 'dig', cost: 0, name: 'Auslauf', route: 'B', needed: true } },
-  { id: 'B5', a: [-4.52, 2.72, -2.7], b: [-4.7, 2.1, 0.15], w: 1.2, l: 0.45, r: 0.45, floor: true, mat: 'board', slot: { kind: 'floor', cost: 1, name: 'Auslaufbrett', route: 'B', needed: true } },
+  { id: 'B4', a: [-4.0, 3.68, -6.2], b: [-4.52, 2.72, -2.6], w: 1.5, l: 0.55, r: 0.75, floor: true, mat: 'earth', slot: { kind: 'dig', cost: 0, name: 'Auslauf', route: 'B', needed: true } },
+  { id: 'B5', a: [-4.5, 2.76, -2.9], b: [-4.7, 2.05, 0.3], w: 1.55, l: 0.6, r: 0.6, floor: true, mat: 'board', slot: { kind: 'floor', cost: 1, name: 'Auslaufbrett', route: 'B', needed: true } },
 ];
+
+const height = fitPieces(pieces, blended);
 
 const bridge = roads.find((r) => r.id === 'bruecke')!;
 const GAP: [number, number] = [9.5, 21];
@@ -87,18 +89,18 @@ const gapMid = onRoad(bridge, (GAP[0] + GAP[1]) / 2, -(bridge.w - 0.3));
 const sources: SourceDef[] = [
   { id: 'bruestung', p: gapMid.p, yaw: gapMid.yaw, boards: 3, name: 'Brückengeländer', kind: 'railing', opens: 'bruestung', radius: 6.5 },
   { id: 'zaun', p: [-15.5, 0, 9.5], yaw: 0.2, boards: 1, name: 'Gartenzaun', kind: 'fence', radius: 2.4 },
-  { id: 'kiste', p: [6.5, 0, 6.5], yaw: 0.6, boards: 1, name: 'Alte Kiste', kind: 'crate', radius: 2 },
+  { id: 'kiste', p: [4.5, 0, 9.4], yaw: 0.6, boards: 1, name: 'Alte Kiste', kind: 'crate', radius: 2 },
 ];
 obstacles.push({ id: 'zaun', kind: 'fence', shape: 'box', p: [-15.5, 0.5, 9.5], yaw: 0.2, s: [1.7, 0.5, 0.1], source: 'zaun' });
-obstacles.push({ id: 'kiste', kind: 'crate', shape: 'box', p: [6.5, 0.5, 6.5], yaw: 0.6, s: [0.55, 0.5, 0.55], source: 'kiste' });
+obstacles.push({ id: 'kiste', kind: 'crate', shape: 'box', p: [4.5, 0.5, 9.4], yaw: 0.6, s: [0.55, 0.5, 0.55], source: 'kiste' });
 
 const at = (x: number, z: number, up = 0): V3 => [x, height(x, z) + up, z];
 const box = (id: string, kind: string, x: number, z: number, s: V3, yaw = 0, extra: Partial<ObstacleDef> = {}) => obstacles.push({ id, kind, shape: 'box', p: at(x, z, s[1]), yaw, s, ...extra });
 const cyl = (id: string, kind: string, x: number, z: number, r: number, h: number, extra: Partial<ObstacleDef> = {}) => obstacles.push({ id, kind, shape: 'cyl', p: at(x, z), yaw: 0, s: [r, h, r], ...extra });
 box('bank', 'bank', 6, -25.6, [4.6, 3.4, 3.4]);
 box('muehle', 'mill', 47.5, -17, [3.2, 4, 3.4], 0.1);
-cyl('blechtonne', 'barrel', 18.9, -13.9, 0.45, 1.05);
-box('stützmauer', 'wall', -4.6, -1.05, [6.6, 0.85, 0.25], 0, { hidden: true });
+cyl('blechtonne', 'barrel', 15.6, -14.1, 0.45, 1.05);
+obstacles.push({ id: 'stuetzmauer', kind: 'wall', shape: 'box', p: [-4.6, 0.82, -0.85], yaw: 0, s: [6.6, 0.82, 0.25], hidden: true });
 box('hof-silo', 'silo', -26, -10, [2.2, 4, 2.2]);
 // Mais: Heuballen lassen eine breite Gasse
 for (const [i, s, off] of [[0, 62, 3.6], [1, 78, -3.7], [2, 97, 3.4]] as const) { const q = onRoad(roads.find((r) => r.id === 'mais')!, s, off); cyl(`ballen-${i}`, 'bale', q.p[0], q.p[2], 0.95, 1.7); }
@@ -160,14 +162,14 @@ export const smalltown: MapDef = {
   height, ground, roads,
   truck: { p: [-6.05, 0.05, 2], yaw: Math.PI / 2 },
   spawn: [-1.5, 0.6, 5.2], spawnYaw: yawTo(6, -20),
-  mouths: { A: { p: [6.2, 9.75, -18.3], v: [2.6, 0, 0.85] }, B: { p: [5.2, 9.75, -18.2], v: [-1.6, 0, 1.8] } },
+  mouths: { A: { p: [6.2, 9.75, -18.3], v: [3.4, 0, 1.45] }, B: { p: [5.2, 9.75, -18.2], v: [-1.6, 0, 1.8] } },
   vault: { p: [6, 8.5, -22.1], yaw: Math.PI }, vault2: { p: [9.1, 8.5, -22.1], yaw: Math.PI },
   lever: { p: [0.9, 0, 3.4] }, diverter: { p: [3.4, 0, 4.4] },
-  barrel: [18.9, 7, -13.9],
+  barrel: [15.6, 6, -14.1],
   pieces, sources, obstacles, props,
   gate: { p: end.p, yaw: end.yaw, half: 4.6 },
   startNode: 'start', goalNode: 'ziel',
-  police: [{ p: at(26, 10, 0.4), yaw: Math.PI / 2 }, { p: [120, 2.2, -9], yaw: 0 }],
+  police: [{ p: [14, 0.6, 9.6], yaw: 1.25 }, { p: [100, 1.9, 15], yaw: 0 }],
   traffic: [
     { path: [{ road: 'land2', rev: true }, { road: 'land1', rev: true }], speed: 9, asset: 'car0', start: 60 },
     { path: [{ road: 'land2', rev: true }, { road: 'land1', rev: true }], speed: 10, asset: 'car1', start: 210 },

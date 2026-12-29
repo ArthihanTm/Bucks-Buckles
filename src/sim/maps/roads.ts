@@ -94,3 +94,19 @@ export function findPath(roads: Road[], from: string, to: string, open: (r: Road
   for (let n = to; n !== from; ) { const v = via.get(n)!; out.unshift({ road: v.road, rev: v.rev }); n = v.prev; }
   return out;
 }
+
+/** Gelände an die Rinnen anpassen: Holz steht frei auf Stützen, Gräben liegen im Boden */
+export function fitPieces(pieces: { a: V3; b: V3; w: number; mat: string; floor?: boolean }[], h: (x: number, z: number) => number) {
+  const P = pieces.filter((p) => p.floor && p.mat !== 'pipe' && p.mat !== 'concrete');
+  return (x: number, z: number) => {
+    let y = h(x, z);
+    for (const p of P) {
+      const dx = p.b[0] - p.a[0], dz = p.b[2] - p.a[2], L = dx * dx + dz * dz, t = clamp(((x - p.a[0]) * dx + (z - p.a[2]) * dz) / L, 0, 1);
+      const d = Math.hypot(p.a[0] + dx * t - x, p.a[2] + dz * t - z), f = p.a[1] + (p.b[1] - p.a[1]) * t;
+      if (d > p.w / 2 + 3) continue;
+      if (p.mat !== 'earth') y = Math.min(y, f - 0.5 + smooth(p.w / 2 + 0.3, p.w / 2 + 3, d) * 3);
+      else y = lerp(f - 0.16, y, smooth(p.w / 2 + 0.25, p.w / 2 + 1.6, d));
+    }
+    return y;
+  };
+}
