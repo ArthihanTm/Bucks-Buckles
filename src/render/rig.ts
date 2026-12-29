@@ -28,9 +28,19 @@ export class Rig {
       this.lead.lerp(V(lx, 0, lz), 1 - Math.exp(-dt * 2.6)); const s = Math.sin(this.yaw), co = Math.cos(this.yaw); p.set(T.x + s * d, T.y + h, T.z + co * d).addScaledVector(this.lead, 0.22); l.set(T.x - s * 5.5, T.y + 1.55, T.z - co * 5.5).add(this.lead); fov = lerp(43, i.calm ? 43 : 48, k) + tall * 14;
       if (v.phase === 'board') { const a = ty + 2.35 - smooth(0, 1.45, v.pt) * 2.35; p.set(T.x + Math.sin(a) * 8.2, T.y + 3.4, T.z + Math.cos(a) * 8.2); l.set(T.x, T.y + 1.5, T.z); this.yaw = ty; }
     } else {
-      // Seite suchen, auf der keine Streife vor der Linse steht
-      if (this.endFor !== v.run) { this.endFor = v.run; let best = -1; for (let k = 0; k < 12; k++) { const a = this.yaw + 0.5 + ((k + 1) >> 1) * (k % 2 ? 1 : -1) * 0.52, s = Math.sin(a), co = Math.cos(a); let m = 9; for (const o of [...v.police, ...v.cars]) for (const u of [4, 7, 9.4]) m = Math.min(m, Math.hypot(o.p[0] - T.x - s * u, o.p[2] - T.z - co * u)); m -= Math.max(0, g.at(T.x + s * 9.4, T.z + co * 9.4).y - T.y - 1.5) + k * 0.12; if (m > best) { best = m; this.endYaw = a; } } }
-      const a = this.endYaw + v.pt * 0.1; p.set(T.x + Math.sin(a) * 9.4, T.y + 3.6, T.z + Math.cos(a) * 9.4); l.set(T.x, T.y + 1.4, T.z); fov = 44 + tall * 14; if (asp > 1.2) { const o = 2.5 * smooth(1.6, 2.8, v.pt), r = V(Math.cos(a) * o, 0, -Math.sin(a) * o); p.add(r); l.add(r); } }
+      // Seite suchen, auf der weder Streife noch Torpfosten noch Baum zwischen Linse und Wagen steht
+      const side = asp > 1.2 ? 2.5 : 0;
+      if (this.endFor !== v.run) {
+        this.endFor = v.run; let best = -99; const R = T.clone().addScaledVector(f, (v.truck.speed * v.truck.speed) / 20), far = 9.4 * (1 + tall * 0.25);   // hier kommt der Wagen zum Stehen
+        for (let k = 0; k < 24; k++) {
+          const a = this.yaw + 0.5 + ((k + 1) >> 1) * (k % 2 ? 1 : -1) * 0.26, s = Math.sin(a), co = Math.cos(a); let m = 9;
+          for (const o of [...v.police, ...v.cars]) for (const u of [4, 7, 9.4]) m = Math.min(m, Math.hypot(o.p[0] - R.x - s * u, o.p[2] - R.z - co * u));
+          m -= Math.max(0, g.at(R.x + s * far, R.z + co * far).y - R.y - 1.5) + k * 0.06; const cx = R.x + s * far + co * side, cz = R.z + co * far - s * side;
+          for (const u of [-2.3, 0, 2.3]) { const ax = R.x + f.x * u, az = R.z + f.z * u, dx = cx - ax, dz = cz - az, n = dx * dx + dz * dz; for (const o of g.m.obstacles) { if (o.kind.startsWith('rail') || o.group || o.p[1] + o.s[1] < R.y + 1.3) continue; const h = clamp(((o.p[0] - ax) * dx + (o.p[2] - az) * dz) / n, 0, 1); if (h > 0.12 && Math.hypot(ax + dx * h - o.p[0], az + dz * h - o.p[2]) < Math.min(o.s[0], o.shape === 'cyl' ? 9 : o.s[2]) + 0.4 + h * 1.1) m -= 2.5; } }
+          if (m > best) { best = m; this.endYaw = a; }
+        }
+      }
+      const a = this.endYaw + v.pt * 0.1, far = 9.4 * (1 + tall * 0.25); p.set(T.x + Math.sin(a) * far, T.y + 3.6 + tall * 4, T.z + Math.cos(a) * far); l.set(T.x, T.y + 1.4 - tall * 4.6, T.z); fov = 44 + tall * 14; if (side) { const o = side * smooth(1.6, 2.8, v.pt), r = V(Math.cos(a) * o, 0, -Math.sin(a) * o); p.add(r); l.add(r); } }
     const gy = g.at(p.x, p.z).y + 0.55; if (p.y < gy) p.y = gy;
     if (this.glide < 1) { this.glide = Math.min(1, this.glide + dt / (mode === 'drive' ? 0.7 : 1.1)); const k = smooth(0, 1, this.glide); p = this.from.clone().lerp(p, k); l = this.fromLook.clone().lerp(l, k); const y2 = g.at(p.x, p.z).y + 0.5; if (p.y < y2) p.y = y2; }
     this.shakeT += dt; const sh = i.calm ? 0 : this.shakeA * Math.exp(-this.shakeT * 6.5); if (sh > 0.002) { p.y += Math.sin(this.shakeT * 47) * sh; p.x += Math.sin(this.shakeT * 39 + 1) * sh * 0.5; } else if (this.shakeT > 1) this.shakeA = 0;
