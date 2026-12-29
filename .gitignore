@@ -1,2 +1,6 @@
 # lokale Claude-Code-Einstellungen (Impeccable legt hier seine Hooks an)
 .claude/settings.local.json
+node_modules/
+dist/
+server-data/
+*.log

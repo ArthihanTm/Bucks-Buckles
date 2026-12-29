@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Vorgesehen laut Auftrag: TypeScript, Vite und Three.js, dazu eine geeignete Physikbibliothek wie Rapier. Eine Abweichung braucht einen kurzen Vergleich am realen Spielproblem. Festgelegt wird der Stack erst nach der Designfreigabe.
+Vorgesehen laut Auftrag: TypeScript, Vite und Three.js, dazu eine geeignete Physikbibliothek wie Rapier. Eine Abweichung braucht einen kurzen Vergleich am realen Spielproblem. Nach der Designfreigabe so festgelegt; Begründung in README.md.
 
 ## Users
 
@@ -51,7 +51,7 @@ Ein Lauf: Vorbereiten, Probemünze, Überfall, freiwilliger zweiter Tresor, Bela
 
 **Nicht enthalten:** Steamworks, öffentlicher Serverbetrieb, Store-Veröffentlichung, weitere Karten (*Lucky Strip*, *Frozen Assets*, *Offshore Account*, *Sky High*, *The Gold Reserve* bleiben Ausblick).
 
-**Offen:** gesamte visuelle Richtung (siehe `DESIGN.md`). Geldwerte, Zeiten und Schwellen sind Startwerte zum Testen.
+**Entschieden:** visuelle Richtung D, Soft Criminals (siehe `DESIGN.md`). Geldwerte, Zeiten und Schwellen sind Startwerte zum Testen.
 
 ## Brand Commitments
 

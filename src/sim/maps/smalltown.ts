@@ -1,0 +1,178 @@
+import type { SurfaceId } from '../../config';
+import { add, clamp, lerp, mul, smooth, yawTo, type V3 } from '../../core/math';
+import { Rng, fbm } from '../../core/rng';
+import { blendRoads, buildRoad, nearest, onRoad } from './roads';
+import type { MapDef, ObstacleDef, PieceDef, PropDef, SourceDef } from './types';
+
+const roads = [
+  buildRoad({ id: 'hof', from: 'start', to: 'gabel', w: 3.9, surface: 'road', pts: [[-4, 2, 0], [-20, 2, 0], [-36, 7, 0.2], [-46, 20, 0.3], [-44, 36, 0.3], [-32, 47, 0.3], [-14, 52, 0.3], [4, 53, 0.4], [16, 51, 0.5]] }),
+  buildRoad({ id: 'zufahrt', from: 'gabel', to: 'bruecke1', w: 3.9, surface: 'road', pts: [[16, 51, 0.5], [25, 47.5, 0.7], [32, 40.5, 0.9], [36, 32, 1]] }),
+  buildRoad({ id: 'bruecke', from: 'bruecke1', to: 'bruecke2', w: 3.1, surface: 'wood', deck: true, paint: 'none', pts: [[36, 32, 1], [39.5, 21.5, 1.05], [46, 13, 1.05], [56, 7.5, 1.05], [68, 5.5, 1]] }),
+  buildRoad({ id: 'anschluss', from: 'bruecke2', to: 'weiler', w: 3.9, surface: 'road', pts: [[68, 5.5, 1], [82, 3, 1.1], [100, 2, 1.2]] }),
+  buildRoad({ id: 'mais', from: 'gabel', to: 'weiler', w: 5.2, surface: 'corn', cost: 1.25, paint: 'none', pts: [[16, 51, 0.5], [27, 54.5, 0.2], [37, 55.5, -1.3], [46, 55, -2.5], [55, 53.5, -1.3], [67, 51, 0.6], [84, 46, 1], [96, 36, 1.1], [100, 20, 1.2], [100, 2, 1.2]] }),
+  buildRoad({ id: 'land1', from: 'weiler', to: 'nord', w: 4, surface: 'road', pts: [[100, 2, 1.2], [118, -6, 1.6], [133, -24, 2.4], [139, -48, 3.2], [130, -72, 3.6], [108, -88, 3.4], [80, -96, 3], [50, -98, 2.6], [24, -100, 2.6]] }),
+  buildRoad({ id: 'muehle1', from: 'bruecke2', to: 'muehle_o', w: 3.2, surface: 'dirt', needs: 'mill', paint: 'none', pts: [[68, 5.5, 1], [77, 0, 1.3], [79, -12, 1.8], [73, -22, 2.1], [66, -25, 2.2]] }),
+  buildRoad({ id: 'muehlbruecke', from: 'muehle_o', to: 'muehle_w', w: 2.7, surface: 'wood', deck: true, needs: 'mill', paint: 'none', pts: [[66, -25, 2.2], [57, -26, 2.25], [48, -27.5, 2.3]] }),
+  buildRoad({ id: 'muehle2', from: 'muehle_w', to: 'nord', w: 3.2, surface: 'dirt', needs: 'mill', paint: 'none', pts: [[48, -27.5, 2.3], [39, -33, 2.5], [35, -48, 2.7], [33, -70, 2.7], [30, -88, 2.6], [24, -100, 2.6]] }),
+  buildRoad({ id: 'land2', from: 'nord', to: 'ziel', w: 4, surface: 'road', pts: [[24, -100, 2.6], [-8, -106, 2.6], [-40, -104, 2.4], [-70, -90, 2], [-92, -66, 1.4], [-104, -36, 1], [-108, -4, 0.6], [-104, 26, 0.3], [-108, 54, 0.2], [-120, 76, 0], [-128, 88, 0]] }),
+];
+
+const channel: [number, number, number][] = [[76, -74, 5], [70, -58, 6], [62, -42, 7], [57, -24, 7.5], [52, -6, 8], [45, 12, 11], [43, 26, 9.5], [46, 54, 7], [52, 82, 7], [58, 122, 7]];
+export function channelAt(x: number, z: number): { d: number; w: number } {
+  let best = Infinity, w = 6;
+  for (let i = 0; i < channel.length - 1; i++) {
+    const [ax, az, aw] = channel[i], [bx, bz, bw] = channel[i + 1];
+    const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+    const q = Math.hypot(ax + dx * t - x, az + dz * t - z);
+    if (q < best) { best = q; w = lerp(aw, bw, t); }
+  }
+  return { d: best, w };
+}
+const HZ: [number, number][] = [[2, 0], [-0.7, 1.7], [-5, 2.7], [-9.5, 4.1], [-12, 5], [-15.5, 6.5], [-18.6, 8.1], [-20, 8.3], [-36, 8.3], [-48, 4.5], [-66, 0]];
+const profile = (z: number) => {
+  if (z >= -0.7) return 0;
+  for (let i = 1; i < HZ.length; i++) if (z >= HZ[i][0]) { const t = (HZ[i - 1][0] - z) / (HZ[i - 1][0] - HZ[i][0]); return lerp(HZ[i - 1][1], HZ[i][1], t); }
+  return 0;
+};
+function natural(x: number, z: number) {
+  let y = fbm(x * 0.013 + 3, z * 0.013) * 3.4 * smooth(26, 80, Math.hypot(x + 4, z - 14)) + fbm(x * 0.07, z * 0.07) * 0.35 * smooth(10, 30, Math.hypot(x + 6, z - 3));
+  // Bankhügel mit Stützmauer am Ladeplatz
+  const S = smooth(-30, -13, x) * (1 - smooth(17, 31, x));
+  const wall = smooth(-13.5, -11.5, x) * (1 - smooth(2.4, 4.4, x));
+  const slope = 1.7 * (1 - smooth(-0.7, 9, z)) * (z > -0.7 ? 1 : 0);
+  y += Math.max(profile(z), slope * (1 - wall)) * S;
+  if (z > 40) y += smooth(70, 100, z) * 7;
+  y += smooth(148, 172, x) * 14 + smooth(-138, -160, x) * 12 + smooth(-118, -140, z) * 13;
+  const c = channelAt(x, z), k = 1 - smooth(c.w * 0.55, c.w + 1.6, c.d);
+  return lerp(y, -2.7 + fbm(x * 0.1, z * 0.1) * 0.3, k);
+}
+const blended = blendRoads(roads, natural);
+const height = (x: number, z: number) => blended(x, z);
+
+const pieces: PieceDef[] = [
+  // Weg A: die lange Rinne
+  { id: 'A1', a: [6, 9.35, -18.2], b: [15.2, 7.35, -15.2], w: 1.15, l: 0.5, r: 0.5, floor: true, mat: 'wood' },
+  { id: 'A1e', a: [14.6, 7.38, -15.4], b: [15.7, 7.24, -15.05], w: 1.5, l: 0, r: 0, end: 1.0, mat: 'board', slot: { kind: 'wall', cost: 2, name: 'Aussenkurve', route: 'A', needed: true } },
+  { id: 'A2a', a: [17, 6.75, -14.9], b: [12.2, 5.85, -13.2], w: 1.25, l: 0.55, r: 0.7, floor: true, mat: 'wood' },
+  { id: 'A2b', a: [12.6, 5.9, -13.35], b: [7.4, 4.95, -11.5], w: 1.15, l: 0.45, r: 0.45, floor: true, mat: 'wood', weak: 'A2s' },
+  { id: 'A2s', a: [10.2, 5.2, -12.5], b: [9.8, 5.2, -12.35], w: 1, l: 0, r: 0, mat: 'board', slot: { kind: 'support', cost: 1, name: 'Wackliges Brett', route: 'A', needed: true } },
+  { id: 'A2c', a: [7.8, 4.98, -11.65], b: [1.6, 3.95, -9.4], w: 1.15, l: 0.5, r: 0.5, end: 1.05, floor: true, mat: 'wood' },
+  { id: 'A2r', a: [4.4, 4.45, -10.4], b: [1.4, 3.95, -9.35], w: 1.15, l: 0.95, r: 0.95, mat: 'board', slot: { kind: 'wall', cost: 1, name: 'Niedrige Bordwand', route: 'A', needed: false } },
+  { id: 'A3', a: [2.6, 3.62, -9.9], b: [-3.5, 2.15, 0.2], w: 1.1, l: 0.5, r: 0.5, floor: true, mat: 'wood' },
+  // Weg B: der gegrabene Kanal
+  { id: 'B0', a: [5.4, 9.35, -18.4], b: [2.6, 7.15, -15.2], w: 1.3, l: 0.5, r: 0.5, floor: true, mat: 'wood' },
+  { id: 'B1', a: [2.9, 7.2, -15.5], b: [-0.6, 5.35, -12.1], w: 1.45, l: 0.45, r: 0.45, floor: true, mat: 'earth', slot: { kind: 'dig', cost: 0, name: 'Oberer Graben', route: 'B', needed: true } },
+  { id: 'B2', a: [-0.3, 5.42, -12.4], b: [-2.9, 4.45, -9.3], w: 1.5, l: 0.45, r: 0.35, floor: true, mat: 'earth', slot: { kind: 'dig', cost: 0, name: 'Kurvengraben', route: 'B', needed: true } },
+  { id: 'B2w', a: [-0.9, 5.2, -11.7], b: [-3.2, 4.4, -8.9], w: 1.5, l: 0, r: 1.15, mat: 'board', slot: { kind: 'wall', cost: 1, name: 'Aussenwand oben', route: 'B', needed: true } },
+  { id: 'B3', a: [-2.75, 4.5, -9.6], b: [-4.1, 3.6, -5.9], w: 1.5, l: 0.45, r: 0.35, floor: true, mat: 'earth', slot: { kind: 'dig', cost: 0, name: 'Unterer Graben', route: 'B', needed: true } },
+  { id: 'B3w', a: [-2.85, 4.4, -9.3], b: [-4.1, 3.6, -5.8], w: 1.5, l: 0, r: 1.05, mat: 'board', slot: { kind: 'wall', cost: 1, name: 'Aussenwand unten', route: 'B', needed: true } },
+  { id: 'B4', a: [-4.0, 3.68, -6.2], b: [-4.55, 2.7, -2.4], w: 1.4, l: 0.45, r: 0.45, floor: true, mat: 'earth', slot: { kind: 'dig', cost: 0, name: 'Auslauf', route: 'B', needed: true } },
+  { id: 'B5', a: [-4.52, 2.72, -2.7], b: [-4.7, 2.1, 0.15], w: 1.2, l: 0.45, r: 0.45, floor: true, mat: 'board', slot: { kind: 'floor', cost: 1, name: 'Auslaufbrett', route: 'B', needed: true } },
+];
+
+const bridge = roads.find((r) => r.id === 'bruecke')!;
+const GAP: [number, number] = [9.5, 21];
+const obstacles: ObstacleDef[] = [];
+{
+  const step = 2.3, n = Math.floor(bridge.length / step);
+  for (const side of [-1, 1] as const) for (let i = 0; i < n; i++) {
+    const s0 = i * step, s1 = s0 + step, mid = (s0 + s1) / 2, gap = side < 0 && mid > GAP[0] && mid < GAP[1];
+    const a = onRoad(bridge, mid, side * (bridge.w - 0.05), 0.55);
+    obstacles.push({ id: gap ? 'bruestung' : side < 0 ? 'gelaender-l' : 'gelaender-r', kind: gap ? 'railgap' : 'rail', shape: 'box', p: a.p, yaw: a.yaw, s: [0.12, 0.55, step / 2], source: gap ? 'bruestung' : undefined });
+  }
+  const h = onRoad(bridge, GAP[1] + 0.5, -(bridge.w - 0.05), 0);
+  obstacles.push({ id: 'warnpfosten', kind: 'hazard', shape: 'cyl', p: h.p, yaw: h.yaw, s: [0.3, 1.35, 0.3] });
+}
+const gapMid = onRoad(bridge, (GAP[0] + GAP[1]) / 2, -(bridge.w - 0.3));
+const sources: SourceDef[] = [
+  { id: 'bruestung', p: gapMid.p, yaw: gapMid.yaw, boards: 3, name: 'Brückengeländer', kind: 'railing', opens: 'bruestung', radius: 6.5 },
+  { id: 'zaun', p: [-15.5, 0, 9.5], yaw: 0.2, boards: 1, name: 'Gartenzaun', kind: 'fence', radius: 2.4 },
+  { id: 'kiste', p: [6.5, 0, 6.5], yaw: 0.6, boards: 1, name: 'Alte Kiste', kind: 'crate', radius: 2 },
+];
+obstacles.push({ id: 'zaun', kind: 'fence', shape: 'box', p: [-15.5, 0.5, 9.5], yaw: 0.2, s: [1.7, 0.5, 0.1], source: 'zaun' });
+obstacles.push({ id: 'kiste', kind: 'crate', shape: 'box', p: [6.5, 0.5, 6.5], yaw: 0.6, s: [0.55, 0.5, 0.55], source: 'kiste' });
+
+const at = (x: number, z: number, up = 0): V3 => [x, height(x, z) + up, z];
+const box = (id: string, kind: string, x: number, z: number, s: V3, yaw = 0, extra: Partial<ObstacleDef> = {}) => obstacles.push({ id, kind, shape: 'box', p: at(x, z, s[1]), yaw, s, ...extra });
+const cyl = (id: string, kind: string, x: number, z: number, r: number, h: number, extra: Partial<ObstacleDef> = {}) => obstacles.push({ id, kind, shape: 'cyl', p: at(x, z), yaw: 0, s: [r, h, r], ...extra });
+box('bank', 'bank', 6, -25.6, [4.6, 3.4, 3.4]);
+box('muehle', 'mill', 47.5, -17, [3.2, 4, 3.4], 0.1);
+cyl('blechtonne', 'barrel', 18.9, -13.9, 0.45, 1.05);
+box('stützmauer', 'wall', -4.6, -1.05, [6.6, 0.85, 0.25], 0, { hidden: true });
+box('hof-silo', 'silo', -26, -10, [2.2, 4, 2.2]);
+// Mais: Heuballen lassen eine breite Gasse
+for (const [i, s, off] of [[0, 62, 3.6], [1, 78, -3.7], [2, 97, 3.4]] as const) { const q = onRoad(roads.find((r) => r.id === 'mais')!, s, off); cyl(`ballen-${i}`, 'bale', q.p[0], q.p[2], 0.95, 1.7); }
+// Landstrasse: Dinge, an denen man vorbeimuss
+{
+  const l1 = roads.find((r) => r.id === 'land1')!, l2 = roads.find((r) => r.id === 'land2')!;
+  const on = (r: typeof l1, s: number, off: number) => onRoad(r, s, off);
+  let q = on(l1, 96, 3.2); box('karren', 'cart', q.p[0], q.p[2], [0.95, 0.75, 1.5], q.yaw + 0.25);
+  q = on(l1, 168, -3.3); cyl('ballen-l1', 'bale', q.p[0], q.p[2], 0.95, 1.7);
+  q = on(l2, 62, 3.1); cyl('ballen-l2', 'bale', q.p[0], q.p[2], 0.95, 1.7);
+  q = on(l2, 118, -3.2); box('holzstoss', 'logs', q.p[0], q.p[2], [0.9, 0.6, 1.7], q.yaw);
+  q = on(l2, 188, 3.3); box('milchkannen', 'milk', q.p[0], q.p[2], [0.6, 0.6, 0.9], q.yaw);
+}
+
+const props: PropDef[] = [];
+const rnd = new Rng(7331);
+const free = (x: number, z: number, m: number) => {
+  if (roads.some((r) => nearest(r, x, z).d < r.w + m)) return false;
+  if (x > -20 && x < 24 && z > -40 && z < 14) return false;
+  return Math.hypot(x - 47.5, z + 17) > 8;
+};
+let trees = 0;
+for (let i = 0; i < 2600 && trees < 330; i++) {
+  const x = rnd.range(-155, 168), z = rnd.range(-134, 112);
+  if (!free(x, z, 3.2) || channelAt(x, z).d < channelAt(x, z).w + 1.5 || fbm(x * 0.03 + 9, z * 0.03) < -0.02) continue;
+  if (x > 60 && x < 98 && z > 18 && z < 42) continue; // Maisfeld
+  const near = roads.some((r) => nearest(r, x, z).d < r.w + 9), s = rnd.range(1.5, 2.9), puff = fbm(x * 0.02 - 5, z * 0.02) > 0.05;
+  props.push({ asset: puff ? `puff${rnd.int(2)}` : `pine${rnd.int(2)}`, p: at(x, z, -0.1), yaw: rnd.range(0, 6.28), s });
+  if (near) cyl(`baum-${trees}`, 'tree', x, z, 0.2 * s, 3, { hidden: true });
+  trees++;
+}
+for (let i = 0, n = 0; i < 900 && n < 150; i++) {
+  const x = rnd.range(-150, 160), z = rnd.range(-130, 105);
+  if (!free(x, z, 1.4)) continue;
+  const inCh = channelAt(x, z).d < channelAt(x, z).w * 0.8;
+  props.push({ asset: inCh || rnd.next() < 0.35 ? `rock${rnd.int(3)}` : 'bush', p: at(x, z, -0.05), yaw: rnd.range(0, 6.28), s: rnd.range(0.7, 1.7) });
+  n++;
+}
+for (const [x, z] of [[-14, 14], [10, 12], [13, 9], [-18.5, 4.8], [22, -4]] as const) props.push({ asset: 'stump', p: at(x, z), yaw: x, s: 1.1 });
+for (let i = 0; i < 900; i++) { // Maisfeld beidseits der Umfahrung
+  const x = rnd.range(58, 98), z = rnd.range(14, 47);
+  const d = Math.min(...roads.map((r) => nearest(r, x, z).d - r.w));
+  if (d > 0.6 && d < 14) props.push({ asset: 'corn', p: at(x, z), yaw: rnd.range(0, 6.28), s: rnd.range(0.85, 1.2) });
+}
+const put = (asset: string, x: number, z: number, yaw: number, s = 1) => props.push({ asset, p: at(x, z), yaw, s });
+put('mascot', -27, 12.6, 1.2); put('scarecrow', 71, 44, 2.6); put('pipehead', 77, -76, 0.4); put('boat', 41, 30, 0.7);
+for (let i = 0; i < 7; i++) { const q = onRoad(roads[9], 20 + i * 38, 6.2); put('pole', q.p[0], q.p[2], q.yaw); }
+for (let i = 0; i < 6; i++) { const q = onRoad(roads[5], 14 + i * 38, 6.2); put('pole', q.p[0], q.p[2], q.yaw); }
+
+const gate = roads.find((r) => r.id === 'land2')!, end = onRoad(gate, gate.length - 6);
+box('tor-l', 'gatepost', ...((): [number, number, V3] => { const q = add(end.p, mul(onRoad(gate, gate.length - 6).t, 0)); const n = [end.t[2], 0, -end.t[0]] as V3; return [q[0] + n[0] * 5.2, q[2] + n[2] * 5.2, [0.6, 2.6, 0.6]]; })(), end.yaw, { hidden: true });
+box('tor-r', 'gatepost', ...((): [number, number, V3] => { const n = [end.t[2], 0, -end.t[0]] as V3; return [end.p[0] - n[0] * 5.2, end.p[2] - n[2] * 5.2, [0.6, 2.6, 0.6]]; })(), end.yaw, { hidden: true });
+
+const ground = (x: number, z: number): SurfaceId => (channelAt(x, z).d < channelAt(x, z).w * 0.75 ? 'riverbed' : 'grass');
+
+export const smalltown: MapDef = {
+  id: 'smalltown', name: 'Small Town Savings',
+  bounds: [-160, 172, -138, 116], fine: [-18, 24, -40, 12], fineCell: 0.7, cell: 3,
+  height, ground, roads,
+  truck: { p: [-6.05, 0.05, 2], yaw: Math.PI / 2 },
+  spawn: [-1.5, 0.6, 5.2], spawnYaw: yawTo(6, -20),
+  mouths: { A: { p: [6.2, 9.75, -18.3], v: [2.6, 0, 0.85] }, B: { p: [5.2, 9.75, -18.2], v: [-1.6, 0, 1.8] } },
+  vault: { p: [6, 8.5, -22.1], yaw: Math.PI }, vault2: { p: [9.1, 8.5, -22.1], yaw: Math.PI },
+  lever: { p: [0.9, 0, 3.4] }, diverter: { p: [3.4, 0, 4.4] },
+  barrel: [18.9, 7, -13.9],
+  pieces, sources, obstacles, props,
+  gate: { p: end.p, yaw: end.yaw, half: 4.6 },
+  startNode: 'start', goalNode: 'ziel',
+  police: [{ p: at(26, 10, 0.4), yaw: Math.PI / 2 }, { p: [120, 2.2, -9], yaw: 0 }],
+  traffic: [
+    { path: [{ road: 'land2', rev: true }, { road: 'land1', rev: true }], speed: 9, asset: 'car0', start: 60 },
+    { path: [{ road: 'land2', rev: true }, { road: 'land1', rev: true }], speed: 10, asset: 'car1', start: 210 },
+    { path: [{ road: 'land1' }, { road: 'land2' }], speed: 5.5, asset: 'tractor', start: 215 },
+  ],
+  roadblocks: [{ id: 'sperre-1', road: 'land2', at: 140, side: -1 }],
+  routeNames: { A: 'Lange Rinne', B: 'Steiler Kanal' },
+};

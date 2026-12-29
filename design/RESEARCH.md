@@ -1,6 +1,6 @@
 # Recherche vor der Designauswahl
 
-Stand: 29. Dezember 2026. Sechs Belege für drei Fragen. Die vertiefte Recherche folgt erst nach der Auswahl.
+Stand: 29. Dezember 2026. Sechs Belege für drei Fragen. Die Vertiefung zur gewählten Richtung steht in Abschnitt 7.
 
 **Zugriff.** Steam-Seiten, Screenshots und die dort eingebetteten Clips habe ich geöffnet und als Einzelbilder betrachtet. **TikTok war nicht nutzbar:** Die Seite lädt, die Clips liegen auf einem gesperrten Inhaltsserver. Ersatz sind die Spielclips von den Steam-Seiten (dort ohne Ton betrachtet). Es handelt sich um Werbematerial der Studios, nicht um Clips von Spielern. YouTube lieferte nur Suchtreffer, keine Videos.
 
@@ -44,6 +44,42 @@ Diese drei Titel hat der Auftraggeber als Orientierung genannt. Betrachtet habe 
 - **Beobachtet:** Das erste Beispiel zeichnet bis zu 10'000 gleiche Objekte mit einem einzigen Zeichenaufruf. Das Physikbeispiel simuliert 800 Körper. Kontur und Farbstufen für Entwurf B liefert Three.js bereits mit.
 - **Entscheidung:** Tausende sichtbare Münzen sind plausibel, tausende Münzen mit eigener Physik nicht. Sichtbare Münzen folgen einer Schüttung, die als Ganzes simuliert wird.
 - **Unbestätigt:** Bildrate auf schwächeren Geräten, Verhalten der Kontur bei Instancing, Kosten vieler glänzender Flächen. Gemessen wurde noch nichts.
+
+## 7. Vertiefung für Soft Criminals (nach der Auswahl)
+
+**Zugriff.** SteamDB, die Steam-Community mit den Einzelrezensionen und OpenCritic waren gesperrt oder leiteten um. Zahlen stammen von den Store-Seiten und aus Suchergebnissen, Einzelzitate von Spielern habe ich keine gelesen.
+
+### Überraschungserfolg und Schwäche
+
+- **[RV There Yet?](https://store.steampowered.com/app/3949040/)**, erschienen am 21.10.2025, Vollversion. Store-Seite am 29.12.2026: 89 % von 33'341 englischen Rezensionen positiv, in den letzten 30 Tagen 82 % von 1'381. Rund 100'000 gleichzeitige Spieler am ersten Wochenende meldete [PC Gamer](https://www.pcgamer.com/games/adventure/a-game-jam-game-about-pudgy-chainsmoking-dads-seems-to-be-steams-latest-co-op-hit-hitting-100-000-concurrent-players-on-its-first-weekend) (nur Suchauszug gelesen). Das sind gleichzeitige Spieler, keine Verkäufe.
+- **Wiederkehrende Kritik** laut Suchauszug einer Rezension: Oft spiele nur eine Person, die anderen liefen vor dem Fahrzeug her. **Übertragung:** Jeder Beifahrerplatz hat eine Handlung mit messbarer Wirkung (Sauger, Bordwand, Wegpfeil). **Gegenversuch:** Zwei Clients fahren dieselbe Strecke einmal mit und einmal ohne Beifahrerhilfe; die Ankunftssumme muss sich unterscheiden.
+
+### Eigenständigkeit
+
+- **[Looters Inc.](https://store.steampowered.com/app/3435180/)**, angekündigt für 2026, sechs Bilder betrachtet. Koop-Raub, vier Personen, rostiger Pritschenwagen als Startfahrzeug: der ähnlichste Titel. Die Diebe tragen Skimaske und Streifenshirt, es ist Nacht, die Beute sind Möbel, der Betrag schwebt als grüne Zahl am Gegenstand. **Entscheidung:** keine Maske, keine Streifen, Tageslicht, Beute als Strom. Unser Kern ist die Kette Probemünze, Goldwelle über dieselben Bretter, selbst gefahrene Flucht über die Stelle, an der das Brett fehlt. Diese Kette habe ich in keinem betrachteten Titel gefunden.
+- **[Off-Road With Your Friends](https://store.steampowered.com/app/5524900/)**, angekündigt für den 1.2.2027, sechs Bilder betrachtet. Furten sind mit rot-weissen Pfosten abgesteckt und dadurch auf Distanz lesbar, obwohl Wasser und Ufer grau sind. **Übertragung:** Die Lücke im Geländer endet an einem rot-weissen Pfosten.
+- **[One Million Coins](https://store.steampowered.com/app/5258340/)** hat Tresor und Münzberg, aber keinen Transport.
+
+### Wortloser Slapstick
+
+- Quellen: [Comic Timing in Contemporary Slapstick Films](https://research.birmingham.ac.uk/en/publications/comic-timing-in-contemporary-slapstick-films/) und [Buster Keaton – The Art of the Gag](https://amara.org/subtitles/MzpJo2lNir6Z/en-gb/1/download/Buster%20Keaton%20-%20The%20Art%20of%20the%20Gag.en-gb.txt), nur Suchauszüge gelesen.
+- **Aussage:** Eine Pause zwischen Aufbau und Pointe gibt Zeit, den Ausgang zu erraten. Keaton stellte die Kamera weit genug weg, damit die Form des Witzes lesbar bleibt.
+- **Übertragung:** 0,3 s bis 0,6 s Erwartung vor jeder Folge; der Statist am Haltegriff wird mit der Querkraft stufenlos schräger, bevor er waagrecht hängt. **Gegenversuch:** Standbilder vor, während und nach dem Ereignis müssen ohne Ton in der richtigen Reihenfolge sortierbar sein.
+
+### Echte Biber
+
+- Quelle: [Baker und Hill, Beaver](https://www.aphis.usda.gov/sites/default/files/baker-and-hill-beaver-chapter.pdf) (Suchauszug). An Land unbeholfenes Watscheln, bei Schreck Galopp. Aufrechter Gang auf zwei Beinen, vom Schwanz mitgestützt, wenn Schlamm oder Äste getragen werden.
+- **Übertragung:** Gehen ist Watscheln mit seitlichem Gewichtswechsel. Wer etwas trägt, geht aufrecht und setzt den Schwanz auf. Der Schwanz ist im Stand das dritte Bein.
+
+### Materialstrom
+
+- Quelle: [Clogging of granular materials in bottlenecks](https://arxiv.org/pdf/1412.5806) und verwandte Arbeiten (Suchauszüge). Verstopfung beginnt typischerweise, wenn die Öffnung nur drei bis sechs Teilchendurchmesser breit ist.
+- **Übertragung:** Unsere Wertgruppen haben 0,32 m Durchmesser. Eine Rinne von 1,15 m Breite liegt mit 3,6 Durchmessern bewusst im Grenzbereich. Der Rückstau wächst sichtbar von der Engstelle nach oben. **Gegenversuch:** Die Standardroute muss ohne Eingriff leer laufen.
+
+### Ladung
+
+- Quelle: [IHK-Broschüre Ladungssicherung](https://www.komnet.nrw.de/KomNet/files/35127/requ/Broschuere-Ladungssicherung-auf-Fahrzeugen-IHK_Stuttgart.pdf) (Suchauszug). Gerechnet wird mit bis zu 0,8 g nach vorn beim Bremsen und 0,5 g zur Seite in Kurven.
+- **Übertragung:** Der Überlauf ohne Unfall beginnt erst über rund 0,5 g Querbeschleunigung mit randvoller Ladefläche. Übertrieben wird das Wandern der Schüttung, verlässlich bleibt die Schwelle.
 
 ## Annahmen, die ein Test klären muss
 
