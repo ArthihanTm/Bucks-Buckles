@@ -161,7 +161,7 @@ export class Beaver {
     }
     // Schwanz als Pendel im Raum
     b.tail1.rotation.set(0, 0, 0); b.tail2.rotation.set(0, 0, 0); b.hips.updateMatrixWorld(true);
-    const base = b.tail1.getWorldPosition(t0), want = t1.set(0, s.mode === 'foot' ? -0.10 : 0.02, 0.62).applyMatrix4(b.tail1.matrixWorld);
+    const base = b.tail1.getWorldPosition(t0), want = t1.set(0, s.mode === 'foot' ? 0.44 : 0.02, s.mode === 'foot' ? 0.44 : 0.62).applyMatrix4(b.tail1.matrixWorld);
     const wag = this.idle > 2.5 ? Math.sin(T * 2.4) * 0.09 : 0; want.x += Math.cos(s.yaw) * wag; want.z -= Math.sin(s.yaw) * wag;
     if (this.first || this.tip.distanceTo(want) > 2.2) { this.tip.copy(want); this.tipV.copy(s.v); }
     for (let i = 0; i < 2; i++) { const h = dt / 2; t2.copy(want).sub(this.tip).multiplyScalar(190).addScaledVector(this.tipV, -9.5).addScaledVector(s.v, 9.5 * (seat ? 1 : 0.55)); this.tipV.addScaledVector(t2, h); this.tip.addScaledVector(this.tipV, h); }

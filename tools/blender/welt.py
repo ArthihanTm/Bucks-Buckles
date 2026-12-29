@@ -372,6 +372,40 @@ def heim():
     A = Asset("urkunde")
     b((0, 0, 0), (1.3, .08, .95), "rail", .4), b((0, -.05, 0), (1.08, .03, .74), "paper", .3), ell((.32, -.08, -.2), (.13, .03, .13), "red"), b((0, -.07, .2), (.7, .01, .07), "ink"), b((-.08, -.07, .05), (.8, .01, .03), "ink"), b((-.12, -.07, -.05), (.7, .01, .03), "ink")
     out.append(ao(A.part(), ground=False))
+    A = Asset("leine")   # Wäscheleine mit drei Warnwesten und einer Socke
+    for q in (-1, 1):
+        loft([(q * 2.7, 0, -.2), (q * 2.74, 0, 1.2), (q * 2.6, 0, 2.5)], [.13, .11, .09], "trunk", seg=10), loft([(q * 2.6, -.4, 2.3), (q * 2.6, .4, 2.34)], .055, "rail", seg=8)
+    sag = lambda x: 2.32 - .26 * (1 - (x / 2.6) ** 2)
+    loft([(-2.6 + i * .52, 0, sag(-2.6 + i * .52)) for i in range(11)], .018, "sack", seg=6)
+    for x, r in ((-1.55, .06), (-.15, -.05), (1.2, .08)):
+        z = sag(x)
+        loft([(x + r * .2, 0, z - .02), (x + r * .6, 0, z - .28), (x + r, .02, z - .62), (x + r * 1.2, .05, z - .92)], [.34, .40, .43, .45], "vest", seg=20, flat=(1, .24), ref=(0, 1, 0))
+        for d in (.42, .66):
+            ring((x + r * d, .02, z - d), .425, .045, "cream", (0, 0, 1), 22, 8) if False else loft([(x + r * d, .02, z - d + .05), (x + r * d, .02, z - d - .05)], [.435, .44], "cream", seg=20, flat=(1, .26), ref=(0, 1, 0))
+        for s in (-.2, .2):
+            b((x + s, 0, z + .03), (.05, .07, .16), "plank", .5)
+    z = sag(2.15)
+    loft([(2.15, 0, z), (2.16, 0, z - .34), (2.12, .02, z - .46), (1.95, .02, z - .52)], [.085, .08, .10, .07], "blue", seg=10), b((2.15, 0, z + .03), (.05, .07, .16), "plank", .5)
+    out.append(ao(A.part(), .8))
+    A = Asset("feuer")   # Feuerstelle mit Pfanne
+    for i in range(9):
+        a = i * math.tau / 9
+        ell((math.cos(a) * .72, math.sin(a) * .72, .10), (.21, .17, .16 + .03 * (i % 3)), "rock", lump=.12)
+    ell((0, 0, .03), (.6, .6, .06), "black")
+    for i in range(4):
+        a = i * math.pi / 4 + .2
+        loft([(math.cos(a) * -.5, math.sin(a) * -.5, .08), (math.cos(a) * .5, math.sin(a) * .5, .30)], .075, "trunk", seg=9)
+    for i in range(3):
+        a = i * math.tau / 3
+        loft([(math.cos(a) * .82, math.sin(a) * .82, .0), (math.cos(a) * .05, math.sin(a) * .05, 1.55)], .035, "steel", seg=7)
+    loft([(0, 0, 1.5), (0, 0, .86)], .018, "dark", seg=6), loft([(0, 0, .48), (0, 0, .54), (0, 0, .74), (0, 0, .86)], [.16, .28, .34, .33], "dark", seg=20), ell((0, 0, .84), (.30, .30, .04), "leaf"), loft([(.12, .05, .8), (.26, .12, 1.2)], .025, "plank", seg=7)
+    out.append(ao(A.part(), .6))
+    A = Asset("sofa")   # Vom Sperrmüll, federt noch
+    b((0, 0, .36), (2.1, .95, .40), "truck", .6), b((0, -.42, .78), (2.1, .28, .86), "truck", .8)
+    for q in (-1, 1):
+        b((q * 1.05, .02, .56), (.30, 1.0, .62), "truck", .9), ell((q * .5, .1, .62), (.50, .44, .15), "mail", .6), b((q * .9, .36, .08), (.12, .12, .2), "trunk", .4)
+    b((-.55, -.26, .86), (.42, .05, .34), "sack", .4, rot=(.12, 0, .1)), loft([(.7, .3, .72 + .05 * (i % 2)) if i == 0 else (.7 + .06 * math.cos(i * 1.7), .3 + .06 * math.sin(i * 1.7), .70 + i * .035) for i in range(9)], .016, "steel", seg=6)
+    out.append(ao(A.part(), .8))
     return out
 
 

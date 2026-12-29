@@ -40,6 +40,10 @@ for (let i = 0, n = 0; i < 1500 && n < 110; i++) {
 }
 for (let i = 0; i < 90; i++) { const x = rnd.range(-70, 70), z = rnd.range(-60, 40), c = creekAt(x, z), inC = c.d < c.w * 0.8; if (roads.some((r) => nearest(r, x, z).d < r.w + 1.4) || (Math.abs(x) < 21 && z > -19 && z < 11)) continue; props.push({ asset: inC || rnd.next() < 0.3 ? `rock${rnd.int(3)}` : 'bush', p: at(x, z, -0.05), yaw: rnd.range(0, 6.28), s: rnd.range(0.7, 1.6) }); }
 for (const [x, z] of [[-18, -5], [-8.6, -7.4], [21, -4], [23, 3], [-23, 0]] as const) props.push({ asset: 'stump', p: at(x, z), yaw: x, s: 1.1 });
+// Hof: was drei Biber nach Feierabend brauchen
+box('kiste-h2', 'crate', -8.4, -11.6, [0.55, 0.5, 0.55], 0.25); cyl('tonne-h2', 'barrel', -9.4, -10.2, 0.45, 1.05); cyl('tonne-h3', 'barrel', 6.6, -12.6, 0.45, 1.05); cyl('ballen-h3', 'bale', -19.8, 2.6, 0.95, 1.7);
+box('sofa', 'home', 7.4, -1.6, [1.1, 0.4, 0.5], -0.5, { asset: 'sofa' }); cyl('feuer', 'home', 6.1, 0.7, 0.8, 0.3, { asset: 'feuer' });
+props.push({ asset: 'leine', p: at(-15.6, -6.6), yaw: 0.42, s: 1 }, { asset: 'logs', p: at(-10.4, -4.6), yaw: 1.2, s: 0.8 }, { asset: 'milk', p: at(9.6, -9.2), yaw: 0.4, s: 1 }, { asset: 'cart', p: at(-21.6, -8.6), yaw: 1.9, s: 1 }, { asset: 'rock1', p: at(4.3, 0.2), yaw: 0.7, s: 0.62 });
 props.push({ asset: 'boat', p: at(17, -25.6, 0.1), yaw: 0.5, s: 1 }, { asset: 'tor', p: at(-31, 7.2), yaw: 2.2, s: 1 });
 
 export const home: MapDef = {

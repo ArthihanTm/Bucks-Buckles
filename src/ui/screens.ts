@@ -19,7 +19,7 @@ export class Screens {
   move(d: number) { const l = this.focusables(), i = l.indexOf(document.activeElement as HTMLElement); if (l.length) l[(i + d + l.length) % l.length].focus(); }
   show(name: string, title: string, body: (Node | string)[], o: { free?: boolean; back?: () => void; first?: string } = {}) {
     this.root.replaceChildren(); this.open = name; const p = el('div', { class: 'schild n', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, el('h2', {}, title), ...body), t = el('div', { class: `tafel${o.free ? ' frei' : ''}` }, p); this.root.append(t);
-    this.backFn = o.back ?? null; const f = (o.first && p.querySelector<HTMLElement>(o.first)) || this.focusables()[0]; f?.focus({ preventScroll: true }); t.scrollTop = 0;
+    this.backFn = o.back ?? null; const f = (o.first && p.querySelector<HTMLElement>(o.first)) || p.querySelector<HTMLElement>('.stapel .rot') || this.focusables()[0]; f?.focus({ preventScroll: true }); t.scrollTop = 0;
   }
   backFn: (() => void) | null = null;
   close() { if (!this.open) return; this.open = ''; this.root.replaceChildren(); this.backFn = null; const f = this.onClose; f?.(); }

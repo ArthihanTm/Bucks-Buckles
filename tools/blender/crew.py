@@ -99,7 +99,7 @@ def biber():
                 a, b = i / nn * 2 - 1, j / nn * 2 - 1
                 x, y = a * math.sqrt(1 - b * b / 2), b * math.sqrt(1 - a * a / 2)
                 th = .055 * max(0, 1 - x * x - y * y) ** .4
-                gro = 0 if side < 0 else -.012 * max(max(0, math.cos((x * 6 + y * 4.4) * 1.5)) ** 8, max(0, math.cos((x * 6 - y * 4.4) * 1.5)) ** 8)
+                gro = -.014 * max(max(0, math.cos((x * 6 + y * 4.4) * 1.5)) ** 8, max(0, math.cos((x * 6 - y * 4.4) * 1.5)) ** 8)
                 vs.append((.255 * y * (1 - .16 * x), -.74 + .37 * x, .09 - .04 * x * -1 + side * (th + gro)))
     w = nn + 1
     for q in (0, 1):
