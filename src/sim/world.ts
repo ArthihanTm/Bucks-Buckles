@@ -74,7 +74,7 @@ export class World {
     const i = this.players.length, s = this.map.spawn, p: V3 = [s[0] + (i % 2) * 1.6, s[1] + 0.4, s[2] + Math.floor(i / 2) * 1.6 + (i % 2) * 0.4];
     const body = this.w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(...p));
     const col = this.w.createCollider(RAPIER.ColliderDesc.capsule(WALK.half, WALK.radius).setCollisionGroups(GROUPS.player).setActiveCollisionTypes(0 as RAPIER.ActiveCollisionTypes), body);
-    const pl: Player = { id, name, temper, body, col, v: [0, 0, 0], yaw: this.map.spawnYaw, mode: 'foot', seat: -1, ground: false, coyote: 0, tool: 'rinne', use: 0, prevUse: false, useT: 0, kelleT: 0, prevKelle: false, sealing: '', twist: 0, ghost: null, target: '', surf: null, surfV: [0, 0, 0], slideT: 0, prevJump: false, suck: 0, suckAim: 0, brace: 0, braceT: 9, braceSide: 0, on: true, input: { ...idle(), yaw: this.map.spawnYaw }, still: 0, manual: 0 };
+    const pl: Player = { id, name, temper, body, col, v: [0, 0, 0], yaw: (this.map.id === 'home' ? this.map.spawnYaw : Math.PI + 0.3), mode: 'foot', seat: -1, ground: false, coyote: 0, tool: 'rinne', use: 0, prevUse: false, useT: 0, kelleT: 0, prevKelle: false, sealing: '', twist: 0, ghost: null, target: '', surf: null, surfV: [0, 0, 0], slideT: 0, prevJump: false, suck: 0, suckAim: 0, brace: 0, braceT: 9, braceSide: 0, on: true, input: { ...idle(), yaw: this.map.spawnYaw }, still: 0, manual: 0 };
     this.players.push(pl); if (!this.driver) this.driver = id;
     if (this.phase === 'board' || this.phase === 'drive') this.seatAll();
     return pl;
@@ -300,7 +300,16 @@ export class World {
     let s = 1; for (const p of on) { this.seat(p, p === d ? 0 : s++); }
   }
   private seat(p: Player, i: number) { this.endSurf(p); p.mode = 'seat'; p.seat = i; p.v = [0, 0, 0]; p.ghost = null; p.target = ''; p.col.setEnabled(false); }
-  private unseat(p: Player) { const q = this.truck.toWorld([-2, 0.6, -0.4]); p.mode = 'foot'; p.seat = -1; p.col.setEnabled(true); p.body.setTranslation({ x: q[0], y: q[1] + 1, z: q[2] }, true); this.truck.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.ev('leave', { who: p.id }); }
+  /** Übungsrunde im Hof: immer dieselbe Ladung, die nichts wert ist */
+  practice() { this.led = new Ledger(); const n = Math.min(18000, this.cap.max), s = Math.min(n, this.cap.strap); this.led.release(n); this.led.move('flow', 'loose', n - s); this.led.move('flow', 'strapped', s); this.stats = { thrown: 0, back: 0, worst: 0, worstBy: '', hits: 0, loaded: n }; this.lap = { t: 0, far: false, go: false }; this.hits = new ContactTracker(); this.cargo.sx = this.cargo.sz = this.cargo.vx = this.cargo.vz = 0; }
+  lap = { t: 0, far: false, go: false };
+  /** direkt am Steuer beginnen, für die Proberunde vor einem Kauf */
+  lapStart(id: string) { const p = this.player(id); if (!p || this.phase !== 'home') return; this.driver = id; this.seat(p, 0); this.practice(); }
+  private stepLap() {
+    const l = this.lap, p = this.truck.pos; if (Math.abs(this.truck.speed) > 1) l.go = true; if (l.go) l.t += DT; if (p[2] < -36) l.far = true;
+    if (l.far && dist2(p[0], p[2], 0, 13) < 5) { this.ev('lap', { v: r2(l.t), n: this.stats.thrown - this.stats.back }); this.practice(); }
+  }
+  private unseat(p: Player) { this.led = new Ledger(); this.piles = []; const q = this.truck.toWorld([-2, 0.6, -0.4]); p.mode = 'foot'; p.seat = -1; p.col.setEnabled(true); p.body.setTranslation({ x: q[0], y: q[1] + 1, z: q[2] }, true); this.truck.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.ev('leave', { who: p.id }); }
   private startDrive() {
     this.phase = 'drive'; this.pt = 0; this.ev('drive');
     const lv = HEIST[this.map.id as 'smalltown'].police + (this.bonusTaken ? 1 : 0);
@@ -342,7 +351,7 @@ export class World {
       const l = rot(iq, sub(p.p, tr.pos)), dx = Math.max(0, Math.abs(l[0]) - sp.half[0]), dz = Math.max(0, Math.abs(l[2]) - sp.half[2]), d = Math.hypot(dx, dz);
       if (!p.armed && p.age > PILES.armTime && d > PILES.armDistance - 1) p.armed = true;
       p.pulled = false;
-      if (p.armed && Math.abs(l[1]) < 3.4 && this.phase === 'drive') {
+      if (p.armed && Math.abs(l[1]) < 3.4 && (this.phase === 'drive' || this.phase === 'home')) {
         const side = l[0] < 0 ? -1 : 1, aim = suck ? (suck.input.aim || side) : 0;
         if (suck && dx <= reach && dz < 1.6 && side === aim) { p.pulled = true; const to = sub(tr.toWorld([side * 0.8, 1.5, 0.9]), p.p), L = len(to); p.p = add(p.p, mul(to, Math.min(1, (16 * DT) / L))); p.down = false; p.v = [0, 0, 0]; if (L < 1.4) { this.collect(i); continue; } }
         else if (d < PILES.driveRadius) { this.collect(i); continue; }
@@ -396,7 +405,7 @@ export class World {
   graceUsed = false;
   private afterDrive() {
     const tr = this.truck, fill = this.led.b.loose / this.cap.max, a = tr.accLocal;
-    if (this.phase !== 'drive') { this.cargo.step(0, 0, fill, DT); return; }
+    const lap = this.phase === 'home'; if (this.phase !== 'drive' && !lap) { this.cargo.step(0, 0, fill, DT); return; }
     this.contacts();
     if (tr.flipped) { const r = this.hits.rollover(this.t, this.led.b.loose); if (r) { this.ev('rollover', { p: tr.pos, v: r.loss }); this.spill(r.loss, tr.toLocal(add(tr.pos, [0, 1, 0]))[0] < 0 ? -1 : 1, tr.pos, 'dach'); } }
     else if (tr.up[1] > 0.8) this.hits.upright();
@@ -411,6 +420,7 @@ export class World {
     if (tr.landed > 2.4) this.ev('thump', { n: tr.landed });
     if (tr.grounded === 4 && Math.abs(this.cargo.sx) < 0.4) this.landArmed = true;
     this.stepPiles();
+    if (lap) return this.stepLap();
     if (this.goal()) return; // Einfahrt schlägt Festnahme im selben Schritt
     this.stepArrest();
   }
@@ -455,7 +465,6 @@ export class World {
     if (p.mode === 'seat') {
       p.yaw = this.truck.yaw; p.suck = i.suck ? Math.min(1, p.suck + DT * 5) : Math.max(0, p.suck - DT * 4);
       p.braceT += DT; if (i.brace && i.brace !== p.braceSide) { p.braceT = 0; } p.braceSide = i.brace; p.brace = i.brace;
-      if (this.phase === 'home') { const v = this.truck; v.r = 0; }
       return;
     }
     const at = this.pos(p);
@@ -547,7 +556,7 @@ export class World {
     }
     if (this.phase === 'home') {
       for (const s of this.map.stations ?? []) if (d(s.p) < 2.2) return { id: 'interact', text: s.name };
-      if (len(sub(this.truck.pos, at)) < 3.6) return { id: 'interact', text: 'Proberunde fahren' };
+      if (len(sub(this.truck.pos, at)) < 3.6) return { id: 'interact', text: 'Runde um den Hof' };
     }
     if (p.target.startsWith('slot:')) { const q = this.byId.get(p.target.slice(5))!, k = q.def.slot?.kind; if (k === 'dig' && q.state === 'open') return { id: 'use', text: 'Graben' }; const c = q.cost; return this.boards >= c ? { id: 'use', text: `${q.state === 'broken' ? 'Reparieren' : k === 'support' ? 'Abstützen' : 'Einsetzen'}: ${c} ${c === 1 ? 'Brett' : 'Bretter'}` } : { id: this.phase === 'flow' ? 'kelle' : 'use', text: this.phase === 'flow' ? 'Leck zuhalten' : `${c} ${c === 1 ? 'Brett' : 'Bretter'} nötig, nage Holz ab` }; }
     if (p.target.startsWith('src:')) { const s = this.map.sources.find((x) => x.id === p.target.slice(4))!; return { id: 'use', text: `Abnagen: +${s.boards} ${s.boards === 1 ? 'Brett' : 'Bretter'}` }; }
@@ -561,7 +570,7 @@ export class World {
     if ((this.phase === 'prep' || this.phase === 'flow') && d(this.map.diverter.p) < 1.7) { this.route = this.route === 'A' ? 'B' : 'A'; return this.ev('divert', { s: this.route, p: this.map.diverter.p }); }
     if (this.phase === 'home') {
       for (const s of this.map.stations ?? []) if (d(s.p) < 2.2) return this.ev('station', { s: s.id, who: p.id });
-      if (len(sub(this.truck.pos, at)) < 3.6 && !this.players.some((x) => x.mode === 'seat')) { this.driver = p.id; this.seat(p, 0); this.ev('strap', { v: 0, p: this.truck.pos }); }
+      if (len(sub(this.truck.pos, at)) < 3.6 && !this.players.some((x) => x.mode === 'seat')) { this.driver = p.id; this.seat(p, 0); this.practice(); this.ev('strap', { v: 0, p: this.truck.pos }); }
     }
   }
 
@@ -576,12 +585,12 @@ export class World {
     this.npcVel.clear();
     if (this.phase === 'drive' || this.phase === 'end') { for (const c of this.chasers) c.step(); for (const t of this.traffic) t.step(); this.stepSign(); }
     this.w.step(this.q); this.q.drainCollisionEvents(() => {});
-    if (this.phase !== 'home') this.afterDrive();
+    if (this.phase !== 'home' || this.players.some((p) => p.mode === 'seat')) this.afterDrive();
     if (this.tick % 600 === 0) this.hits.prune(this.t);
   }
   private stepHome() {
     const d = this.players.find((p) => p.mode === 'seat'), i = d?.input;
-    this.truck.r = 0; this.truck.step(i ? { throttle: i.gas, brake: i.brake, steer: i.steer, hand: i.hand } : { throttle: 0, brake: 0, steer: 0, hand: false }, this.surfaceOf, !d);
+    this.truck.r = this.led.aboard / this.cap.nominal; this.truck.loadX = this.cargo.sx; this.truck.loadZ = this.cargo.sz; this.truck.step(i ? { throttle: i.gas, brake: i.brake, steer: i.steer, hand: i.hand } : { throttle: 0, brake: 0, steer: 0, hand: false }, this.surfaceOf, !d);
     this.lastDrive = i ? { throttle: i.gas, brake: i.brake, steer: i.steer, hand: i.hand } : { throttle: 0, brake: 0, steer: 0, hand: false };
     if (this.truck.stuck || this.truck.pos[1] < -5) { this.truck.place(add(this.truck.safe.p, [0, 0.4, 0]), this.truck.safe.yaw); }
   }

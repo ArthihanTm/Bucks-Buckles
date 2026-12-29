@@ -142,6 +142,10 @@ def geraete():
     A = Asset("plan")
     box((0, 0, 0), (.62, .015, .42), "paper", r=.4), loft([(-.31, 0, -.2), (-.31, 0, .2)], .018, "paper", seg=10), loft([(.31, 0, -.2), (.31, 0, .2)], .018, "paper", seg=10)
     loft([(-.2, .012, .12), (.05, .012, .02), (-.12, .012, -.08), (.16, .012, -.13)], .008, "red", seg=6), ell((-.22, .012, .13), (.03, .008, .03), "ink"), box((.19, .012, -.13), (.08, .01, .05), "truck", r=.5)
+    # Rückseite: ein Pfeil nach oben, damit man sieht, dass der Plan verkehrt gehalten wird
+    loft([(0, -.012, -.15), (0, -.012, .05)], .022, "red", seg=8)
+    raw([(x, y, z) for y in (-.022, -.006) for x, z in ((-.10, .03), (.10, .03), (0, .17))], [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], "red")
+    box((-.21, -.012, -.12), (.12, .01, .07), "truck", r=.5), ell((.21, -.012, .10), (.045, .01, .045), "gold")
     out.append(ao(A.part()))
     A = Asset("stempel")
     loft([(0, 0, 0), (0, 0, .03), (0, 0, .05), (0, 0, .10), (0, 0, .14)], [.05, .05, .022, .02, .034], "red", seg=14)
@@ -161,7 +165,7 @@ def geraete():
     # Münze mit Zahnprägung, grob und fein
     for name, seg in (("muenze", 14), ("muenze_fein", 30)):
         A = Asset(name)
-        prof = [(0, .030), (.118, .030), (.132, .042), (.152, .042), (.168, .018), (.168, -.018), (.152, -.042), (.132, -.042), (.118, -.030), (0, -.030)] if seg > 20 else [(0, .028), (.118, .028), (.138, .044), (.168, .020), (.168, -.020), (.138, -.044), (.118, -.028), (0, -.028)]
+        prof = [(0, .030), (.112, .030), (.118, .025), (.126, .025), (.132, .032), (.154, .032), (.168, .021), (.171, 0), (.168, -.021), (.154, -.032), (.132, -.032), (.126, -.025), (.118, -.025), (.112, -.030), (0, -.030)] if seg > 20 else [(0, .030), (.136, .031), (.154, .030), (.170, .016), (.170, -.016), (.154, -.030), (.136, -.031), (0, -.030)]
         vs, fs = [], []
         for r_, z in prof:
             vs += [(r_ * math.cos(6.2832 * i / seg), r_ * math.sin(6.2832 * i / seg), z) for i in range(seg)]
@@ -171,13 +175,24 @@ def geraete():
         for q in (-1, 1):
             for sg in (-1, 1):
                 if seg > 20:
-                    box((q * .032, -.004, sg * .034), (.05, .118, .016), "gold", r=.5, seg=2)
+                    box((q * .032, -.004, sg * .033), (.05, .118, .014), "gold", r=.5, seg=2)
                 else:   # Zähne als schlichte Platten, davon liegen Tausende herum
-                    x0, x1, y0, y1, z0, z1 = q * .032 - .024, q * .032 + .024, -.062, .056, sg * .026, sg * .044
+                    x0, x1, y0, y1, z0, z1 = q * .032 - .024, q * .032 + .024, -.062, .056, sg * .026, sg * .037
                     f = [(4, 5, 6, 7)] + [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)]
                     raw([(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], f if sg > 0 else [g[::-1] for g in f], "gold")
         A.part()
         out.append(ao(A, .2, ground=False))
+    # Dritte Stufe für den Strom: Tausende auf einmal, 68 Dreiecke
+    A = Asset("muenze_mini")
+    vs, fs, seg = [], [], 10
+    for r_, z in [(.13, .030), (.142, .043), (.168, 0), (.142, -.043), (.13, -.030)]:
+        vs += [(r_ * math.cos(6.2832 * i / seg), r_ * math.sin(6.2832 * i / seg), z) for i in range(seg)]
+    for k in range(4):
+        fs += [(k * seg + i, (k + 1) * seg + i, (k + 1) * seg + (i + 1) % seg, k * seg + (i + 1) % seg) for i in range(seg)]
+    fs += [tuple(range(seg)), tuple(range(5 * seg - 1, 4 * seg - 1, -1))]
+    raw(vs, fs, "gold")
+    A.part()
+    out.append(ao(A, .2, ground=False))
     A = Asset("tasse")
     loft([(0, 0, 0), (0, 0, .01), (0, 0, .11), (0, 0, .15)], [.055, .062, .085, .09], "post", seg=18), ring((0, 0, .15), .083, .012, "post", (0, 0, 1), 18, 6), ell((0, 0, .143), (.076, .076, .012), "trunk", nu=16, nv=6), ring((.10, 0, .08), .042, .013, "post", (0, 1, 0), 14, 6)
     out.append(ao(A.part()))

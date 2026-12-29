@@ -74,11 +74,11 @@ export class Land {
       const open = !r.needs || this.up.includes(r.needs);
       if (r.deck) { this.deck(r, open, rnd); continue; }
       if (!open) continue;
-      const mt = r.surface === 'road' ? 'road' : r.surface === 'concrete' ? 'concrete' : 'soil', sh = this.m.city ? 'kerb' : 'shoulder';
+      const mt = r.surface === 'road' ? 'road' : r.surface === 'concrete' ? 'concrete' : 'soil', dirt = r.surface !== 'road' && r.surface !== 'concrete', sh = this.m.city ? 'kerb' : dirt ? 'soil' : 'shoulder';
       flat.push({ g: strip(r, -r.w, 0, r.w, 0, mt) });
       for (const s of [-1, 1]) { const a = strip(r, s < 0 ? -r.w - 0.55 : r.w, s < 0 ? -0.05 : 0, s < 0 ? -r.w : r.w + 0.55, s < 0 ? 0 : -0.05, sh), b = strip(r, s < 0 ? -r.w - 1.2 : r.w + 0.55, s < 0 ? -0.42 : -0.05, s < 0 ? -r.w - 0.55 : r.w + 1.2, s < 0 ? -0.05 : -0.42, sh, 0, r.length, 0.85); flat.push({ g: a }, { g: b }); }
       if (r.surface === 'road' && r.paint !== 'none') for (let s = 3; s < r.length - 3; s += 5) flat.push({ g: strip(r, -0.075, 0.014, 0.075, 0.014, 'post', s, s + 2.2) });
-      if (r.surface !== 'road' && r.surface !== 'concrete') for (const o of [-0.95, 0.95]) flat.push({ g: strip(r, o - 0.26, 0.012, o + 0.26, 0.012, 'shoulder') });
+      if (r.surface !== 'road' && r.surface !== 'concrete') for (const o of [-0.95, 0.95]) flat.push({ g: strip(r, o - 0.3, 0.014, o + 0.3, 0.014, 'soil', 0, r.length, 0.35) });
     }
     if (flat.length) { const m = mesh(merge(flat), false, { fine: true }); this.root.add(m); }
     if (this.m.water) { const g = this.waterGeo(this.m.water.pts, this.m.water.y); this.water = mesh(g, false); this.water.visible = this.up.includes('mill'); this.root.add(this.water); }
@@ -153,9 +153,10 @@ export class Land {
     if (support) { const a = V(...d.a), b = V(...d.b), m = a.clone().add(b).multiplyScalar(0.5), f = b.clone().sub(a).normalize(), r = V(-f.z, 0, f.x), l: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = []; for (const s of [-1, 1]) { const e = m.clone().addScaledVector(r, s * 0.95); e.y = this.m.height(e.x, e.z) - 0.2; l.push(rod(m.clone().addScaledVector(r, s * 0.35).setY(m.y - 0.14), e, 0.13, 'plank')); } l.push({ g: plank(1.9, 0.16, 0.3, 'plank2'), m: mat4([m.x, m.y - 0.13, m.z], Q(0, Math.atan2(-f.x, -f.z), 0)) }); const o = mesh(merge(l)); root.add(o); v.halves = [o]; }
     else if (d.weak) for (const h of [1, 2] as const) { const g = new THREE.Group(), e = h === 1 ? d.b : d.a; g.position.set(...e); const o = mesh(merge(this.boards(d, h)), true, { fine: true }); o.position.set(-e[0], -e[1], -e[2]); g.add(o); root.add(g); v.halves.push(g); }
     else { const l = this.boards(d, 0); if (l.length) { const o = mesh(merge(l), true, { fine: true }); root.add(o); v.halves = [o]; } }
-    if (d.slot && v.halves[0]) { const gh = new THREE.Mesh((v.halves[0] as THREE.Mesh).geometry.clone(), uber({ ghost: true })); const a = (gh.geometry.getAttribute('am') as THREE.BufferAttribute).clone(); for (let i = 0; i < a.count; i++) { a.setX(i, 255); a.setY(i, MAT.ghost); } gh.geometry.setAttribute('am', a); gh.renderOrder = 3; root.add(gh); v.ghost = gh; if (d.slot.kind === 'wall' || d.slot.kind === 'floor') { const l: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = [], f = V(...d.b).sub(V(...d.a)).normalize(), r = V(-f.z, 0, f.x).normalize(); for (const e of [d.a, d.b]) { const p = V(...e).addScaledVector(r, d.w / 2); l.push({ g: plank(0.16, 0.34, 0.2, 'bite'), m: mat4(p.clone().setY(p.y + 0.12), Q(0.2, Math.atan2(-f.x, -f.z), 0.15)) }); } v.stub = mesh(merge(l)); root.add(v.stub); } }
+    if (d.slot && v.halves[0]) { const gh = new THREE.Mesh((v.halves[0] as THREE.Mesh).geometry.clone(), uber({ ghost: true })); const a = (gh.geometry.getAttribute('am') as THREE.BufferAttribute).clone(); for (let i = 0; i < a.count; i++) { a.setX(i, 255); a.setY(i, MAT.ghost); } gh.geometry.setAttribute('am', a); gh.renderOrder = 3; root.add(gh); v.ghost = gh; if (d.slot.kind === 'wall' && d.slot.route === 'A' && d.slot.needed) { const l: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = [], f = V(...d.b).sub(V(...d.a)).normalize(), r = V(-f.z, 0, f.x).normalize(); for (const e of [d.a, d.b]) { const p = V(...e).addScaledVector(r, d.w / 2); l.push({ g: plank(0.16, 0.34, 0.2, 'bite'), m: mat4(p.clone().setY(p.y + 0.12), Q(0.2, Math.atan2(-f.x, -f.z), 0.15)) }); } v.stub = mesh(merge(l)); root.add(v.stub); } }
     if (v.legs) root.add(v.legs); return v;
   }
+  ghostOf(d: PieceDef) { const g = merge(this.boards(d, 0)), a = g.getAttribute('am') as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { a.setX(i, 255); a.setY(i, MAT.ghost); } const o = new THREE.Mesh(g, uber({ ghost: true })); o.renderOrder = 3; return o; }
   private freePiece(d: PieceDef) { const g = new THREE.Group(), l = this.boards(d, 0); if (l.length) g.add(mesh(merge(l), true)); const e = this.legsFor(d); if (e) g.add(e); this.root.add(g); return g; }
 
   // ---------------------------------------------------------------- laufend
@@ -186,23 +187,32 @@ export class Land {
 }
 const ease = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) + Math.sin(t * Math.PI) * 0.06; };
 
-/** Grasbüschel in Kacheln um die Kamera */
+/** Grasbüschel in Kacheln um die Kamera: nah dicht, fern wenige grössere */
 class Grass {
-  root = new THREE.Group(); tiles = new Map<string, THREE.InstancedMesh[]>(); geo: THREE.BufferGeometry; flo: THREE.BufferGeometry; T = 14; R: number; dens: number;
+  root = new THREE.Group(); tiles = new Map<string, { near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[] }>(); tuft: THREE.BufferGeometry; big: THREE.BufferGeometry; flo: THREE.BufferGeometry; T = 12; R: number; N: number; dens: number;
   constructor(readonly g: Ground, q: number) {
-    this.R = q > 1 ? 52 : 30; this.dens = q > 1 ? 1.25 : 0.7; const l: THREE.BufferGeometry[] = [], P: number[] = [], N: number[] = [], A: number[] = [], I: number[] = [], rnd = new Rng(12);
-    for (let i = 0; i < 7; i++) { const a = i * 0.9 + rnd.range(-0.2, 0.2), r = rnd.range(0.02, 0.16), h = rnd.range(0.24, 0.46), b = rnd.range(0.1, 0.24), w = 0.032, cx = Math.cos(a) * r, cz = Math.sin(a) * r, k = P.length / 3; for (let j = 0; j < 3; j++) { const f = j / 3, ww = w * (1 - f * 0.55), ox = cx + Math.cos(a) * b * f * f, oz = cz + Math.sin(a) * b * f * f; for (const s of [-1, 1]) { P.push(ox - Math.sin(a) * ww * s, h * f, oz + Math.cos(a) * ww * s); N.push(Math.cos(a) * 0.35, 0.9, Math.sin(a) * 0.35); A.push(Math.round(255 * (0.5 + f * 0.5)), MAT.grass); } } P.push(cx + Math.cos(a) * b, h, cz + Math.sin(a) * b); N.push(Math.cos(a) * 0.35, 0.9, Math.sin(a) * 0.35); A.push(255, MAT.grass); I.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4, k + 4, k + 3, k + 5, k + 4, k + 5, k + 6); }
-    void l; this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); this.geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); this.geo.setAttribute('am', new THREE.BufferAttribute(new Uint8Array(A), 2)); this.geo.setIndex(I); this.geo.computeBoundingSphere();
-    this.flo = merge([{ g: paint(new THREE.SphereGeometry(0.05, 8, 6), 'flower'), m: mat4([0, 0.3, 0], Q(), V(1, 0.7, 1)) }, rod(V(0, 0, 0), V(0, 0.29, 0), 0.008, 'leaf3', 4)]);
+    this.R = q > 1 ? 58 : 40; this.N = q > 1 ? 30 : 20; this.dens = q > 1 ? 3.4 : 2.3; const rnd = new Rng(12);
+    const make = (blades: number, hs: number, spread: number, seg: number) => {
+      const P: number[] = [], N: number[] = [], A: number[] = [], I: number[] = [];
+      for (let i = 0; i < blades; i++) { const a = i * 2.4 + rnd.range(-0.3, 0.3), r = rnd.range(0, spread), h = rnd.range(0.55, 1) * hs, b = rnd.range(0.25, 0.6) * h, w = 0.03 * (1 + hs), cx = Math.cos(a) * r, cz = Math.sin(a) * r, k = P.length / 3; for (let j = 0; j < seg; j++) { const f = j / seg, ww = w * (1 - f * 0.5), ox = cx + Math.cos(a) * b * f * f, oz = cz + Math.sin(a) * b * f * f; for (const s of [-1, 1]) { P.push(ox - Math.sin(a) * ww * s, h * f, oz + Math.cos(a) * ww * s); N.push(Math.cos(a) * 0.28, 0.93, Math.sin(a) * 0.28); A.push(Math.round(255 * (0.62 + f * 0.38)), MAT.grass); } } P.push(cx + Math.cos(a) * b, h, cz + Math.sin(a) * b); N.push(0, 1, 0); A.push(255, MAT.grass); for (let j = 0; j < seg - 1; j++) I.push(k + j * 2, k + j * 2 + 1, k + j * 2 + 2, k + j * 2 + 2, k + j * 2 + 1, k + j * 2 + 3); I.push(k + seg * 2 - 2, k + seg * 2 - 1, k + seg * 2); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); g.setAttribute('am', new THREE.BufferAttribute(new Uint8Array(A), 2)); g.setIndex(I); g.computeBoundingSphere(); return g;
+    };
+    this.tuft = make(6, 0.30, 0.17, 2); this.big = make(9, 0.42, 0.26, 2);
+    this.flo = merge([{ g: paint(new THREE.SphereGeometry(0.05, 7, 5), 'flower'), m: mat4([0, 0.27, 0], Q(), V(1, 0.7, 1)) }, rod(V(0, 0, 0), V(0, 0.26, 0), 0.008, 'leaf3', 4)]);
   }
+  private inst(g: THREE.BufferGeometry, l: THREE.Matrix4[]) { if (!l.length) return []; const im = new THREE.InstancedMesh(g, uber({ sway: true, vary: true, double: true }), l.length); l.forEach((m, q) => im.setMatrixAt(q, m)); im.receiveShadow = true; im.computeBoundingSphere(); this.root.add(im); return [im]; }
   private build(i: number, j: number) {
-    const T = this.T, rnd = new Rng(((i * 73856093) ^ (j * 19349663)) >>> 0), n = Math.round(T * T * this.dens), a: THREE.Matrix4[] = [], f: THREE.Matrix4[] = [];
-    for (let k = 0; k < n; k++) { const x = (i + rnd.next()) * T, z = (j + rnd.next()) * T, s = this.g.at(x, z), r = rnd.next(); if (s.g < 0.25 + r * 0.6) continue; const c = noise2(x * 0.12, z * 0.12); if (r > 0.955 && c > 0.05) f.push(mat4([x, s.y - 0.02, z], Q(0, r * 50, 0), rnd.range(0.8, 1.5))); else a.push(mat4([x, s.y - 0.03, z], Q(0, rnd.range(0, 6.28), 0), rnd.range(0.75, 1.35) * (1 + c * 0.45))); }
-    return [[this.geo, a], [this.flo, f]].filter((q) => (q[1] as THREE.Matrix4[]).length).map(([g, l]) => { const im = new THREE.InstancedMesh(g as THREE.BufferGeometry, uber({ sway: true, vary: true, double: true }), (l as THREE.Matrix4[]).length); (l as THREE.Matrix4[]).forEach((m, q) => im.setMatrixAt(q, m)); im.receiveShadow = true; im.computeBoundingSphere(); this.root.add(im); return im; });
+    const T = this.T, rnd = new Rng(((i * 73856093) ^ (j * 19349663)) >>> 0), n = Math.round(T * T * this.dens), a: THREE.Matrix4[] = [], b: THREE.Matrix4[] = [], f: THREE.Matrix4[] = [];
+    for (let k = 0; k < n; k++) {
+      const x = (i + rnd.next()) * T, z = (j + rnd.next()) * T, s = this.g.at(x, z), r = rnd.next(), c = noise2(x * 0.16, z * 0.16) * 0.7 + noise2(x * 0.5, z * 0.5) * 0.3; if (s.g < 0.2 + r * 0.5 || c < -0.42 + r * 0.25) continue; // lichte Stellen
+      if (r > 0.975 && c > 0) { f.push(mat4([x, s.y - 0.02, z], Q(0, r * 50, 0), rnd.range(0.8, 1.5))); continue; } const y = Q(rnd.range(-0.12, 0.12), rnd.range(0, 6.28), rnd.range(-0.12, 0.12)), sc = rnd.range(0.7, 1.25) * (1 + c * 0.55);
+      if (k % 6 === 0) b.push(mat4([x, s.y - 0.03, z], y, sc * 1.1)); else a.push(mat4([x, s.y - 0.03, z], y, sc));
+    }
+    return { near: this.inst(this.tuft, a), far: [...this.inst(this.big, b), ...this.inst(this.flo, f)] };
   }
   update(c: THREE.Vector3, all = false) {
     const T = this.T, ci = Math.floor(c.x / T), cj = Math.floor(c.z / T), n = Math.ceil(this.R / T); let budget = all || !this.tiles.size ? 999 : 2;
     for (let r = 0; r <= n; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r || budget <= 0) continue; const k = `${ci + i}|${cj + j}`; if (this.tiles.has(k) || Math.hypot(i, j) * T > this.R) continue; this.tiles.set(k, this.build(ci + i, cj + j)); budget--; }
-    if (this.tiles.size > 70) for (const [k, l] of this.tiles) { const [a, b] = k.split('|').map(Number); if (Math.hypot(a - ci, b - cj) * T > this.R + 20) { for (const m of l) { m.removeFromParent(); m.dispose(); } this.tiles.delete(k); } }
+    for (const [k, l] of this.tiles) { const [a, b] = k.split('|').map(Number), d = Math.hypot((a + 0.5) * T - c.x, (b + 0.5) * T - c.z); for (const m of l.near) m.visible = d < this.N + T * 0.5; if (d > this.R + 24) { for (const m of [...l.near, ...l.far]) { m.removeFromParent(); m.dispose(); } this.tiles.delete(k); } }
   }
 }

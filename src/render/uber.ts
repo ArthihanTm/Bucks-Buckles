@@ -9,7 +9,8 @@ const extra: Record<string, Def> = {
   fur2: { ...base.fur, c1: '#7C7472', c2: '#69615F' }, furl2: { ...base.furl, c1: '#CFC4BA', c2: '#BFB2A6' },
   fur3: { ...base.fur, c1: '#5A3A34', c2: '#4A2E2A' }, furl3: { ...base.furl, c1: '#CFA283', c2: '#BF9072' },
   dust: { c1: '#E9D9C8', c2: '#D6C0AE', scale: 2, rough: 1 }, spray: { c1: '#DFF3F0', c2: '#B7DFDC', scale: 2, rough: 0.4 },
-  grass: { c1: '#6FA04B', c2: '#8DB45A', scale: 0.22, lo: 0.35, hi: 0.68, rough: 0.95 }, flower: { c1: '#F6E3DA', c2: '#E98A78', scale: 0.6, lo: 0.5, hi: 0.55, rough: 0.9 },
+  grass: { c1: '#669B48', c2: '#9BBE5E', scale: 0.12, lo: 0.3, hi: 0.72, rough: 0.95 }, flower: { c1: '#F6E3DA', c2: '#E98A78', scale: 0.6, lo: 0.5, hi: 0.55, rough: 0.9 },
+  gold: { ...base.gold, c1: '#FFB417', c2: '#F6A00C', metal: 0.42, rough: 0.3, glow: 0.10 }, goldfill: { ...base.goldfill, c1: '#E08E0C', c2: '#C87608', metal: 0.3, glow: 0.05 },
   ghost: { c1: '#FFF6E2', rough: 0.6, glow: 0.35 }, ghostred: { c1: '#F0533F', rough: 0.6, glow: 0.3 },
 };
 const all: Record<string, Def> = { ...base, ...extra };
@@ -30,7 +31,7 @@ function table() {
 }
 /** gemeinsame Werte aller Materialien */
 export const U = {
-  uMat: { value: null as unknown as THREE.DataTexture }, uTime: { value: 0 }, uHaze: { value: new THREE.Color('#F3D9C2') }, uHaze2: { value: new THREE.Color('#BFE6E6') }, uHazeK: { value: new THREE.Vector3(16, 0.0052, 0.78) }, uSun: { value: new THREE.Vector3(0, 1, 0) },
+  uMat: { value: null as unknown as THREE.DataTexture }, uTime: { value: 0 }, uHaze: { value: new THREE.Color('#F3D9C2') }, uHaze2: { value: new THREE.Color('#BFE6E6') }, uHazeK: { value: new THREE.Vector3(26, 0.0036, 0.72) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uFocus: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
 const NOISE = /* glsl */`
 float h13(vec3 p){ p = fract(p*.1031); p += dot(p, p.zyx+31.32); return fract((p.x+p.y)*p.z); }
@@ -76,18 +77,24 @@ vTw = tw; vWn = normal;
  wq = instanceMatrix * wq;
 #endif
  vWp = (modelMatrix * wq).xyz; }`);
+    if (o.double) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal); nonPerturbedNormal = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying float vAo; flat varying int vMi; varying vec3 vOp; varying vec3 vWp; uniform sampler2D uMat; uniform float uTime; uniform vec3 uHaze, uHaze2, uHazeK, uSun;
+varying float vAo; flat varying int vMi; varying vec3 vOp; varying vec3 vWp; uniform sampler2D uMat; uniform float uTime; uniform vec3 uHaze, uHaze2, uHazeK, uSun; uniform vec4 uFocus;
 #ifdef TERRAIN
 varying vec4 vTw; varying vec3 vWn;
 #endif
 ${NOISE}
 vec3 bumpN(vec3 p, vec3 n, vec2 d, float fd){ vec3 sx = dFdx(p), sy = dFdy(p); vec3 r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * fd; vec3 g = sign(det) * (d.x*r1 + d.y*r2); return normalize(abs(det)*n - g); }
+float gPx;
 void surf(int i, vec3 q, out vec3 col, out float ro, out float me, out vec3 bmp, out float gl){
  vec4 a = texelFetch(uMat, ivec2(i,0),0), b = texelFetch(uMat, ivec2(i,1),0), k = texelFetch(uMat, ivec2(i,2),0), e = texelFetch(uMat, ivec2(i,3),0);
- float t = smoothstep(k.w, e.x, fbmN(q*k.xyz)); col = mix(a.rgb, b.rgb, t); ro = a.a; me = b.a; bmp = e.yzw; gl = texelFetch(uMat, ivec2(i,4),0).x; }`)
+ float t = mix(smoothstep(k.w, e.x, fbmN(q*k.xyz)), .5, smoothstep(.45, 1.5, gPx*max(k.x, max(k.y, k.z)))); col = mix(a.rgb, b.rgb, t); ro = a.a; me = b.a; bmp = e.yzw; gl = texelFetch(uMat, ivec2(i,4),0).x; }`)
       .replace('#include <color_fragment>', `
-vec3 sCol, sBmp; float sRo, sMe, sGl; surf(vMi, vOp, sCol, sRo, sMe, sBmp, sGl);
+vec3 sCol, sBmp; float sRo, sMe, sGl; gPx = length(fwidth(vWp));
+#ifdef SWAY
+if (uFocus.w > 0.) { vec3 ab = uFocus.xyz - cameraPosition, ap = vWp - cameraPosition; float tt = dot(ap, ab) / dot(ab, ab); float dd = length(ap - ab*tt); float keep = min(max(smoothstep(1.1, 2.5, dd), smoothstep(.80, .95, tt)), smoothstep(1.3, 2.6, length(ap))); ivec2 px = ivec2(gl_FragCoord.xy) & 3; float by = float((px.x*5 + px.y*11 + px.x*px.y*3) % 16) / 16. + .03; if (keep < by) discard; }
+#endif
+surf(vMi, vOp, sCol, sRo, sMe, sBmp, sGl);
 #ifdef TERRAIN
 { float n = fbmN(vWp*.55)-.5, n2 = vn(vWp*2.3)-.5; vec3 c2, b2; float r2, m2, g2;
  float steep = smoothstep(.70,.86, 1.-vWn.y + .62 + n*.22);
