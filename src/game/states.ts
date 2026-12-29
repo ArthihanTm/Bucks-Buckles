@@ -32,6 +32,8 @@ export const STATES: Record<string, TestState> = {
   vanstrom: { map: 'downtown', upgrades: ['van'], vehicle: 'van', about: 'Goldwelle in den Delivery Van', make: (w) => { w.route = 'A'; built(w, ['A1e', 'A2b', 'A2s']); w.openVault('main'); steps(w, 14); } },
   vanfahrt: { map: 'smalltown', upgrades: ['van', 'buckle2'], vehicle: 'van', about: 'Delivery Van mit 40’000 $ auf der Landstrasse', make: (w) => { go(w, 28000, 12000, true); onto(w, 'land1', 30, 13, 1); steps(w, 0.1); } },
   wandhof: { map: 'smalltown', upgrades: ['sideboards'], about: 'Höhere Bordwände, Ladeseite unten', make: (w) => { built(w, ['A1e', 'A2s']); load(w, 16000, 0); } },
+  strom4: { map: 'smalltown', about: 'Grösster Goldstrom mit vier Bibern', make: (w) => { for (const n of ['Bo', 'Cem', 'Dina']) w.addPlayer(n, n); built(w, ['A1e', 'A2s']); w.openVault('main'); steps(w, 9); } },
+  unfall4: { map: 'smalltown', about: 'Vier Biber, 30’000 $, gleich kracht es', make: (w) => { for (const n of ['Bo', 'Cem', 'Dina']) w.addPlayer(n, n); go(w, 24000, 6000, true); onto(w, 'land1', 30, 14, 3.4); steps(w, 0.1); } },
   stadt: { map: 'downtown', about: 'Downtown: Ladeplatz unter der Hochbank', make: () => {} },
   stadtprobe: { map: 'downtown', about: 'Probemünze im Fallrohr', make: (w) => { w.route = 'B'; built(w, ['B0w', 'B2', 'B3']); w.toss(w.players[0]); steps(w, 2.2); } },
   rampen: { map: 'downtown', about: 'Goldwelle über die Parkhausrampen', make: (w) => { w.route = 'A'; built(w, ['A1e', 'A2b', 'A2s']); w.openVault('main'); steps(w, 10); } },

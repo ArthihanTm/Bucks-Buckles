@@ -31,7 +31,7 @@ export class Game {
     addEventListener('resize', () => this.stage.resize()); addEventListener('pagehide', () => this.save(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(true); if (this.s && !this.s.online && !this.ui.open && !this.testing) this.pause(); } });
     for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => this.audio.start(), { capture: true }); this.apply();
   }
-  quality(): 0 | 1 | 2 { const q = this.store.opt.quality; return q === 'auto' ? 1 : (+q as 0); }
+  quality(): 0 | 1 | 2 { const q = this.store.opt.quality; return q === 'auto' ? (matchMedia('(pointer: coarse)').matches ? 0 : 1) : (+q as 0); }
   get career(): Career { return this.s?.career ?? this.store.career; }
   apply() { const o = this.store.opt; this.audio.vol = { master: o.master, sfx: o.sfx, voice: o.voice }; this.audio.levels(); this.stage.o.calm = o.calm; document.body.classList.toggle('ruhig', o.calm); this.el.classList.toggle('gross', o.big); this.ctl.o = o; }
 

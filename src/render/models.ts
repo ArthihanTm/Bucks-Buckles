@@ -34,11 +34,25 @@ export function make(name: string, o: UberOpts = {}, shadow = true): Inst {
   for (const p of m) { const up = m.find((x) => x.name === p.parent), g = root.parts[p.name]; g.position.copy(p.pivot); if (up) { g.position.sub(up.pivot); root.parts[p.parent].add(g); } else root.add(g); }
   return root;
 }
+const COARSE = new WeakMap<THREE.BufferGeometry, { geo: THREE.BufferGeometry; cell: number }>();
+/** Grobe Fassung für die Ferne: Punkte im selben Rasterfeld fallen zusammen, Material und Formwirkung bleiben */
+export function coarse(g: THREE.BufferGeometry, keep = 0.42): { geo: THREE.BufferGeometry; cell: number } {
+  const old = COARSE.get(g); if (old) return old; let cell = 0.1, geo = g; for (; cell < 0.5; cell *= 1.25) { geo = cluster(g, cell); if (geo.index!.count < g.index!.count * keep) break; }
+  const r = geo.index!.count < g.index!.count * 0.7 ? { geo, cell } : { geo: g, cell }; COARSE.set(g, r); return r;
+}
+function cluster(g: THREE.BufferGeometry, cell: number): THREE.BufferGeometry {
+  const p = g.getAttribute('position'), n = g.getAttribute('normal'), a = g.getAttribute('am'), id = new Map<string, number>(), to = new Uint32Array(p.count), S: number[][] = [];
+  for (let i = 0; i < p.count; i++) { const k = `${Math.round(p.getX(i) / cell)}|${Math.round(p.getY(i) / cell)}|${Math.round(p.getZ(i) / cell)}|${a.getX(i)}`; let c = id.get(k); if (c === undefined) { c = S.length; id.set(k, c); S.push([0, 0, 0, 0, 0, 0, 0, a.getX(i), 0]); } to[i] = c; const s = S[c]; s[0] += p.getX(i); s[1] += p.getY(i); s[2] += p.getZ(i); s[3] += n.getX(i); s[4] += n.getY(i); s[5] += n.getZ(i); s[6]++; s[8] += a.getY(i); }
+  const I: number[] = [], seen = new Set<string>(), x = g.index!; for (let i = 0; i < x.count; i += 3) { const u = to[x.getX(i)], v = to[x.getX(i + 1)], w = to[x.getX(i + 2)]; if (u === v || v === w || u === w) continue; const k = u < v && u < w ? `${u},${v},${w}` : v < w ? `${v},${w},${u}` : `${w},${u},${v}`; if (seen.has(k)) continue; seen.add(k); I.push(u, v, w); }
+  const P = new Float32Array(S.length * 3), N = new Float32Array(S.length * 3), A = new Uint8Array(S.length * 2); S.forEach((s, i) => { const l = Math.hypot(s[3], s[4], s[5]) || 1; for (let k = 0; k < 3; k++) { P[i * 3 + k] = s[k] / s[6]; N[i * 3 + k] = s[3 + k] / l; } A[i * 2] = s[7]; A[i * 2 + 1] = s[8] / s[6]; });
+  const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.BufferAttribute(P, 3)); r.setAttribute('normal', new THREE.BufferAttribute(N, 3)); r.setAttribute('am', new THREE.BufferAttribute(A, 2)); r.setIndex(I); r.boundingSphere = g.boundingSphere; r.boundingBox = g.boundingBox;
+  return r;
+}
 /** Verschmolzene Geometrie aller Teile, für Instanzen */
+const SOLID = new WeakMap<Model, THREE.BufferGeometry>();
 export function solid(name: string): THREE.BufferGeometry {
   const m = MODELS[name]; if (!m) throw new Error(`Modell ${name} fehlt`);
-  if (m.length === 1 && m[0].pivot.lengthSq() === 0) return m[0].geo;
-  return merge(m.map((p) => ({ g: p.geo, m: new THREE.Matrix4().makeTranslation(p.pivot) })));
+  if (m.length === 1 && m[0].pivot.lengthSq() === 0) return m[0].geo; const had = SOLID.get(m); if (had) return had; const all = merge(m.map((p) => ({ g: p.geo, m: new THREE.Matrix4().makeTranslation(p.pivot) }))); SOLID.set(m, all); return all;
 }
 export function merge(l: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[]): THREE.BufferGeometry {
   let vc = 0, ic = 0; for (const { g } of l) { vc += g.getAttribute('position').count; ic += g.index ? g.index.count : g.getAttribute('position').count; }

@@ -8,7 +8,7 @@ import { nearest, onRoad } from '../sim/maps/roads';
 import type { MapDef, ObstacleDef, PieceDef, Road } from '../sim/maps/types';
 import { terrainMesh, type TerrainMesh } from '../sim/terrain';
 import type { View } from '../sim/types';
-import { MODELS, make, merge, solid, type Inst } from './models';
+import { MODELS, coarse, make, merge, solid, type Inst } from './models';
 import { MAT, U, paint, uber } from './uber';
 
 const M4 = THREE.Matrix4, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = (x = 0, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
@@ -53,7 +53,7 @@ export class Land {
   vault: Inst | null = null; vault2: Inst | null = null; lever: Inst | null = null; divert: Inst | null = null; mascot: Inst | null = null; crow: Inst | null = null; wheel: THREE.Object3D | null = null; flags: THREE.Object3D[] = []; water: THREE.Mesh | null = null; bridge: { a: THREE.Object3D; b: THREE.Object3D; yaw: number } | null = null; bridgeK = 0; crowHat = { t: -1, done: false }; blocks = new THREE.Group(); cones: THREE.Object3D[] = []; air: { o: THREE.Object3D; v: THREE.Vector3; w: THREE.Vector3; y: number; t: number }[] = [];
   grass: Grass | null = null; sign: THREE.Object3D | null = null; seed = 0;
   constructor(readonly m: MapDef, readonly up: UpgradeId[], quality: number) {
-    this.ground = new Ground(m); this.terrain(); this.roads(); this.obstacles(); this.props(); for (const p of m.pieces) this.pieces.set(p.id, this.piece(p));
+    this.lodD = quality > 1 ? 170 : quality > 0 ? 95 : 48; this.smallD = quality > 1 ? 999 : quality > 0 ? 130 : 75; this.ground = new Ground(m); this.terrain(); this.roads(); this.obstacles(); this.props(); for (const p of m.pieces) this.pieces.set(p.id, this.piece(p));
     if (m.id !== 'home') this.stationsHeist(); if (quality > 0) { this.grass = new Grass(this.ground, quality); this.root.add(this.grass.root); } this.root.add(this.blocks);
   }
   private terrain() {
@@ -117,7 +117,7 @@ export class Land {
       if (o.dynamic === 'sign') { this.makeSign(o); continue; }
       const a = o.asset ?? ASSET[o.kind]; if (!a || !MODELS[a]) continue; const g = make(a, { fine: true }), y = o.shape === 'box' ? o.p[1] - o.s[1] : o.p[1]; g.position.set(o.p[0], y, o.p[2]); g.rotation.y = o.yaw ?? 0; g.scale.setScalar(o.scale ?? 1); if (o.kind === 'cone') this.cones[this.m.obstacles.filter((x) => x.kind === 'cone').indexOf(o)] = g;
       if (o.group) { g.visible = false; g.userData.group = o.group; this.blocks.add(g); (this.obs.get(o.id) ?? this.obs.set(o.id, []).get(o.id)!).push(g); continue; }
-      if (a === 'mill') this.wheel = g.parts.rad; (this.obs.get(o.source ?? o.id) ?? this.obs.set(o.source ?? o.id, []).get(o.source ?? o.id)!).push(g); this.root.add(g);
+      if (a === 'mill') this.wheel = g.parts.rad; (this.obs.get(o.source ?? o.id) ?? this.obs.set(o.source ?? o.id, []).get(o.source ?? o.id)!).push(g); this.root.add(g); if (!o.dynamic && o.kind !== 'cone') this.far(g);
       if (o.source && MODELS[o.kind === 'fence' ? 'fencebit' : 'stump'] && o.kind === 'fence') { const s = make('fencebit'); s.position.copy(g.position); s.rotation.y = g.rotation.y; s.visible = false; this.root.add(s); this.stubs.set(o.source, [s]); }
     }
     for (const [k, l] of inst) {
@@ -128,12 +128,12 @@ export class Land {
   }
   private makeSign(o: ObstacleDef) { if (MODELS.schildblatt) { const g = make('schildblatt', { fine: true }); g.position.set(...o.p); this.sign = g; this.root.add(g); return; } const g = new THREE.Group(), p = mesh(plank(o.s[0] * 2, o.s[1] * 1.1, o.s[2] * 2, 'bank2', 1, 0.45)), f = mesh(plank(o.s[0] * 1.7, o.s[1] * 0.7, o.s[2] * 2 + 0.06, 'mail', 1, 0.4)); p.position.y = f.position.y = o.s[1] * 0.35; const post = rod(V(0, -o.s[1], 0), V(0, o.s[1], 0), 0.14, 'steel'), pm = mesh(post.g); pm.applyMatrix4(post.m); g.add(p, f, pm); g.position.set(...o.p); this.sign = g; this.root.add(g); }
   private props() {
-    const T = 56, by = new Map<string, THREE.Matrix4[]>();
+    const T = 42, by = new Map<string, THREE.Matrix4[]>();
     for (const p of this.m.props) {
       if (p.asset === 'mascot' || p.asset === 'scarecrow') { const g = make(p.asset, { fine: true }); g.position.set(...p.p); g.rotation.y = p.yaw + Math.PI; g.scale.setScalar(p.s); this.root.add(g); if (p.asset === 'mascot') this.mascot = g; else this.crow = g; continue; }
       const k = `${p.asset}|${Math.floor(p.p[0] / T)}|${Math.floor(p.p[2] / T)}`; (by.get(k) ?? by.set(k, []).get(k)!).push(mat4(p.p, Q(0, p.yaw), p.s));
     }
-    for (const [k, l] of by) { const a = k.split('|')[0], plant = /^(pine|puff|corn|bush)/.test(a), im = new THREE.InstancedMesh(solid(a), uber({ sway: plant, vary: true }), l.length); l.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); this.root.add(im); }
+    for (const [k, l] of by) { const a = k.split('|')[0], plant = /^(pine|puff|corn|bush)/.test(a), im = new THREE.InstancedMesh(solid(a), uber({ sway: plant, vary: true }), l.length); l.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); this.root.add(im); this.far(im, plant ? 2 : 1); if (/^(corn|bush|rock|stump)/.test(a)) this.small.push(im); }
   }
   private stationsHeist() {
     const m = this.m, put = (n: string, p: V3, yaw: number, s = 1) => { const g = make(n, { fine: true }); g.position.set(...p); g.rotation.y = yaw; g.scale.setScalar(s); this.root.add(g); return g; };
@@ -176,6 +176,7 @@ export class Land {
   private flying(dt: number) { for (let i = this.air.length - 1; i >= 0; i--) { const a = this.air[i]; a.t += dt; a.v.y -= 15 * dt; a.o.position.addScaledVector(a.v, dt); a.o.rotation.x += a.w.x * dt; a.o.rotation.z += a.w.z * dt; const f = this.ground.floor(a.o.position.x, a.o.position.z, a.o.position.y + 1) + 0.16; if (a.o.position.y < f) { a.o.position.y = f; a.v.multiplyScalar(0.5); a.v.y = Math.abs(a.v.y) * 0.7; a.w.multiplyScalar(0.55); if (a.t > 0.5 && a.v.length() < 1.2) { a.o.rotation.set(Math.PI / 2, a.o.rotation.y, 0); this.air.splice(i, 1); } } } }
   // ---------------------------------------------------------------- laufend
   update(v: View, dt: number, t: number, cam: THREE.Vector3, truck: THREE.Vector3, wind: number) {
+    this.lod(cam);
     const act = v.phase === 'prep' || v.phase === 'flow';
     for (const [id, p] of this.pieces) {
       const link = p.def.link, s = v.slots[link ?? id], st = s ? (link && s[0] === 2 ? 0 : s[0]) : 1, built = st === 1; if (st !== p.state) { if (p.state >= 0 && built) p.pop = 0; p.state = st; }
@@ -198,6 +199,13 @@ export class Land {
     this.flags.forEach((f, i) => { f.rotation.y = Math.sin(t * 2 + i) * 0.3; f.scale.x = 1 + Math.sin(t * 7 + i) * 0.06; }); if (this.sign) this.sign.rotation.y = v.sign; for (const b of this.blocks.children) b.visible = v.phase === 'drive' || v.phase === 'end' ? v.block > 0 || b.visible : false; this.flying(dt); for (const i of v.down) if (this.cones[i] && !this.cones[i].userData.off) { const o = this.cones[i]; o.userData.off = true; o.rotation.x = Math.PI / 2; o.position.y += 0.16; }
     this.grass?.update(cam); U.uTime.value = t;
   }
+  /** Ferne Dinge bekommen die grobe Fassung. Gewechselt wird erst dort, wo ein Rasterfeld nur noch wenige Bildpunkte misst. */
+  private far(o: THREE.Object3D, size = 1) {
+    o.updateMatrixWorld(true); o.traverse((x) => { const m = x as THREE.Mesh; if (!m.isMesh || !m.geometry.index || m.geometry.index.count < 900) return; const im = m as THREE.InstancedMesh, s = (im.isInstancedMesh ? im.boundingSphere! : m.geometry.boundingSphere!).clone(); if (!im.isInstancedMesh) s.applyMatrix4(m.matrixWorld); const f = coarse(m.geometry); if (f.geo !== m.geometry) this.lods.push({ m, near: m.geometry, far: f.geo, s, on: false, d: Math.max(16, Math.min(150, f.cell * size * this.lodD)) }); });
+  }
+  private lods: { m: THREE.Mesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry; s: THREE.Sphere; on: boolean; d: number }[] = []; private lodI = 0;
+  private lod(c: THREE.Vector3) { const n = this.lods.length, per = Math.min(n, this.lodI ? Math.ceil(n / 10) : n); for (let i = 0; i < per; i++) { const l = this.lods[this.lodI++ % n], d = l.s.distanceToPoint(c), on = l.on ? d > l.d - 4 : d > l.d; if (on !== l.on) { l.on = on; l.m.geometry = on ? l.far : l.near; } } for (const s of this.small) { const d = s.boundingSphere!.distanceToPoint(c); s.visible = d < (s.visible ? this.smallD + 6 : this.smallD); } }
+  private lodD = 95; private small: THREE.InstancedMesh[] = []; private smallD = 150;
   dispose() { this.root.removeFromParent(); this.root.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); }); }
 }
 const ease = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) + Math.sin(t * Math.PI) * 0.06; };
