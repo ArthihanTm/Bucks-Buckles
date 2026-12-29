@@ -100,6 +100,8 @@ surf(vMi, vOp, sCol, sRo, sMe, sBmp, sGl);
  float steep = smoothstep(.70,.86, 1.-vWn.y + .62 + n*.22);
  float wc = max(steep, smoothstep(.45,.6, vTw.x + n*.4));
  #define LAYER(I,W) if (W > .003) { surf(I, vOp, c2, r2, m2, b2, g2); sCol = mix(sCol, c2, W); sRo = mix(sRo, r2, W); sBmp = mix(sBmp, b2, step(.5, W)); }
+ float pv = smoothstep(.42,.58, vTw.w + n*.12); LAYER(M_PAVE, pv)
+ if (pv > .02) { vec2 gq = vWp.xz/vec2(1.9,1.25); gq.x += step(.5, fract(gq.y*.5))*.5; vec2 gi = floor(gq), gf = abs(fract(gq)-.5)*vec2(1.9,1.25); float pf = 1. - smoothstep(.02,.16, gPx); float jl = max(smoothstep(.905,.94,gf.x), smoothstep(.58,.615,gf.y)); sCol *= 1. + pv*pf*((h13(vec3(gi,3.))-.5)*.13 - jl*.30); }
  LAYER(M_SOIL, smoothstep(.42,.58, vTw.y + n*.5 + n2*.15)) LAYER(M_BED, smoothstep(.42,.58, vTw.z + n*.4)) LAYER(M_CLIFF, wc)
  sCol *= 1. + n2*.10; }
 #endif
@@ -117,7 +119,7 @@ if (sBmp.y > 0.) { vec3 q = vOp*sBmp.x; vec3 fw3 = fwidth(q); float fw = max(fw3
 { float dist = length(vViewPosition); float hz = (1. - exp(-max(0., dist - uHazeK.x) * uHazeK.y)) * uHazeK.z; vec3 vd = normalize(vWp - cameraPosition);
  vec3 hc = mix(uHaze, uHaze2, smoothstep(-.02, .22, vd.y)*.6) * 1.05; hc += vec3(.35,.2,.06) * pow(max(0., dot(vd, uSun)), 6.) * .6; gl_FragColor.rgb = mix(gl_FragColor.rgb, hc, hz); }
 #include <tonemapping_fragment>`).replace('#include <fog_fragment>', '');
-    if (o.terrain) for (const [k, v] of [['M_SOIL', 'soil'], ['M_BED', 'bed'], ['M_CLIFF', 'cliff']]) s.fragmentShader = s.fragmentShader.replaceAll(k, String(MAT[v]));
+    if (o.terrain) for (const [k, v] of [['M_PAVE', 'pave'], ['M_SOIL', 'soil'], ['M_BED', 'bed'], ['M_CLIFF', 'cliff']]) s.fragmentShader = s.fragmentShader.replaceAll(k, String(MAT[v]));
   };
   cache.set(key, m); return m;
 }

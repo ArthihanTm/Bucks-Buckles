@@ -28,4 +28,13 @@ export const STATES: Record<string, TestState> = {
   mais: { map: 'smalltown', about: 'Umweg durch das Maisfeld', make: (w) => { go(w, 12000, 6000); onto(w, 'mais', 40, 12, 0); steps(w, 0.1); } },
   muehle: { map: 'smalltown', upgrades: ['mill'], about: 'Abkürzung über die Mühlenbrücke', make: (w) => { go(w, 12000, 6000); onto(w, 'muehle1', 12, 11, 0); steps(w, 0.1); } },
   ziel: { map: 'smalltown', about: 'Kurz vor der Einfahrt', make: (w) => { go(w, 11000, 6000); const r = w.map.roads.find((x) => x.id === 'land2')!; onto(w, 'land2', r.length - 40, 12, 1); steps(w, 0.1); } },
+  stadt: { map: 'downtown', about: 'Downtown: Ladeplatz unter der Hochbank', make: () => {} },
+  stadtprobe: { map: 'downtown', about: 'Probemünze im Fallrohr', make: (w) => { w.route = 'B'; built(w, ['B0w', 'B2', 'B3']); w.toss(w.players[0]); steps(w, 2.2); } },
+  rampen: { map: 'downtown', about: 'Goldwelle über die Parkhausrampen', make: (w) => { w.route = 'A'; built(w, ['A1e', 'A2b', 'A2s']); w.openVault('main'); steps(w, 10); } },
+  rohr: { map: 'downtown', about: 'Goldwelle durch den Waschsalon', make: (w) => { w.route = 'B'; built(w, ['B0w', 'B2', 'B3']); w.openVault('main'); steps(w, 8); } },
+  gasse: { map: 'downtown', about: 'Enge Gasse mit drehendem Werbeschild', make: (w) => { go(w, 16000, 6000); onto(w, 'gasse', 12, 9, 0.6); steps(w, 0.1); } },
+  haupt: { map: 'downtown', about: 'Hauptstrasse mit Gegenverkehr', make: (w) => { go(w, 16000, 6000); onto(w, 'haupt', 34, 12, 2.4); steps(w, 0.1); } },
+  baustelle: { map: 'downtown', about: 'Baustelle verengt die eigene Spur', make: (w) => { go(w, 16000, 6000); onto(w, 'nord', 22, 12, 2); steps(w, 0.1); } },
+  sperre: { map: 'downtown', about: 'Angekündigte Strassensperre nach dem Bonus', make: (w) => { go(w, 23000, 6000, true); onto(w, 'ring', 60, 12, 1.5); steps(w, 0.1); } },
+  stadtziel: { map: 'downtown', about: 'Kurz vor der Einfahrt', make: (w) => { go(w, 15000, 6000); const r = w.map.roads.find((x) => x.id === 'ring')!; onto(w, 'ring', r.length - 40, 12, 1); steps(w, 0.1); } },
 };

@@ -1,7 +1,7 @@
 import type { SurfaceId } from '../../config';
 import { add, clamp, lerp, mul, smooth, yawTo, type V3 } from '../../core/math';
 import { Rng, fbm } from '../../core/rng';
-import { blendRoads, buildRoad, fitPieces, nearest, onRoad } from './roads';
+import { blendRoads, blockades, buildRoad, fitPieces, nearest, onRoad } from './roads';
 import type { MapDef, ObstacleDef, PieceDef, PropDef, SourceDef } from './types';
 
 const roads = [
@@ -156,6 +156,9 @@ box('tor-r', 'gatepost', ...((): [number, number, V3] => { const n = [end.t[2], 
 
 const ground = (x: number, z: number): SurfaceId => (channelAt(x, z).d < channelAt(x, z).w * 0.75 ? 'riverbed' : 'grass');
 
+const roadblocks: MapDef['roadblocks'] = [{ id: 'sperre-1', road: 'land2', at: 140, side: 1 }];
+obstacles.push(...blockades(roadblocks, roads, height));
+
 export const smalltown: MapDef = {
   id: 'smalltown', name: 'Small Town Savings',
   bounds: [-160, 172, -138, 116], fine: [-18, 24, -40, 12], fineCell: 0.7, cell: 2.2,
@@ -175,7 +178,7 @@ export const smalltown: MapDef = {
     { path: [{ road: 'land2', rev: true }, { road: 'land1', rev: true }], speed: 10, asset: 'car1', start: 210 },
     { path: [{ road: 'land1' }, { road: 'land2' }], speed: 5.5, asset: 'tractor', start: 215 },
   ],
-  roadblocks: [{ id: 'sperre-1', road: 'land2', at: 140, side: -1 }],
+  roadblocks,
   routeNames: { A: 'Lange Rinne', B: 'Steiler Kanal' },
   soil: (x, z) => Math.max(smooth(-16, -11, x) * (1 - smooth(5, 10, x)) * smooth(-1.2, 0.4, z) * (1 - smooth(6.5, 10, z)) * 0.9, x > 58 && x < 100 && z > 12 && z < 48 ? 0.75 : 0),
   water: { pts: channel, y: -1.75 },

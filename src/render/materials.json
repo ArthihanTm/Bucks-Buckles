@@ -56,5 +56,6 @@
   "paper":     {"c1":"#F7F1E2","c2":"#ECE3CD","scale":4,"rough":0.9},
   "ink":       {"c1":"#3B2A2C","rough":0.8},
   "kerb":      {"c1":"#D8CFD0","c2":"#BDB3B8","scale":1.4,"rough":0.85,"bump":[7,0.3]},
-  "mail":      {"c1":"#F3E8D2","c2":"#EADCC1","scale":2,"rough":0.35}
+  "mail":      {"c1":"#F3E8D2","c2":"#EADCC1","scale":2,"rough":0.35},
+  "pave":      {"c1":"#C9B8AE","c2":"#BBA8A0","scale":0.8,"rough":0.86,"bump":[7,0.16]}
 }

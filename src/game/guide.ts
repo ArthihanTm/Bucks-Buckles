@@ -37,5 +37,5 @@ const d2 = (a: V3, b: V3) => (a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2;
 /** Strassen, die an der nächsten Gabelung zur Wahl stehen */
 export function fork(m: MapDef, v: View): { node: string; roads: Road[] } | null {
   if (!v.nav) return null; const open = m.roads.filter((r) => !r.needs || v.upgrades.includes(r.needs)); let here: Road | null = null, best = 99, idx = 0;
-  for (const r of open) r.samples.forEach((s, i) => { const d = Math.hypot(s.p[0] - v.truck.p[0], s.p[2] - v.truck.p[2]) + Math.abs(s.p[1] - v.truck.p[1]); if (d < best) { best = d; here = r; idx = i; } }); if (!here) return null; const h = here as Road, s = h.samples[idx], on = s.t[0] * v.truck.v[0] + s.t[2] * v.truck.v[2] >= 0, node = on ? h.to : h.from, l = open.filter((r) => r !== h && (r.from === node || r.to === node)); return l.length > 1 ? { node, roads: l } : null;
+  for (const r of open) r.samples.forEach((s, i) => { const d = Math.hypot(s.p[0] - v.truck.p[0], s.p[2] - v.truck.p[2]) + Math.abs(s.p[1] - v.truck.p[1]); if (d < best) { best = d; here = r; idx = i; } }); if (!here) return null; const h = here as Road, s = h.samples[idx], on = s.t[0] * v.truck.v[0] + s.t[2] * v.truck.v[2] >= 0, node = on ? h.to : h.from, l = open.filter((r) => r !== h && !r.side && (r.from === node || r.to === node)); return l.length > 1 ? { node, roads: l } : null;
 }

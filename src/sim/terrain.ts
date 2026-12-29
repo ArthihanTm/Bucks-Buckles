@@ -63,7 +63,7 @@ export function buildStatic(world: RAPIER.World, m: MapDef, open: (r: Road) => b
     surfaces.set(world.createCollider(RAPIER.ColliderDesc.cuboid(...b.s).setTranslation(...b.p).setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }).setFriction(0.6).setCollisionGroups(GROUPS.ground)).handle, b.surface);
   }
   for (const o of m.obstacles) {
-    if (o.group) continue;
+    if (o.group || o.kind === 'cone') continue;
     addObstacle(world, { surfaces, terrain: tc.handle, obstacles, idOf }, o);
   }
   // Kartenrand: hält das Fahrzeug, zählt aber nicht als Anstoss

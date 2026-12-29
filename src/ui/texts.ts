@@ -14,12 +14,14 @@ const CAUSE: [RegExp, string, string[]][] = [
   [/^holzstoss/, 'Holzstoss', ['Gutes Holz. Teures Holz.', 'Ein Biber fährt in einen Holzstoss. Fachlich verständlich.']],
   [/^milchkannen/, 'Milchkannen', ['Die Milch war gratis, die Kannen nicht.', 'Drei Kannen, null Skrupel.']],
   [/^streife/, 'Streifenwagen', ['Der Streifenwagen nimmt jetzt Barzahlung.', 'Auch eine Art, Steuern zu zahlen.']],
+  [/^parkauto/, 'Geparktes Auto', ['Es stand. Es stand schon lange. Trotzdem erwischt.', 'Beim Parkieren zahlt man normalerweise am Automaten.']],
+  [/kegel/, 'Leitkegel', ['Der Kegel hat sich nicht gewehrt. Er hat abgerechnet.', 'Orange, weiss gestreift, übersehen.']],
   [/^auto/, 'Gegenverkehr', ['Das andere Auto war zuerst da. Und auf seiner Seite.', 'Der Gegenverkehr dankt für den Zustupf.']],
-  [/^baum|^laterne|^mast/, 'Etwas, das fest im Boden steht', ['Ein Biber sollte wissen, wo Bäume stehen.', 'Es bewegt sich nicht. Das war der Plan.']],
-  [/^schranke|^sperre/, 'Strassensperre', ['Die Sperre hat gesperrt.', 'Die Umleitung war ausgeschildert.']],
+  [/^baum|^laterne|^mast|^ampel|^tor-/, 'Etwas, das fest im Boden steht', ['Ein Biber sollte wissen, wo Bäume stehen.', 'Es bewegt sich nicht. Das war der Plan.']],
+  [/^schranke|^sperre-\d$/, 'Strassensperre', ['Die Sperre hat gesperrt.', 'Die Umleitung war ausgeschildert.']],
   [/^schild/, 'Drehendes Werbeschild', ['Das Schild dreht sich immer gleich schnell. Immer.', 'Werbung kostet.']],
-  [/^mauer|^haus|^parkhaus|^waesch|^bank|^geruest/, 'Hauswand', ['Die Wand hat jetzt eine Kasse.', 'Das Haus stand gestern auch schon da.']],
-  [/^einkaufswagen|^muell|^hydrant|^kiste|^palette|^briefkasten|^bauzaun|^rohr/, 'Strassenmöbel', ['Die Gemeinde dankt für das neue Mobiliar.', 'Es war angeschraubt. Bis eben.']],
+  [/^mauer|^stuetzmauer|silo$|^werkstatt|^tresor|^haus|^parkhaus|^wasch|^bank|^silo|^muehle|^mill/, 'Hauswand', ['Die Wand hat jetzt eine Kasse.', 'Das Haus stand gestern auch schon da.']],
+  [/^einkaufswagen|^zaun|^blechtonne|^tonne|^muell|^hydrant|^kiste|^palette|^briefkasten|^bauzaun|^rohr|^geruest|^container/, 'Strassenmöbel', ['Die Gemeinde dankt für das neue Mobiliar.', 'Es war angeschraubt. Bis eben.']],
 ];
 export const cause = (id: string) => { const c = CAUSE.find((x) => x[0].test(id)); return c ? { name: c[1], lines: c[2] } : { name: 'Ein Hindernis', lines: ['Es stand dort. Jetzt steht es dort mit Geld.'] }; };
 const pick = <T>(l: T[], n: number) => l[Math.abs(n) % l.length];

@@ -7,7 +7,7 @@ import { ContactTracker, pctOf, split } from './damage';
 import { Ledger } from './ledger';
 import { MAPS } from './maps';
 import { findPath, nearest, onRoad } from './maps/roads';
-import type { MapDef, PieceDef, Road } from './maps/types';
+import type { MapDef, ObstacleDef, PieceDef, Road } from './maps/types';
 import { Chaser, Traffic } from './npc';
 import { GROUPS, RAPIER } from './phys';
 import { addObstacle, buildStatic, groundAt, removeObstacle, type StaticWorld } from './terrain';
@@ -28,7 +28,7 @@ export class World {
   map: MapDef; st: StaticWorld; rng: Rng; led = new Ledger();
   t = 0; tick = 0; phase: Phase; pt = 0;
   pieces: Piece[] = []; byId = new Map<string, Piece>(); undoStack: { id: string; free?: boolean; from?: string }[] = []; nextFree = 1;
-  boards: number = BUILD.startBoards; sources: Record<string, number> = {};
+  boards: number; sources: Record<string, number> = {};
   route: 'A' | 'B' = 'A';
   groups: Group[] = []; nextGroup = 1;
   coin: { body: RAPIER.RigidBody | null; from: V3; t: number; still: number } | null = null;
@@ -55,7 +55,7 @@ export class World {
     this.controller = this.w.createCharacterController(0.03);
     this.controller.enableAutostep(0.45, 0.2, false); this.controller.enableSnapToGround(0.35); this.controller.setMaxSlopeClimbAngle(0.95); this.controller.setMinSlopeSlideAngle(1.0); this.controller.setSlideEnabled(true);
     // wechselnde, aber reproduzierbare Bretteranordnung
-    const extra = o.seed % 3; if (extra && o.map === 'smalltown' && o.seed > 3) this.boards = BUILD.startBoards + (extra === 1 ? 1 : 0);
+    this.cones = this.map.obstacles.filter((x) => x.kind === 'cone'); this.boards = this.map.boards ?? BUILD.startBoards; if (o.map !== 'home' && o.seed > 3 && o.seed % 3 === 1) this.boards++;
     this.w.step(this.q);
   }
   get rimExtra() { return this.o.vehicle === 'pickup' && this.has('sideboards') ? SIDEBOARDS.rimExtra : 0; }
@@ -161,7 +161,7 @@ export class World {
     if (tgt.startsWith('src:')) {
       const id = tgt.slice(4), s = this.map.sources.find((x) => x.id === id)!;
       this.sources[id] = Math.min(1, (this.sources[id] ?? 0) + 0.34 / (s.boards > 1 ? 1.4 : 1)); this.ev('gnaw', { p: s.p, who: p.id });
-      if (this.sources[id] >= 1) { this.boards += s.boards; removeObstacle(this.w, this.st, id); this.ev('harvest', { p: s.p, s: id, n: s.boards, who: p.id }); }
+      if (this.sources[id] >= 1) { this.boards += s.boards; removeObstacle(this.w, this.st, id); this.ev('harvest', { p: s.p, s: id, n: s.boards, who: p.id }); this.letOut(id); }
       return;
     }
     if (!p.ghost) { if (p.tool === 'zaehne') this.ev('gnaw', { p: at, who: p.id, n: 0 }); return; }
@@ -169,6 +169,8 @@ export class World {
     const d = { ...p.ghost, id: `frei-${this.nextFree++}` };
     this.addPiece(d, true); this.undoStack.push({ id: d.id, free: true }); this.ev('built', { p: mul(add(d.a, d.b), 0.5), who: p.id, s: d.id, n: d.mat === 'earth' ? 0 : 1 });
   }
+  /** Verkehr, der an einer abgebauten Schranke hing */
+  private letOut(id: string) { this.map.traffic.forEach((t, i) => { if (t.needs === id) this.traffic.push(new Traffic(this, `auto-${i + 1}`, i)); }); }
   private removeFree(id: string) { const q = this.byId.get(id); if (!q) return; for (const c of q.cols) this.w.removeCollider(c, true); q.cols = []; this.byId.delete(id); this.pieces = this.pieces.filter((x) => x !== q); if (q.def.mat !== 'earth') this.boards++; }
   undo() {
     if (this.phase !== 'prep') return;
@@ -225,7 +227,7 @@ export class World {
     if (br && dist2(p[0], p[2], br[0], br[2]) < 0.72 && p[1] < br[1] + 1.4) { this.ev('clang', { p }); this.coinMiss(p); return; }
     if (this.inBed(p)) { this.coinState = 'hit'; this.coinHits++; this.w.removeRigidBody(c.body); c.body = null; this.ev('coinhit', { p }); this.coin = null; return; }
     c.still = v < 0.25 ? c.still + DT : 0;
-    if (c.still > 0.8 || c.t > 14 || p[1] < -6 || (this.map.id === 'smalltown' && p[1] < 0.35)) this.coinMiss(p);
+    if (c.still > 0.8 || c.t > 14 || p[1] < -6 || (this.map.id !== 'home' && p[1] < 0.35)) this.coinMiss(p);
   }
   private coinMiss(p: V3) { this.coinState = 'miss'; this.ev('coinmiss', { p }); }
 
@@ -314,9 +316,9 @@ export class World {
     this.phase = 'drive'; this.pt = 0; this.ev('drive');
     const lv = HEIST[this.map.id as 'smalltown'].police + (this.bonusTaken ? 1 : 0);
     for (let i = 0; i < Math.min(lv, this.map.police.length); i++) this.chasers.push(new Chaser(this, `streife-${i + 1}`, this.map.police[i], i === 0 ? POLICE.spawnDelay : POLICE.secondDelay + (i - 1) * 9, i));
-    if (lv >= 2) for (const o of this.map.obstacles) if (o.group?.startsWith('sperre')) addObstacle(this.w, this.st, o);
+    if (lv >= 2) for (const o of this.map.obstacles) if (o.group?.startsWith('sperre') && o.kind !== 'cone') addObstacle(this.w, this.st, o);
     this.level = lv;
-    this.map.traffic.forEach((t, i) => this.traffic.push(new Traffic(this, `auto-${i + 1}`, t, (this.o.seed * 37 + i * 53) % 60 - 30)));
+    this.map.traffic.forEach((t, i) => { if (!t.needs) this.traffic.push(new Traffic(this, `auto-${i + 1}`, i, (this.o.seed * 37 + i * 53) % 60 - 30)); });
   }
   level = 0;
   upright() {
@@ -387,8 +389,15 @@ export class World {
       if (r.loss > 0) this.spill(r.loss, side, h.p, id, 0); else if (loose <= 0 && this.led.b.strapped > 0) this.ev('strapheld', { p: h.p });
       for (const t of this.traffic) if (t.id === id) t.knock();
     }
+    this.cones.forEach((o, i) => {
+      if (this.down.includes(i) || (o.group && this.level < 2)) return; const l = tr.toLocal(add(o.p, [0, 0.35, 0])); if (Math.abs(l[0]) > 1.32 || Math.abs(l[2]) > 2.95 || Math.abs(l[1]) > 2) return;
+      this.down.push(i); any = true; const side = l[0] < 0 ? -1 : 1, r = this.hits.touch(o.id, 5, this.t, this.led.b.loose); this.ev('cone', { p: o.p, n: i, v: tr.horizontalSpeed() }); if (!r) return;
+      this.stats.hits++; this.ev('hit', { p: o.p, v: r.loss, s: o.id, n: r.pct }); if (r.loss > 0) this.spill(r.loss, side, o.p, o.id, 0); else if (this.led.b.strapped > 0) this.ev('strapheld', { p: o.p });
+    });
     return any;
   }
+  /** Leitkegel halten kein Auto auf. Sie fliegen weg und kosten einen leichten Rempler. */
+  cones: ObstacleDef[] = []; down: number[] = [];
   npcVel = new Map<string, V3>();
 
   private stepDrive() {
@@ -576,14 +585,15 @@ export class World {
 
   // ---------------------------------------------------------------- Schritt
   step() {
-    this.t += DT; this.tick++; this.pt += DT; if (this.phase === 'drive') this.driveT += DT;
+    this.t += DT; this.tick++; this.pt += DT; if (this.phase === 'drive') { this.driveT += DT; if (this.mark && this.tick % 12 === 0 && this.locate(this.truck.pos).road.id === this.mark) this.mark = null; }
     for (const p of this.players) if (p.on || p.mode !== 'foot') this.stepPlayer(p);
     if (this.phase === 'board' && this.pt > 1.7) this.startDrive();
     if (this.phase === 'prep') this.stepCoin();
     if (this.phase === 'flow') this.stepFlow();
     if (this.phase === 'home') this.stepHome(); else this.stepDrive();
     this.npcVel.clear();
-    if (this.phase === 'drive' || this.phase === 'end') { for (const c of this.chasers) c.step(); for (const t of this.traffic) t.step(); this.stepSign(); }
+    if (this.phase === 'drive' || this.phase === 'end') for (const c of this.chasers) c.step();
+    for (const t of this.traffic) t.step(); this.stepSign();
     this.w.step(this.q); this.q.drainCollisionEvents(() => {});
     if (this.phase !== 'home' || this.players.some((p) => p.mode === 'seat')) this.afterDrive();
     if (this.tick % 600 === 0) this.hits.prune(this.t);
@@ -617,7 +627,7 @@ export class World {
     const avoid = (os: number, side: number, r: number) => { const g = (os - s) * dir; if (g < -4 || g > look) return; const need = r + 1.55; if (Math.abs(off - side) < need) off = clamp(side > 0 ? side - need : side + need, -lim, lim); };
     for (const o of l) avoid(o.s, o.side, o.r);
     if (this.level >= 2) for (const b of this.map.roadblocks) if (b.road === road.id) avoid(b.at, b.side * road.w * 0.55, 1.9);
-    for (const t of this.traffic) if (t.id !== self) { const q = t.body.translation(), n = nearest(road, q.x, q.z); if (n.d < road.w) avoid(n.s, n.side, 1.0); }
+    for (const t of this.traffic) if (t.id !== self && !t.away) { const q = t.body.translation(), n = nearest(road, q.x, q.z); if (n.d < road.w) avoid(n.s, n.side, 1.0); }
     return off;
   }
   navigate(p: V3, yaw: number, ahead = 26): (NonNullable<View['nav']> & { s: number; rev: boolean; onr: Road }) | null {
@@ -631,38 +641,39 @@ export class World {
     if (!go && b[0]?.road === here.road) go = true;
     let path = [{ road: here.road, rev: !go }, ...(go ? a : b)];
     if (this.mark) { const k = path.findIndex((x) => x.road.id !== here.road.id), m = this.map.roads.find((r) => r.id === this.mark), node = go ? here.road.to : here.road.from; if (m && (m.from === node || m.to === node) && this.open(m)) { const rev = m.to === node; path = [...path.slice(0, Math.max(1, k)), { road: m, rev }, ...(findPath(roads, rev ? m.from : m.to, this.map.goalNode, () => true) ?? [])]; } }
-    let left = ahead, s = here.s, q = onRoad(here.road, s), rev = false, onr = here.road, turn = 0, turnD = 999, acc = 0, road = here.road.id; const y0 = go ? on.yaw : on.yaw + Math.PI; let found = false;
+    let left = ahead, s = here.s, q = onRoad(here.road, s), rev = false, onr = here.road, turn = 0, turnD = 999, acc = 0, block = 999, road = here.road.id; const y0 = go ? on.yaw : on.yaw + Math.PI; let found = false;
     for (const e of path) {
       const st = e.road === here.road ? here.s : e.rev ? e.road.length : 0, room = e.rev ? st : e.road.length - st;
       if (!found && left <= room) { s = e.rev ? st - left : st + left; q = onRoad(e.road, s); road = e.road.id; onr = e.road; rev = e.rev; found = true; }
       if (!found) left -= room;
       for (let u = 6; u < room && turnD > 900 && acc + u < 70; u += 6) { const y = onRoad(e.road, e.rev ? st - u : st + u).yaw + (e.rev ? Math.PI : 0), df = angDiff(y, y0); if (Math.abs(df) > 0.5) { turnD = acc + u; turn = Math.sign(df) * Math.min(1.6, Math.abs(angDiff(onRoad(e.road, e.rev ? Math.max(0, st - u - 16) : Math.min(e.road.length, st + u + 16)).yaw + (e.rev ? Math.PI : 0), y0))); } }
+      for (const b of this.map.roadblocks) if (b.road === e.road.id) { const d = (e.rev ? st - b.at : b.at - st) + acc; if (d > 0) block = Math.min(block, d); }
       acc += room;
     }
-    return { p: q.p, d: turnD, turn, road, s, rev, onr, goal: path.reduce((x, e) => x + (e.road === here.road ? (e.rev ? here.s : e.road.length - here.s) : e.road.length), 0) };
+    return { block, p: q.p, d: turnD, turn, road, s, rev, onr, goal: path.reduce((x, e) => x + (e.road === here.road ? (e.rev ? here.s : e.road.length - here.s) : e.road.length), 0) };
   }
 
   // ---------------------------------------------------------------- Ansicht
   carView(v: Vehicle, id: string, inp?: DriveInput, extra: Partial<CarView> = {}): CarView {
     return { id, kind: v.kind, p: v.pos.map(r3) as V3, q: v.quat.map((x) => Math.round(x * 1e4) / 1e4) as Q4, v: v.vel.map(r2) as V3, speed: r2(v.speed), steer: r3(v.steer), comp: v.wheels.map((w) => r3(w.comp)), spin: v.wheels.map((w) => r2(w.spin)), slip: v.wheels.map((w) => r2(w.slip)), brake: !!inp && (inp.brake > 0.1 && !v.reverse), rev: v.reverse && v.speed < -0.3, horn: false, ...extra };
   }
-  private navView(): View['nav'] { const n = this.navigate(this.truck.pos, this.truck.yaw); return n && { p: n.p.map(r2) as V3, d: r2(n.d), turn: r2(n.turn), road: n.road, goal: Math.round(n.goal) }; }
+  private navView(): View['nav'] { const n = this.navigate(this.truck.pos, this.truck.yaw); return n && { block: n.block, p: n.p.map(r2) as V3, d: r2(n.d), turn: r2(n.turn), road: n.road, goal: Math.round(n.goal) }; }
   view(): View {
     const tr = this.truck, gold: number[] = []; for (const g of this.groups) { const p = g.body.translation(); gold.push(g.id, r2(p.x), r2(p.y), r2(p.z)); }
     const c = this.coin, m = this.map.mouths[this.route].p; let coin: V3 | null = null;
     if (c) coin = c.body ? v3(c.body.translation()) : [c.from[0] + (m[0] - c.from[0]) * c.t, c.from[1] + (m[1] - c.from[1]) * c.t + Math.sin(c.t * Math.PI) * 5, c.from[2] + (m[2] - c.from[2]) * c.t];
     const slots: View['slots'] = {}; for (const p of this.pieces) if (!p.free && (p.def.slot || p.def.weak)) slots[p.def.id] = [p.state === 'open' ? 0 : p.state === 'built' ? 1 : 2, r2(p.prog), r2(p.bend), p.hold ? 1 : 0];
     const d = this.player(this.driver), drive = this.phase === 'drive', yaw = tr.yaw;
-    let block = 0; if (drive && this.level >= 2) for (const b of this.map.roadblocks) { const r = this.map.roads.find((x) => x.id === b.road)!, q = onRoad(r, b.at), dd = dist2(q.p[0], q.p[2], tr.pos[0], tr.pos[2]); if (dd < 130 && dot(sub(q.p, tr.pos), tr.forward()) > 0) block = Math.round(dd); }
+    const nav = drive || this.phase === 'board' ? this.navView() : null, block = drive && this.level >= 2 && nav && nav.block < 120 ? Math.round(nav.block) : 0;
     return {
       t: r3(this.t), map: this.map.id, phase: this.phase, pt: r2(this.pt), seed: this.o.seed, run: this.o.run,
       money: { ...this.led.b }, released: this.led.released, cap: this.cap, inflow: this.release && this.release.delay <= 0 ? this.release.left : (this.release?.left ?? 0), stop: this.release ? (this.release.left > 0 ? -1 : r2(this.release.tail)) : 0,
       bonus: this.bonusTaken, bonusLeft: this.phase === 'decide' ? this.bonusFits : 0, vaultOpen: this.phase === 'prep' || this.phase === 'home' ? 0 : this.release?.which === 'main' ? clamp(this.pt / 1.3, 0, 1) : 1, vault2Open: !this.bonusTaken ? 0 : this.release?.which === 'bonus' ? clamp(this.pt / 1.3, 0, 1) : 1,
       route: this.route, boards: this.boards, slots, free: this.pieces.filter((p) => p.free).map((p) => p.def), sources: { ...this.sources }, gold, coin: coin && (coin.map(r2) as V3), coinState: this.coinState, coinHits: this.coinHits,
       players: this.players.map((p): PlayerView => ({ id: p.id, name: p.name, temper: p.temper, p: this.pos(p).map(r3) as V3, yaw: r3(p.yaw), v: p.v.map(r2) as V3, mode: p.mode, seat: p.seat, ground: p.ground, tool: p.tool, use: r2(p.use), kelle: p.input.kelle, sealing: p.sealing, ghost: p.ghost, target: p.target, prompt: this.prompt(p), suck: r2(p.suck), brace: p.brace, aim: p.input.aim, on: p.on })),
-      truck: this.carView(tr, 'truck', this.lastDrive, { horn: !!d?.input.horn && (drive || this.phase === 'home') }), police: this.chasers.filter((x) => x.car).map((x) => this.carView(x.car!, x.id, x.inp, { siren: true })), cars: this.traffic.map((x) => x.view()),
+      truck: this.carView(tr, 'truck', this.lastDrive, { horn: !!d?.input.horn && (drive || this.phase === 'home') }), police: this.chasers.filter((x) => x.car).map((x) => this.carView(x.car!, x.id, x.inp, { siren: true })), cars: this.traffic.filter((x) => !x.away).map((x) => x.view()),
       piles: this.piles.map((p) => ({ id: p.id, value: p.value, p: p.p.map(r2) as V3, age: r2(p.age), pulled: p.pulled })), cargo: { sx: r3(this.cargo.sx), sz: r3(this.cargo.sz), edge: r2(this.cargo.edge) }, upgrades: this.o.upgrades, vehicle: this.o.vehicle,
-      nav: drive || this.phase === 'board' ? this.navView() : null, block, arrest: r2(this.arrest / POLICE.arrestSeconds), chase: drive ? this.chasers.filter((x) => x.car).map((x) => { const e = sub(x.car!.pos, tr.pos); return { d: Math.round(len(e)), a: r2(angDiff(yawTo(e[0], e[2]), yaw)) }; }) : [], sign: r2(this.signT * 0.85),
+      nav, block, arrest: r2(this.arrest / POLICE.arrestSeconds), chase: drive ? this.chasers.filter((x) => x.car).map((x) => { const e = sub(x.car!.pos, tr.pos); return { d: Math.round(len(e)), a: r2(angDiff(yawTo(e[0], e[2]), yaw)) }; }) : [], sign: r2(this.signT * 0.85), down: [...this.down],
       votes: { flee: [...this.votes.flee], bonus: [...this.votes.bonus], driver: Object.fromEntries(this.votes.driver) }, driver: this.driver, result: this.result, mark: this.mark, vans: null,
     };
   }
@@ -677,7 +688,7 @@ export class World {
       pieces: this.pieces.map((p) => ({ id: p.def.id, s: p.state, prog: p.prog, bend: p.bend, free: p.free ? p.def : null })), undo: this.undoStack, nextFree: this.nextFree,
       groups: this.groups.map((g) => ({ id: g.id, value: g.value, ...b(g.body) })), nextGroup: this.nextGroup, release: this.release, bonusTaken: this.bonusTaken,
       truck: this.truck.toJSON(), cargo: { ...this.cargo }, hits: this.hits.toJSON(), piles: this.piles, nextPile: this.nextPile, chasers: this.chasers.map((c) => c.save()), traffic: this.traffic.map((c) => c.save()), level: this.level,
-      arrest: this.arrest, stats: this.stats, result: this.result, driver: this.driver, driveT: this.driveT, gateZ: this.gateZ, signT: this.signT, graceUsed: this.graceUsed,
+      arrest: this.arrest, stats: this.stats, result: this.result, driver: this.driver, driveT: this.driveT, gateZ: this.gateZ, signT: this.signT, graceUsed: this.graceUsed, down: this.down,
       players: this.players.map((p) => ({ id: p.id, name: p.name, temper: p.temper, p: v3(p.body.translation()), yaw: p.yaw, seat: p.seat, mode: p.mode === 'seat' ? 'seat' : 'foot' })),
     };
   }
@@ -689,9 +700,9 @@ export class World {
     for (const g of j.groups) { const body = w.ball(g.p, g.v); body.setAngvel(xyz(g.w), true); w.groups.push({ id: g.id, value: g.value, body, age: 0, still: 0 }); }
     w.nextGroup = j.nextGroup; w.release = j.release && { ...j.release }; w.bonusTaken = j.bonusTaken; w.truck.restore(j.truck); Object.assign(w.cargo, j.cargo); w.hits = ContactTracker.from(j.hits); w.piles = j.piles.map((p) => ({ ...p, p: [...p.p], v: [...p.v] })); w.nextPile = j.nextPile; w.stats = { ...j.stats };
     for (const p of j.players) { const q = w.addPlayer(p.id, p.name, p.temper); q.body.setTranslation(xyz(p.p), true); q.yaw = q.input.yaw = p.yaw; if (p.mode === 'seat') w.seat(q, p.seat); }
-    w.driver = j.driver; w.phase = j.phase; w.pt = j.pt; w.driveT = j.driveT; w.gateZ = j.gateZ; w.arrest = j.arrest; w.result = j.result; w.signT = j.signT; w.graceUsed = j.graceUsed; w.level = j.level;
-    w.chasers = j.chasers.map((c) => Chaser.load(w, c)); w.traffic = j.traffic.map((c, i) => Traffic.load(w, c, w.map.traffic[i]));
-    if (j.level >= 2 && j.phase === 'drive') for (const o of w.map.obstacles) if (o.group?.startsWith('sperre')) addObstacle(w.w, w.st, o);
+    w.driver = j.driver; w.phase = j.phase; w.pt = j.pt; w.driveT = j.driveT; w.gateZ = j.gateZ; w.arrest = j.arrest; w.result = j.result; w.signT = j.signT; w.graceUsed = j.graceUsed; w.level = j.level; w.down = [...(j.down ?? [])];
+    w.chasers = j.chasers.map((c) => Chaser.load(w, c)); w.traffic = j.traffic.map((c) => Traffic.load(w, c));
+    if (j.level >= 2 && j.phase === 'drive') for (const o of w.map.obstacles) if (o.group?.startsWith('sperre') && o.kind !== 'cone') addObstacle(w.w, w.st, o);
     return w;
   }
 }

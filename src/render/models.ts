@@ -22,7 +22,7 @@ export function parseModels(buf: ArrayBuffer) {
   });
 }
 export async function loadModels(base: string, onProgress?: (f: number) => void) {
-  let k = 0; const files = ['crew', 'cars', 'welt'];
+  let k = 0; const files = ['crew', 'cars', 'welt', 'stadt'];
   await Promise.all(files.map(async (f) => { const r = await fetch(`${base}models/${f}.bbm`); if (!r.ok) throw new Error(`Modelle ${f} fehlen (${r.status})`); parseModels(await r.arrayBuffer()); onProgress?.(++k / files.length); }));
 }
 export interface Inst extends THREE.Group { parts: Record<string, THREE.Object3D> }

@@ -34,7 +34,9 @@ export interface View {
   sources: Record<string, number>; gold: number[]; coin: V3 | null; coinState: 'none' | 'air' | 'roll' | 'hit' | 'miss'; coinHits: number;
   players: PlayerView[]; truck: CarView; police: CarView[]; cars: CarView[]; piles: PileView[];
   cargo: { sx: number; sz: number; edge: number }; upgrades: UpgradeId[]; vehicle: VehicleId;
-  nav: { p: V3; d: number; turn: number; road: string; goal: number } | null; block: number; arrest: number; chase: { d: number; a: number }[]; sign: number;
+  nav: { block: number; p: V3; d: number; turn: number; road: string; goal: number } | null; block: number; arrest: number; chase: { d: number; a: number }[]; sign: number;
+  /** umgefahrene Leitkegel, Nummern aus der Karte */
+  down: number[];
   votes: { flee: string[]; bonus: string[]; driver: Record<string, string> }; driver: string; result: Result | null; mark: string | null; vans: CarView | null;
 }
 export interface Result { kind: 'paid' | 'busted' | 'empty' | 'quit'; loaded: number; thrown: number; back: number; paid: number; worst: number; worstBy: string; seconds: number; hits: number; run: string; clean: boolean; map: MapId; bonus: boolean }

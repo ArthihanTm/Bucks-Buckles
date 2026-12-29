@@ -2,6 +2,8 @@ import type { MapId, SurfaceId } from '../../config';
 import type { V3 } from '../../core/math';
 
 export interface RoadDef {
+  /** führt nicht zum Versteck, steht deshalb nicht zur Wahl */
+  side?: boolean;
   id: string; from: string; to: string;
   /** Stützpunkte [x, z, y] */
   pts: [number, number, number][];
@@ -44,7 +46,11 @@ export interface ObstacleDef {
   group?: string; dynamic?: 'sign';
 }
 export interface PropDef { asset: string; p: V3; yaw: number; s: number }
-export interface RouteDef { cars: { path: { road: string; rev?: boolean }[]; speed: number; asset: string; start: number }[] }
+export interface RouteDef { cars: { path: { road: string; rev?: boolean; off?: number }[]; speed: number; asset: string; start: number;
+  /** fährt erst los, wenn diese Holzquelle abgebaut ist */
+  needs?: string;
+  /** wartet hier, bis die Flucht beginnt */
+  hold?: { road: string; s: number } }[] }
 export interface MapDef {
   id: MapId; name: string;
   bounds: [number, number, number, number];
@@ -73,8 +79,14 @@ export interface MapDef {
   soil?: (x: number, z: number) => number;
   /** Bachlauf, der nach der Reparatur der Mühle Wasser führt (nur Bild) */
   water?: { pts: [number, number, number][]; y: number };
-  /** kein Gras auf dieser Karte (Stadt) */
+  /** Stadt: Randsteine statt Schotter */
   city?: boolean;
+  /** Pflaster statt Wiese, 0 bis 1 (nur Bild) */
+  pave?: (x: number, z: number) => number;
+  /** Strassen, die am Ende in einem Tunnel verschwinden */
+  tunnels?: string[];
+  /** Bretter zu Beginn */
+  boards?: number;
   stations?: { id: string; p: V3; yaw: number; name: string }[];
   boxes?: { id: string; p: V3; s: V3; yaw?: number; surface: SurfaceId }[];
 }

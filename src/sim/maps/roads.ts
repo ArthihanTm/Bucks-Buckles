@@ -1,5 +1,5 @@
 import { add, clamp, cross, len, lerp, mul, norm, smooth, sub, type V3 } from '../../core/math';
-import type { Road, RoadDef, RoadSample } from './types';
+import type { ObstacleDef, Road, RoadDef, RoadSample } from './types';
 
 const cr = (a: number, b: number, c: number, d: number, t: number) => {
   const t2 = t * t, t3 = t2 * t;
@@ -97,7 +97,7 @@ export function findPath(roads: Road[], from: string, to: string, open: (r: Road
 
 /** Gelände an die Rinnen anpassen: Holz steht frei auf Stützen, Gräben liegen im Boden */
 export function fitPieces(pieces: { a: V3; b: V3; w: number; mat: string; floor?: boolean }[], h: (x: number, z: number) => number) {
-  const P = pieces.filter((p) => p.floor && p.mat !== 'pipe' && p.mat !== 'concrete');
+  const P = pieces.filter((p) => p.floor && p.mat !== 'pipe');
   return (x: number, z: number) => {
     let y = h(x, z);
     for (const p of P) {
@@ -109,4 +109,13 @@ export function fitPieces(pieces: { a: V3; b: V3; w: number; mat: string; floor?
     }
     return y;
   };
+}
+
+/** Körper der Strassensperren: ein Balken über die halbe Fahrbahn, davor zwei Kegel. Erst ab Fahndungsstufe 2 aktiv. */
+export function blockades(l: { id: string; road: string; at: number; side: 1 | -1 }[], roads: Road[], h: (x: number, z: number) => number): ObstacleDef[] {
+  return l.flatMap((b) => {
+    const r = roads.find((x) => x.id === b.road)!, q = onRoad(r, b.at, b.side * r.w * 0.55, 0.6), out: ObstacleDef[] = [{ id: b.id, kind: 'barrier', shape: 'box', p: q.p, yaw: q.yaw, s: [1.45, 0.6, 0.3], group: 'sperre' }];
+    for (const [ds, o] of [[-5, 0.35], [-9, 0.75]] as const) { const c = onRoad(r, b.at + ds, b.side * r.w * o); out.push({ id: `${b.id}-kegel`, kind: 'cone', shape: 'cyl', p: [c.p[0], Math.max(c.p[1], h(c.p[0], c.p[2])), c.p[2]], s: [0.2, 0.7, 0.2], group: 'sperre' }); }
+    return out;
+  });
 }

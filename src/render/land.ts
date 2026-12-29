@@ -50,19 +50,19 @@ const ASSET: Record<string, string> = { bank: 'bank', mill: 'mill', barrel: 'bar
 
 export class Land {
   root = new THREE.Group(); ground: Ground; pieces = new Map<string, PieceVis>(); free = new Map<string, THREE.Object3D>(); obs = new Map<string, THREE.Object3D[]>(); stubs = new Map<string, THREE.Object3D[]>(); gone = new Set<string>();
-  vault: Inst | null = null; vault2: Inst | null = null; lever: Inst | null = null; divert: Inst | null = null; mascot: Inst | null = null; crow: Inst | null = null; wheel: THREE.Object3D | null = null; flags: THREE.Object3D[] = []; water: THREE.Mesh | null = null; bridge: { a: THREE.Object3D; b: THREE.Object3D; yaw: number } | null = null; bridgeK = 0; crowHat = { t: -1, done: false }; blocks = new THREE.Group();
+  vault: Inst | null = null; vault2: Inst | null = null; lever: Inst | null = null; divert: Inst | null = null; mascot: Inst | null = null; crow: Inst | null = null; wheel: THREE.Object3D | null = null; flags: THREE.Object3D[] = []; water: THREE.Mesh | null = null; bridge: { a: THREE.Object3D; b: THREE.Object3D; yaw: number } | null = null; bridgeK = 0; crowHat = { t: -1, done: false }; blocks = new THREE.Group(); cones: THREE.Object3D[] = []; air: { o: THREE.Object3D; v: THREE.Vector3; w: THREE.Vector3; y: number; t: number }[] = [];
   grass: Grass | null = null; sign: THREE.Object3D | null = null; seed = 0;
   constructor(readonly m: MapDef, readonly up: UpgradeId[], quality: number) {
     this.ground = new Ground(m); this.terrain(); this.roads(); this.obstacles(); this.props(); for (const p of m.pieces) this.pieces.set(p.id, this.piece(p));
-    if (m.id !== 'home') this.stationsHeist(); if (quality > 0 && !m.city) { this.grass = new Grass(this.ground, quality); this.root.add(this.grass.root); } this.root.add(this.blocks);
+    if (m.id !== 'home') this.stationsHeist(); if (quality > 0) { this.grass = new Grass(this.ground, quality); this.root.add(this.grass.root); } this.root.add(this.blocks);
   }
   private terrain() {
     const { pos, idx, xs, zs } = this.ground.t, m = this.m, n = xs.length * zs.length, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
     const am = new Uint8Array(n * 2), tw = new Float32Array(n * 4), nor = g.getAttribute('normal'), near = m.roads.filter((r) => !r.deck);
     for (let i = 0; i < n; i++) {
       const x = pos[i * 3], z = pos[i * 3 + 2], s = m.ground(x, z), ny = nor.getY(i); let rd = 99; for (const r of near) { const b = r.samples; if (Math.abs(b[0].p[0] - x) > 260) continue; rd = Math.min(rd, nearest(r, x, z).d - r.w); }
-      const soil = Math.max(m.soil?.(x, z) ?? 0, 1 - smooth(0.4, 1.9, rd)), bed = s === 'riverbed' ? 1 : 0; am[i * 2] = 255; am[i * 2 + 1] = MAT[m.city ? 'concrete' : 'ground']; tw.set([0, soil, bed, 0], i * 4);
-      this.ground.green[i] = bed || rd < 0.9 || ny < 0.8 ? 0 : clamp(1 - soil * 1.3, 0, 1) * smooth(0.9, 2.2, rd);
+      const pave = m.pave?.(x, z) ?? 0, soil = Math.max(m.soil?.(x, z) ?? 0, pave > 0.4 ? 0 : 1 - smooth(0.4, 1.9, rd)), bed = s === 'riverbed' ? 1 : 0; am[i * 2] = 255; am[i * 2 + 1] = MAT.ground; tw.set([0, soil, bed, pave], i * 4);
+      this.ground.green[i] = bed || pave > 0.35 || rd < 0.9 || ny < 0.8 ? 0 : clamp(1 - soil * 1.3, 0, 1) * smooth(0.9, 2.2, rd);
     }
     // weiche Verdeckung in Mulden
     const nx = xs.length; for (let j = 1; j < zs.length - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = j * nx + i, y = pos[k * 3 + 1]; let up = 0; for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const q = clamp(j + b, 0, zs.length - 1) * nx + clamp(i + a, 0, nx - 1), d = Math.hypot(pos[q * 3] - pos[k * 3], pos[q * 3 + 2] - pos[k * 3 + 2]); up += clamp((pos[q * 3 + 1] - y) / d, 0, 1); } am[k * 2] = Math.round(255 * clamp(1 - up * 0.13, 0.35, 1)); }
@@ -74,12 +74,24 @@ export class Land {
       const open = !r.needs || this.up.includes(r.needs);
       if (r.deck) { this.deck(r, open, rnd); continue; }
       if (!open) continue;
-      const mt = r.surface === 'road' ? 'road' : r.surface === 'concrete' ? 'concrete' : 'soil', dirt = r.surface !== 'road' && r.surface !== 'concrete', sh = this.m.city ? 'kerb' : dirt ? 'soil' : 'shoulder';
-      flat.push({ g: strip(r, -r.w, 0, r.w, 0, mt) });
-      for (const s of [-1, 1]) { const a = strip(r, s < 0 ? -r.w - 0.55 : r.w, s < 0 ? -0.05 : 0, s < 0 ? -r.w : r.w + 0.55, s < 0 ? 0 : -0.05, sh), b = strip(r, s < 0 ? -r.w - 1.2 : r.w + 0.55, s < 0 ? -0.42 : -0.05, s < 0 ? -r.w - 0.55 : r.w + 1.2, s < 0 ? -0.05 : -0.42, sh, 0, r.length, 0.85); flat.push({ g: a }, { g: b }); }
-      if (r.surface === 'road' && r.paint !== 'none') for (let s = 3; s < r.length - 3; s += 5) flat.push({ g: strip(r, -0.075, 0.014, 0.075, 0.014, 'post', s, s + 2.2) });
+      const mid = onRoad(r, r.length / 2).p, town = !!this.m.city && (this.m.pave?.(mid[0], mid[2]) ?? 0) > 0.5;
+      const mt = r.surface === 'road' ? 'road' : r.surface === 'concrete' ? 'concrete' : 'soil', dirt = r.surface !== 'road' && r.surface !== 'concrete', sh = town ? 'kerb' : dirt ? 'soil' : 'shoulder';
+      flat.push({ g: strip(r, -r.w, 0, r.w, 0, mt) }); const cross = this.m.roads.filter((o) => o !== r && !o.deck && (!o.needs || this.up.includes(o.needs)) && [o.from, o.to].some((n) => n === r.from || n === r.to));
+      /** Abschnitte, an denen der Streifen bei Querversatz off frei liegt */
+      const runs = (off: number, grow = 0.1) => { const l: [number, number][] = []; let from = -1; for (let q = 0; q <= r.length; q += 0.5) { const p = onRoad(r, q, off).p, ok = !cross.some((o) => nearest(o, p[0], p[2]).d < o.w + grow); if (ok && from < 0) from = q; if ((!ok || q + 0.5 > r.length) && from >= 0) { if (q - from > 0.6) l.push([from, ok ? r.length : q]); from = -1; } } return l; };
+      for (const s of [-1, 1]) for (const [f, t] of runs(s * (r.w + 0.3))) {
+        const sd = (a: number, la: number, b: number, lb: number, m: string, ao = 1) => flat.push({ g: s < 0 ? strip(r, -b, lb, -a, la, m, f, t, ao) : strip(r, a, la, b, lb, m, f, t, ao) });
+        if (town) { sd(r.w - 0.02, 0, r.w + 0.06, 0.1, 'kerb', 0.7); sd(r.w + 0.06, 0.1, r.w + 0.42, 0.11, 'kerb'); sd(r.w + 0.42, 0.11, r.w + 1.5, 0.02, 'pave'); sd(r.w + 1.5, 0.02, r.w + 2.1, -0.4, 'pave', 0.9); }
+        else { sd(r.w, 0, r.w + 0.55, -0.05, sh); sd(r.w + 0.55, -0.05, r.w + 1.2, -0.42, sh, 0.85); }
+      }
+      if (r.surface === 'road' && r.paint !== 'none') for (const [f, t] of runs(0, 2.2)) for (let s = f + 3; s < t - 3; s += 5) flat.push({ g: strip(r, -0.075, 0.014, 0.075, 0.014, 'post', s, s + 2.2) });
+      if (town && r.surface === 'road') { // Zebrastreifen vor den Kreuzungen, Kanaldeckel dazwischen
+        const z = runs(0, 0.4); for (const [f, t] of z) for (const s of [f + 1.2, t - 3.8]) if (s > 2 && s < r.length - 4 && t - f > 14 && !(this.m.tunnels?.includes(r.id) && s > r.length - 20)) for (let o = -r.w + 0.45; o < r.w - 0.5; o += 1.02) flat.push({ g: strip(r, o, 0.016, o + 0.56, 0.016, 'mail', s, s + 2.6) });
+        for (let s = 17; s < r.length - 8; s += 31) { const q = onRoad(r, s, r.w * 0.45), g = paint(new THREE.CylinderGeometry(0.42, 0.46, 0.03, 20), 'steel', (_x, y) => (y > 0 ? 0.7 : 0.4)); flat.push({ g, m: mat4([q.p[0], q.p[1] + 0.008, q.p[2]], Q(0, q.yaw)) }); }
+      }
       if (r.surface !== 'road' && r.surface !== 'concrete') for (const o of [-0.95, 0.95]) flat.push({ g: strip(r, o - 0.3, 0.014, o + 0.3, 0.014, 'soil', 0, r.length, 0.35) });
     }
+    for (const id of this.m.tunnels ?? []) { const r = this.m.roads.find((x) => x.id === id)!, q = onRoad(r, r.length - 8), g = make('portal', { fine: true }); g.position.set(q.p[0], q.p[1], q.p[2]); g.rotation.y = q.yaw; this.root.add(g); }
     if (flat.length) { const m = mesh(merge(flat), false, { fine: true }); this.root.add(m); }
     if (this.m.water) { const g = this.waterGeo(this.m.water.pts, this.m.water.y); this.water = mesh(g, false); this.water.visible = this.up.includes('mill'); this.root.add(this.water); }
     for (const b of this.m.boxes ?? []) { const o = new THREE.Mesh(paint(new RoundedBoxGeometry(b.s[0] * 2, b.s[1] * 2, b.s[2] * 2, 2, 0.08) as unknown as THREE.BufferGeometry, b.surface === 'road' ? 'road' : b.surface === 'wood' ? 'plank' : 'concrete', (_x, y) => (y > 0 ? 1 : 0.6)), uber()); o.position.set(...b.p); o.rotation.y = b.yaw ?? 0; o.castShadow = o.receiveShadow = true; this.root.add(o); }
@@ -103,7 +115,7 @@ export class Land {
     for (const o of this.m.obstacles) {
       if (o.hidden || o.kind === 'rail' || o.kind === 'railgap') { if (o.kind.startsWith('rail')) { const k = o.source ? `src:${o.source}` : 'rail'; (inst.get(k) ?? inst.set(k, []).get(k)!).push({ m: mat4(o.p, Q(0, o.yaw ?? 0)), id: o.id, src: o.source ?? '' }); } continue; }
       if (o.dynamic === 'sign') { this.makeSign(o); continue; }
-      const a = o.asset ?? ASSET[o.kind]; if (!a || !MODELS[a]) continue; const g = make(a, { fine: true }), y = o.shape === 'box' ? o.p[1] - o.s[1] : o.p[1]; g.position.set(o.p[0], y, o.p[2]); g.rotation.y = o.yaw ?? 0; g.scale.setScalar(o.scale ?? 1);
+      const a = o.asset ?? ASSET[o.kind]; if (!a || !MODELS[a]) continue; const g = make(a, { fine: true }), y = o.shape === 'box' ? o.p[1] - o.s[1] : o.p[1]; g.position.set(o.p[0], y, o.p[2]); g.rotation.y = o.yaw ?? 0; g.scale.setScalar(o.scale ?? 1); if (o.kind === 'cone') this.cones[this.m.obstacles.filter((x) => x.kind === 'cone').indexOf(o)] = g;
       if (o.group) { g.visible = false; g.userData.group = o.group; this.blocks.add(g); (this.obs.get(o.id) ?? this.obs.set(o.id, []).get(o.id)!).push(g); continue; }
       if (a === 'mill') this.wheel = g.parts.rad; (this.obs.get(o.source ?? o.id) ?? this.obs.set(o.source ?? o.id, []).get(o.source ?? o.id)!).push(g); this.root.add(g);
       if (o.source && MODELS[o.kind === 'fence' ? 'fencebit' : 'stump'] && o.kind === 'fence') { const s = make('fencebit'); s.position.copy(g.position); s.rotation.y = g.rotation.y; s.visible = false; this.root.add(s); this.stubs.set(o.source, [s]); }
@@ -114,7 +126,7 @@ export class Land {
     }
     if (this.m.id !== 'home') { const t = make('tor', { fine: true }), g = this.m.gate; t.position.set(...g.p); t.position.y = this.m.height(g.p[0], g.p[2]); t.rotation.y = g.yaw; this.root.add(t); for (const s of [-1, 1]) { const f = make('feder'); f.position.set(g.p[0] + Math.cos(g.yaw) * s * 6.4, g.p[1] - 0.1, g.p[2] - Math.sin(g.yaw) * s * 6.4); this.flags.push(f.parts.tuch); this.root.add(f); } }
   }
-  private makeSign(o: ObstacleDef) { const g = new THREE.Group(), p = mesh(plank(o.s[0] * 2, o.s[1] * 1.1, o.s[2] * 2, 'bank2', 1, 0.45)), f = mesh(plank(o.s[0] * 1.7, o.s[1] * 0.7, o.s[2] * 2 + 0.06, 'mail', 1, 0.4)); p.position.y = f.position.y = o.s[1] * 0.35; const post = rod(V(0, -o.s[1], 0), V(0, o.s[1], 0), 0.14, 'steel'), pm = mesh(post.g); pm.applyMatrix4(post.m); g.add(p, f, pm); g.position.set(...o.p); this.sign = g; this.root.add(g); }
+  private makeSign(o: ObstacleDef) { if (MODELS.schildblatt) { const g = make('schildblatt', { fine: true }); g.position.set(...o.p); this.sign = g; this.root.add(g); return; } const g = new THREE.Group(), p = mesh(plank(o.s[0] * 2, o.s[1] * 1.1, o.s[2] * 2, 'bank2', 1, 0.45)), f = mesh(plank(o.s[0] * 1.7, o.s[1] * 0.7, o.s[2] * 2 + 0.06, 'mail', 1, 0.4)); p.position.y = f.position.y = o.s[1] * 0.35; const post = rod(V(0, -o.s[1], 0), V(0, o.s[1], 0), 0.14, 'steel'), pm = mesh(post.g); pm.applyMatrix4(post.m); g.add(p, f, pm); g.position.set(...o.p); this.sign = g; this.root.add(g); }
   private props() {
     const T = 56, by = new Map<string, THREE.Matrix4[]>();
     for (const p of this.m.props) {
@@ -153,12 +165,15 @@ export class Land {
     if (support) { const a = V(...d.a), b = V(...d.b), m = a.clone().add(b).multiplyScalar(0.5), f = b.clone().sub(a).normalize(), r = V(-f.z, 0, f.x), l: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = []; for (const s of [-1, 1]) { const e = m.clone().addScaledVector(r, s * 0.95); e.y = this.m.height(e.x, e.z) - 0.2; l.push(rod(m.clone().addScaledVector(r, s * 0.35).setY(m.y - 0.14), e, 0.13, 'plank')); } l.push({ g: plank(1.9, 0.16, 0.3, 'plank2'), m: mat4([m.x, m.y - 0.13, m.z], Q(0, Math.atan2(-f.x, -f.z), 0)) }); const o = mesh(merge(l)); root.add(o); v.halves = [o]; }
     else if (d.weak) for (const h of [1, 2] as const) { const g = new THREE.Group(), e = h === 1 ? d.b : d.a; g.position.set(...e); const o = mesh(merge(this.boards(d, h)), true, { fine: true }); o.position.set(-e[0], -e[1], -e[2]); g.add(o); root.add(g); v.halves.push(g); }
     else { const l = this.boards(d, 0); if (l.length) { const o = mesh(merge(l), true, { fine: true }); root.add(o); v.halves = [o]; } }
-    if (d.slot && v.halves[0]) { const gh = new THREE.Mesh((v.halves[0] as THREE.Mesh).geometry.clone(), uber({ ghost: true })); const a = (gh.geometry.getAttribute('am') as THREE.BufferAttribute).clone(); for (let i = 0; i < a.count; i++) { a.setX(i, 255); a.setY(i, MAT.ghost); } gh.geometry.setAttribute('am', a); gh.renderOrder = 3; root.add(gh); v.ghost = gh; if (d.slot.kind === 'wall' && d.slot.route === 'A' && d.slot.needed) { const l: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = [], f = V(...d.b).sub(V(...d.a)).normalize(), r = V(-f.z, 0, f.x).normalize(); for (const e of [d.a, d.b]) { const p = V(...e).addScaledVector(r, d.w / 2); l.push({ g: plank(0.16, 0.34, 0.2, 'bite'), m: mat4(p.clone().setY(p.y + 0.12), Q(0.2, Math.atan2(-f.x, -f.z), 0.15)) }); } v.stub = mesh(merge(l)); root.add(v.stub); } }
+    if (d.slot && v.halves[0]) { const gh = new THREE.Mesh(d.weak ? merge(this.boards(d, 0)) : (v.halves[0] as THREE.Mesh).geometry.clone(), uber({ ghost: true })); const a = (gh.geometry.getAttribute('am') as THREE.BufferAttribute).clone(); for (let i = 0; i < a.count; i++) { a.setX(i, 255); a.setY(i, MAT.ghost); } gh.geometry.setAttribute('am', a); gh.renderOrder = 3; root.add(gh); v.ghost = gh; if (d.slot.kind === 'wall' && d.slot.route === 'A' && d.slot.needed) { const l: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = [], f = V(...d.b).sub(V(...d.a)).normalize(), r = V(-f.z, 0, f.x).normalize(); for (const e of [d.a, d.b]) { const p = V(...e).addScaledVector(r, d.w / 2); l.push({ g: plank(0.16, 0.34, 0.2, 'bite'), m: mat4(p.clone().setY(p.y + 0.12), Q(0.2, Math.atan2(-f.x, -f.z), 0.15)) }); } v.stub = mesh(merge(l)); root.add(v.stub); } }
     if (v.legs) root.add(v.legs); return v;
   }
   ghostOf(d: PieceDef) { const g = merge(this.boards(d, 0)), a = g.getAttribute('am') as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { a.setX(i, 255); a.setY(i, MAT.ghost); } const o = new THREE.Mesh(g, uber({ ghost: true })); o.renderOrder = 3; return o; }
   private freePiece(d: PieceDef) { const g = new THREE.Group(), l = this.boards(d, 0); if (l.length) g.add(mesh(merge(l), true)); const e = this.legsFor(d); if (e) g.add(e); this.root.add(g); return g; }
 
+  /** Kegel wegfegen: hoch, viel Drehung, bleibt liegen */
+  fling(i: number, v: THREE.Vector3) { const o = this.cones[i]; if (!o || o.userData.off) return; o.userData.off = true; o.visible = true; this.air.push({ o, v: V(v.x * 0.9 + (i % 2 ? 1.6 : -1.6), 3.6 + v.length() * 0.22, v.z * 0.9 + (i % 3) - 1), w: V(7 + (i % 3) * 3, 4, i % 2 ? 9 : -9), y: o.position.y, t: 0 }); }
+  private flying(dt: number) { for (let i = this.air.length - 1; i >= 0; i--) { const a = this.air[i]; a.t += dt; a.v.y -= 15 * dt; a.o.position.addScaledVector(a.v, dt); a.o.rotation.x += a.w.x * dt; a.o.rotation.z += a.w.z * dt; const f = this.ground.floor(a.o.position.x, a.o.position.z, a.o.position.y + 1) + 0.16; if (a.o.position.y < f) { a.o.position.y = f; a.v.multiplyScalar(0.5); a.v.y = Math.abs(a.v.y) * 0.7; a.w.multiplyScalar(0.55); if (a.t > 0.5 && a.v.length() < 1.2) { a.o.rotation.set(Math.PI / 2, a.o.rotation.y, 0); this.air.splice(i, 1); } } } }
   // ---------------------------------------------------------------- laufend
   update(v: View, dt: number, t: number, cam: THREE.Vector3, truck: THREE.Vector3, wind: number) {
     const act = v.phase === 'prep' || v.phase === 'flow';
@@ -180,7 +195,7 @@ export class Land {
     if (this.bridge) { this.bridgeK = THREE.MathUtils.damp(this.bridgeK, mill ? 1 : 0, 2, dt); this.setBridge(this.bridgeK > 0.995 ? 1 : this.bridgeK); }
     if (this.mascot) { const d = this.mascot.position.distanceTo(truck), k = clamp(1 - d / 16, 0, 1) * clamp(wind / 8, 0, 1); this.mascot.userData.spin = ((this.mascot.userData.spin as number) ?? 0) * (1 - dt * 0.6) + k * dt * 26; const m = this.mascot; m.parts.arme.rotation.y += (m.userData.spin as number) * dt; m.rotation.z = Math.sin(t * 1.6) * 0.05 + Math.sin(t * 11) * 0.02 * clamp(m.userData.spin as number, 0, 6); m.scale.y = m.scale.x * (1 + Math.sin(t * 2.2) * 0.02); }
     if (this.crow) { const d = this.crow.position.distanceTo(truck), h = this.crow.parts.hut; if (d < 9 && !this.crowHat.done) { this.crowHat = { t: 0, done: true }; } if (this.crowHat.t >= 0) { this.crowHat.t += dt; const k = this.crowHat.t; h.position.y = Math.max(0.1, 2.42 + 5 * k - 5.2 * k * k); h.position.x = -k * 1.7; if (h.position.y > 0.11) h.rotation.z = k * 6; else if (k > 1) this.crowHat.t = -1; } }
-    this.flags.forEach((f, i) => { f.rotation.y = Math.sin(t * 2 + i) * 0.3; f.scale.x = 1 + Math.sin(t * 7 + i) * 0.06; }); if (this.sign) this.sign.rotation.y = v.sign; for (const b of this.blocks.children) b.visible = v.phase === 'drive' || v.phase === 'end' ? v.block > 0 || b.visible : false;
+    this.flags.forEach((f, i) => { f.rotation.y = Math.sin(t * 2 + i) * 0.3; f.scale.x = 1 + Math.sin(t * 7 + i) * 0.06; }); if (this.sign) this.sign.rotation.y = v.sign; for (const b of this.blocks.children) b.visible = v.phase === 'drive' || v.phase === 'end' ? v.block > 0 || b.visible : false; this.flying(dt); for (const i of v.down) if (this.cones[i] && !this.cones[i].userData.off) { const o = this.cones[i]; o.userData.off = true; o.rotation.x = Math.PI / 2; o.position.y += 0.16; }
     this.grass?.update(cam); U.uTime.value = t;
   }
   dispose() { this.root.removeFromParent(); this.root.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); }); }

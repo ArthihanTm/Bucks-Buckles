@@ -15,6 +15,6 @@ for (let s = 0; s < 22 && w.phase === 'flow'; s++) { run(w, 1); steps += 60; mx 
 console.log('phase', w.phase, 'loose', w.led.b.loose, 'lost', w.led.b.lost, 'max groups', mx, 'ms/step', ((performance.now() - t0) / steps).toFixed(2));
 if (w.phase === 'flow') run(w, 2);
 if (bonus && w.phase === 'decide') { w.command('a', { t: 'bonus' }); run(w, 18); console.log('nach bonus', w.phase, w.led.aboard, w.led.b.lost); } else w.command('a', { t: 'flee' });
-let t = 0; const log: string[] = [];
+if (process.argv[7]) w.command('a', { t: 'mark', road: process.argv[7] } as never); let t = 0; const log: string[] = [];
 while (t < 200 && w.phase !== 'end') { if (w.phase === 'drive') drive(w, vmax); run(w, 1 / 60); t += 1 / 60; for (const e of w.takeEvents()) if (!['load', 'creak'].includes(e.k)) log.push(`${t.toFixed(1)} ${e.k} ${e.s ?? ''} ${e.v ?? ''} @${fmt(w.truck.pos)} ${(w.truck.speed * 3.6).toFixed(0)}km/h`); if (Math.round(t * 60) % 600 === 0) log.push(`${t.toFixed(0)}s @${fmt(w.truck.pos)} ${(w.truck.speed * 3.6).toFixed(0)}km/h nav ${w.navigate(w.truck.pos, w.truck.yaw)?.road} pol ${w.chasers.map((c) => c.car ? fmt(c.car.pos) : '-').join(' ')}`); }
 console.log(log.slice(0, 70).join('\n')); console.log(JSON.stringify(w.result), w.led.b); w.led.check();

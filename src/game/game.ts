@@ -23,7 +23,7 @@ export class Game {
   store: Store; stage: Stage; ctl: Controls; hud: Hud; ui: Screens; touch: Touch; audio = new Audio(); s!: Session; guide = new Guide(); phase = ''; title = true; last = 0; endT = -1; result: Result | null = null; stuck = 0; saveT = 0; decideT = 0; tips = 0; trial: UpgradeId | null = null; map: MapId = 'smalltown'; ema = 16; slowT = 0; frames = 0; testing: string; blende: HTMLElement; busyLoad = false; lastRun = ''; stats: number[] | null = null; raf = 0; lostT = 0;
   constructor(canvas: HTMLCanvasElement, readonly el: HTMLElement, q: URLSearchParams) {
     this.testing = q.get('test') ?? ''; this.store = new Store(!this.testing); const o = this.store.opt; if (q.has('q')) o.quality = q.get('q') as '1'; if (q.has('calm')) o.calm = true;
-    this.stage = new Stage(canvas, { quality: this.quality(), calm: o.calm }); this.ctl = new Controls(canvas, o); this.ui = new Screens(el, this.ctl, (k) => this.audio.ui(k)); this.hud = new Hud(el, (c) => { this.audio.ui('ok'); this.s.command({ t: c }); this.ctl.grab(); }, () => this.pause()); this.touch = new Touch(el, this.ctl, () => {}); this.blende = document.getElementById('blende')!;
+    this.stage = new Stage(canvas, { quality: this.quality(), calm: o.calm }); this.ctl = new Controls(canvas, o); this.ui = new Screens(el, this.ctl, (k) => this.audio.ui(k)); this.hud = new Hud(el, (c) => { this.audio.ui('ok'); this.s.command({ t: c }); this.ctl.grab(); }, () => this.pause()); this.touch = new Touch(el, this.ctl, () => {}); this.blende = document.getElementById('blende')!; this.stage.gag = (k) => this.audio.gag(k);
     this.ctl.onLost = () => { if (!this.ui.open && this.s?.view.phase !== 'decide' && this.s?.view.phase !== 'end') this.pause(); }; this.ui.onClose = () => { this.s.paused = false; this.ctl.latch(); };
     addEventListener('resize', () => this.stage.resize()); addEventListener('pagehide', () => this.save(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(true); if (this.s && !this.s.online && !this.ui.open && !this.testing) this.pause(); } });
     for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => this.audio.start(), { capture: true }); this.apply();
@@ -41,7 +41,9 @@ export class Game {
   hold(f: () => void) { this.ctl.release(); this.ctl.clear(); if (!this.s.online) this.s.paused = true; f(); }
   enter(s: Session) {
     this.s?.dispose(); this.s = s; const v = s.view; this.map = v.map; this.phase = v.phase; this.guide = new Guide(); this.endT = -1; this.result = null; this.stuck = 0; this.stage.o.quality = this.quality(); this.stage.load(MAPS[v.map], v, s.me); this.homeInfo(); const p = v.players.find((x) => x.id === s.me); this.ctl.yaw = p?.mode === 'seat' ? 0 : (v.map === 'home' && !p ? 0 : MAPS[v.map].spawnYaw); this.ctl.pitch = v.map === 'home' ? -0.02 : 0.12; this.ctl.latch(); this.hud.shown = '';
-    if (this.title && v.phase === 'prep') this.stage.rig.focus = innerWidth > innerHeight ? { p: new THREE.Vector3(-0.55, 1.9, 11.3), look: new THREE.Vector3(0.05, 2.3, 0), fov: 46 } : { p: new THREE.Vector3(-1.2, 2.0, 11.2), look: new THREE.Vector3(-0.6, 3.3, 0), fov: 60 };
+    this.place = !this.title && v.phase === 'prep' && v.t < 3 && !['hof', 'fehlwurf', 'probe', 'stadtprobe'].includes(this.testing);
+    const wide = innerWidth > innerHeight, P = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z); if (this.place && v.map === 'downtown') this.stage.rig.focus = wide ? { p: P(-5.4, 6.6, 14.6), look: P(1.6, 6.1, -10), fov: 66 } : { p: P(-3.4, 7.6, 14.4), look: P(-0.6, 6.4, -8), fov: 66 };
+    else if ((this.title || this.place) && v.phase === 'prep') this.stage.rig.focus = innerWidth > innerHeight ? { p: new THREE.Vector3(-0.55, 1.9, 11.3), look: new THREE.Vector3(0.05, 2.3, 0), fov: 46 } : { p: new THREE.Vector3(-1.2, 2.0, 11.2), look: new THREE.Vector3(-0.6, 3.3, 0), fov: 60 };
     this.stage.frame(v, 1 / 60, this.view()); this.stage.land.grass?.update(this.stage.rig.cam.position, true);
   }
   private wipe(f: () => void) { if (this.busyLoad) return; this.busyLoad = true; this.blende.classList.add('zu'); setTimeout(() => { try { this.ui.close(); f(); } finally { requestAnimationFrame(() => requestAnimationFrame(() => { this.blende.classList.remove('zu'); this.busyLoad = false; })); } }, this.store.opt.calm ? 40 : 210); }
@@ -57,7 +59,7 @@ export class Game {
   homeInfo() { const c = this.career, h = this.stage.home; if (!h) return; h.set({ balance: c.balance, earned: c.earned, statue: c.statue, smallest: c.smallest, van: c.upgrades.includes('van'), vehicle: this.s.view.vehicle, mill: c.upgrades.includes('mill') }); h.sound = (k) => { if (!this.audio.c) return; if (k === 'glas') { this.audio.ring(0.5, 0, 1760); this.audio.ring(0.4, 0, 2637, 0.07); } else { this.audio.thud(0.6); this.audio.wood(0.5); this.audio.speak('seufz', 0); } }; }
   /** Abrechnung im Versteck mit Szene am Tresor */
   settle(r: Result) {
-    const c = this.career, h = this.stage.home, first = c.runs > 0 && c.earned === r.paid && r.paid > 0; if (h) { h.play(HomeScene.kindOf(r), this.s.view.players.filter((p) => p.on).length < 2); this.stage.rig.focus = innerWidth > innerHeight ? { p: new THREE.Vector3(2.6, 3.1, -0.6), look: new THREE.Vector3(3.4, 0.35, -10.5), fov: 46 } : { p: new THREE.Vector3(0.6, 4.2, 1.4), look: new THREE.Vector3(0.4, -0.6, -10), fov: 58 }; this.stage.rig.cut = true; }
+    const c = this.career, h = this.stage.home, first = c.runs > 0 && c.earned === r.paid && r.paid > 0; if (h) { h.play(HomeScene.kindOf(r), this.s.view.players.filter((p) => p.on).length < 2); this.stage.rig.focus = innerWidth > innerHeight ? { p: new THREE.Vector3(1.2, 2.9, -0.2), look: new THREE.Vector3(3.6, 1.5, -10.5), fov: 48 } : { p: new THREE.Vector3(0.6, 4.2, 1.4), look: new THREE.Vector3(0.4, -0.6, -10), fov: 58 }; this.stage.rig.cut = true; }
     const roam = () => { h?.skip(); h?.play(null); this.stage.rig.focus = null; this.ui.close(); this.ctl.grab(); }; this.hold(() => this.ui.result(r, c, { home: roam, again: () => this.heist(r.map), free: true, fresh: first, crew: this.s.online })); this.s.paused = false;
   }
 
@@ -71,7 +73,9 @@ export class Game {
     const back = () => { this.ui.close(); this.ctl.grab(); }, lead = this.s.online && !this.s.leader ? 'Die Raumleitung entscheidet.' : undefined;
     this.hold(() => { if (id === 'werkstatt') this.ui.workshop(this.career, { lead, back, test: (u) => this.goHome(null, u), buy: (u) => this.purchase(u) }); else if (id === 'karte') this.ui.board(this.career, { lead, back, ready: READY, go: (m) => this.heist(m), vehicle: (n) => { this.store.career.vehicle = n; this.save(true); const w = (this.s as LocalSession).world; if (w) this.revehicle = true; } }); else this.ui.vault(this.career, { back, crew: this.s.code || undefined }); });
   }
-  revehicle = false;
+  revehicle = false; turnTo: number | null = null;
+  /** Überblick beim Start eines Überfalls, bis sich jemand bewegt */
+  place = false;
   purchase(u: UpgradeId) { const c = this.store.career, r = buy(c, u); if (r === 'ok') { this.store.save(null); const w = (this.s as LocalSession).world; w.o.upgrades = [...c.upgrades]; this.s.view = { ...this.s.view, upgrades: w.o.upgrades }; this.homeInfo(); this.stage.recar(this.s.view); if (u === 'mill') this.audio.hiss(500, 2.4, 0.5, { to: 1500 }); } return r; }
 
   // ---------------------------------------------------------------- Ablauf
@@ -99,18 +103,20 @@ export class Game {
   private change(v: View) {
     const was = this.phase; this.phase = v.phase; if (v.phase === 'decide') { this.decideT = 0; this.ctl.latch(); this.ctl.release(); } if (v.phase === 'board') { this.ctl.latch(); this.ctl.grab(); } if (v.phase === 'prep' && was === 'end') this.guide = new Guide();
     if (v.phase === 'drive') { const c = this.ctl, L = (a: Act) => c.label(a), me = v.players.find((p) => p.id === this.s.me); if (this.tips < 3) this.hud.tip(me?.seat ? [[`${L('links')}|${L('rechts')}`, 'Bordwand stützen'], [L('sauger'), 'Haufen einsaugen'], [L('markieren'), 'Abzweigung zeigen']] : c.device === 'pad' ? [['RT', 'Gas'], ['LT', 'Bremse'], ['A', 'Handbremse'], ['RB', 'Sauger'], ['Y', 'Nach hinten']] : [[`${L('vor')}|${L('zurueck')}`, 'Gas und Bremse'], [`${L('links')}|${L('rechts')}`, 'Lenken'], [L('sprung'), 'Handbremse'], [L('sauger'), 'Sauger'], [L('hinten'), 'Nach hinten']], 9); this.tips++; }
+    if (v.phase === 'flow' && was === 'prep') { const me = v.players.find((p) => p.id === this.s.me), m = MAPS[v.map].mouths[v.route].p; if (me) this.turnTo = yawTo(m[0] * 0.6 - me.p[0], m[2] * 0.6 - me.p[2]); }
     if (v.phase === 'flow' && this.tips < 3) this.hud.tip([[this.ctl.label('kelle'), 'Kelle: halten dichtet ab, tippen schlägt'], [this.ctl.label('werkzeug'), 'Reparieren'], [this.ctl.label('sprung'), 'Surfen']], 8);
   }
   loop() { this.last = performance.now(); const f = (n: number) => { this.raf = requestAnimationFrame(f); this.frame(n); }; this.raf = requestAnimationFrame(f); }
   frame(now: number) {
     const real = (now - this.last) / 1000, dt = clamp(real, 0.001, 0.1); this.last = now; if (this.stats) this.stats.push(real * 1000); this.frames++; if (!this.s.ready) return;
     const c = this.ctl; let v = this.s.view; c.active = !this.ui.open && v.phase !== 'decide'; c.poll(dt); this.act(v, dt); const me = v.players.find((p) => p.id === this.s.me), seat = me?.mode === 'seat' ? me.seat : -1; c.active = !this.ui.open && v.phase !== 'decide'; if (!this.s.paused || this.s.online) this.s.input(c.input(seat, dt, this.store.opt.assist && seat === 0 ? this.assist(v) : 0));
-    if (this.title && !this.ui.open && (c.moved || c.hit('muenze') || c.hit('handeln') || Math.hypot(c.ax[2], c.ax[3]) > 0.3 || v.phase !== 'prep' && v.phase !== 'home')) { this.title = false; if (v.map !== 'home') this.stage.rig.focus = null; } const ev = this.s.update(dt); v = this.s.view; if (v.phase !== this.phase) this.change(v);
+    if (this.turnTo !== null) { const d = angDiff(this.turnTo, c.yaw); if (Math.abs(d) < 0.05 || Math.hypot(c.ax[2], c.ax[3]) > 0.3 || c.moved && Math.abs(d) < 0.4) this.turnTo = null; else c.yaw += d * (1 - Math.exp(-dt * 3.2)); }
+    if ((this.title || this.place) && !this.ui.open && (c.moved || c.hit('muenze') || c.hit('handeln') || Math.hypot(c.ax[2], c.ax[3]) > 0.3 || v.phase !== 'prep' && v.phase !== 'home')) { this.title = this.place = false; if (v.map !== 'home') this.stage.rig.focus = null; } const ev = this.s.update(dt); v = this.s.view; if (v.phase !== this.phase) this.change(v);
     for (const e of ev) { this.audio.event(e, v); this.stage.handle(e, v); this.hud.event(e, v, this.stage); this.event(e, v); }
     if (this.revehicle && !this.ui.open) { this.revehicle = false; this.goHome(null); }
     const q = v.truck.q, upY = 1 - 2 * (q[0] * q[0] + q[2] * q[2]); this.stuck = v.phase === 'drive' && Math.abs(v.truck.speed) < 1.2 && v.pt > 3 && (upY < 0.55 || c.is('vor') || c.is('zurueck') || this.stuck > 1.6) ? this.stuck + dt : 0;
     this.stage.frame(v, this.s.paused ? Math.min(dt, 0.05) * 0.4 : dt, this.view()); const pr = v.phase === 'drive' ? (seat === 0 && this.stuck > 1.6 ? { id: 'upright', text: 'Aufrichten, Ladung bleibt wie sie ist' } : null) : (me?.prompt ?? null);
-    this.hud.update(v, this.s.me, this.hint(v), this.stage, c, dt, { title: this.title && !this.ui.open, busy: !!this.ui.open, home: v.phase === 'home' && seat < 0 ? { balance: this.career.balance } : undefined, online: this.s.online, prompt: pr }); this.touch.update(v, this.s.me, !!this.ui.open); this.hud.on('menuk', !this.ui.open && v.phase !== 'end');
+    this.hud.update(v, this.s.me, this.hint(v), this.stage, c, dt, { title: this.title && !this.ui.open, place: this.place && !this.ui.open, busy: !!this.ui.open, home: v.phase === 'home' && seat < 0 ? { balance: this.career.balance } : undefined, online: this.s.online, prompt: pr }); this.touch.update(v, this.s.me, !!this.ui.open); this.hud.on('menuk', !this.ui.open && v.phase !== 'end');
     this.stage.draw(); const cam = this.stage.rig.cam, d = this.stage.rig.look.clone().sub(cam.position); this.audio.frame(v, dt, cam.position.toArray(), Math.atan2(-d.x, -d.z), c.is('vor') ? 1 : 0, this.s.paused); this.saveT -= dt; this.save(); this.end(v, dt); this.pace(real * 1000);
   }
   private end(v: View, dt: number) {

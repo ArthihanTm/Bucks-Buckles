@@ -152,6 +152,35 @@ def loft(pts, rad, m, seg=14, flat=(1, 1), ref=None, closed=False, tag="", caps=
     return raw(vs, [f[::-1] for f in fs], m, tag)
 
 
+_font = None
+
+
+def text(t, c, size, m="ink", depth=.03, back=False, rot=0.0):
+    """Schildermalerei: Buchstaben aus der Titelschrift, lesbar von vorn (Blick nach +y), oder mit back von hinten."""
+    global _font
+    if _font is None:
+        import tempfile
+        from fontTools.ttLib import TTFont   # pip install fonttools brotli
+        f = TTFont(ROOT / "public/fonts/chango.woff2")
+        f.flavor = None
+        q = Path(tempfile.mkdtemp()) / "chango.ttf"
+        f.save(q)
+        _font = bpy.data.fonts.load(str(q))
+    cu = bpy.data.curves.new("t", "FONT")
+    cu.body, cu.font, cu.size, cu.align_x, cu.align_y, cu.extrude, cu.resolution_u = t, _font, size, "CENTER", "CENTER", depth / 2, 3
+    o = bpy.data.objects.new("t", cu)
+    col.objects.link(o)
+    me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    k = -1 if back else 1
+    cs, sn = math.cos(rot), math.sin(rot)
+    vs = [(c[0] + k * (v.co.x * cs - v.co.y * sn), c[1] - k * v.co.z, c[2] + v.co.x * sn + v.co.y * cs) for v in me.vertices]
+    fs = [tuple(p.vertices) for p in me.polygons]
+    bpy.data.objects.remove(o)
+    r = raw(vs, fs, m)
+    r.data.polygons.foreach_set("use_smooth", [False] * len(r.data.polygons))
+    return r
+
+
 def ring(c, R, r, m, axis=(0, 1, 0), seg=28, seg2=10, tag="", rot=None):
     q = Vector((0, 0, 1)).rotation_difference(Vector(axis))
     return loft([Vector(c) + q @ Vector((R * math.cos(a), R * math.sin(a), 0)) for a in [6.2832 * i / seg for i in range(seg)]], r, m, seg=seg2, closed=True, ref=axis, tag=tag)
