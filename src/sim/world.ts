@@ -76,13 +76,27 @@ export class World {
     const col = this.w.createCollider(RAPIER.ColliderDesc.capsule(WALK.half, WALK.radius).setCollisionGroups(GROUPS.player).setActiveCollisionTypes(0 as RAPIER.ActiveCollisionTypes), body);
     const pl: Player = { id, name, temper, body, col, v: [0, 0, 0], yaw: (this.map.id === 'home' ? this.map.spawnYaw : Math.PI + 0.3), mode: 'foot', seat: -1, ground: false, coyote: 0, tool: 'rinne', use: 0, prevUse: false, useT: 0, kelleT: 0, prevKelle: false, sealing: '', twist: 0, ghost: null, target: '', surf: null, surfV: [0, 0, 0], slideT: 0, prevJump: false, suck: 0, suckAim: 0, brace: 0, braceT: 9, braceSide: 0, on: true, input: { ...idle(), yaw: this.map.spawnYaw }, still: 0, manual: 0 };
     this.players.push(pl); if (!this.driver) this.driver = id;
-    if (this.phase === 'board' || this.phase === 'drive') this.seatAll();
+    if (this.phase === 'board' || this.phase === 'drive') this.hop(pl);
     return pl;
   }
   pos(p: Player): V3 { if (p.mode === 'seat') return this.truck.toWorld(this.seatPos(p.seat)); const t = p.body.translation(); return [t.x, t.y - WALK.half - WALK.radius, t.z]; }
   seatPos(i: number): V3 { return this.o.vehicle === 'van' ? ([[-0.45, 1.1, -1.5], [0.45, 1.1, -1.5], [-1.45, 1.0, 0.3], [1.45, 1.0, 0.6]] as V3[])[i] : ([[-0.44, 1.02, -0.62], [0.44, 1.02, -0.62], [-1.32, 1.0, 0.5], [1.32, 1.0, 0.9]] as V3[])[i]; }
   player(id: string) { return this.players.find((p) => p.id === id); }
   active() { return this.players.filter((p) => p.on); }
+  /** freien Platz suchen, wer schon sitzt, bleibt sitzen */
+  private hop(p: Player) { if (p.mode === 'seat') return; for (let i = 0; i < 4; i++) if (!this.players.some((x) => x !== p && x.mode === 'seat' && x.seat === i)) { this.seat(p, i); if (i === 0) this.driver = p.id; return; } }
+  /** Verbindung weg oder wieder da. Der Biber behält Namen, Platz und Stimme. */
+  setOn(id: string, on: boolean) {
+    const p = this.player(id); if (!p || p.on === on) return; p.on = on; p.input = { ...idle(), yaw: p.yaw }; this.swap.clear();
+    if (on) { if (this.phase === 'board' || this.phase === 'drive') this.hop(p); if (id === this.driver && this.phase === 'drive' && this.driverGone > 0) { this.driverGone = 0; this.graceUsed = true; } return; }
+    p.ghost = null; p.target = ''; p.suck = 0; p.brace = 0; this.votes.driver.delete(id); this.votes.flee.delete(id); this.votes.bonus.delete(id); for (const q of this.pieces) if (q.hold === id) q.hold = '';
+    if (id === this.driver && this.phase !== 'drive' && this.phase !== 'board') this.driver = this.active()[0]?.id ?? id;
+    if (this.phase === 'home' && p.mode === 'seat') this.unseat(p); if (this.phase === 'decide' && this.active().length) this.tally();
+  }
+  /** Platz einer Person freigeben, die nicht mehr dabei ist (nur ausserhalb der Fahrt) */
+  forget(id: string) { const p = this.player(id); if (!p || p.on || this.phase === 'drive' || this.phase === 'board') return; this.endSurf(p); this.w.removeRigidBody(p.body); this.players = this.players.filter((x) => x !== p); if (this.driver === id) this.driver = this.active()[0]?.id ?? ''; }
+  /** Haben sich alle vor dem ersten Tresor auf jemanden am Steuer geeinigt? */
+  agreed() { const on = this.active(); if (on.length < 2) return true; const n = new Map<string, number>(); for (const [a, b] of this.votes.driver) if (this.player(a)?.on && this.player(b)?.on) n.set(b, (n.get(b) ?? 0) + 1); return [...n.values()].some((k) => k * 2 > on.length); }
 
   // ---------------------------------------------------------------- Befehle
   command(id: string, c: Cmd) {
@@ -103,9 +117,9 @@ export class World {
           this.votes.driver.set(id, c.who); const n = [...this.votes.driver.values()].filter((v) => v === c.who).length;
           if (this.player(c.who)?.on && n * 2 > this.active().length) { this.driver = c.who; this.ev('driver', { who: c.who }); }
         } else if (c.what === 'swap' && this.phase === 'drive' && Math.abs(this.truck.speed) < 0.8 && this.player(c.who)?.on) {
-          this.swap.add(`${id}>${c.who}`);
+          if (id !== this.driver && c.who !== this.driver) return; this.swap.add(`${id}>${c.who}`);
           const other = id === this.driver ? c.who : id;
-          if ((id === this.driver || c.who === this.driver) && this.swap.has(`${other}>${this.driver}`) && this.swap.has(`${this.driver}>${other}`)) this.setDriver(other);
+          if ((id === this.driver || c.who === this.driver) && this.swap.has(`${other}>${this.driver}`) && this.swap.has(`${this.driver}>${other}`)) this.setDriver(other); else this.ev('swapask', { who: id, s: c.who });
         }
         return;
       case 'leave': if (this.phase === 'home' && p.mode === 'seat') this.unseat(p); return;
@@ -120,11 +134,12 @@ export class World {
     if (this.phase !== 'decide') return;
     if (what === 'bonus' && this.bonusTaken) return;
     const o = what === 'flee' ? 'bonus' : 'flee'; this.votes[o].delete(id); this.votes[what].add(id);
-    this.ev('vote', { who: id, s: what });
-    const act = this.active(), all = act.every((p) => this.votes[what].has(p.id));
-    if (what === 'bonus' && all) return this.openVault('bonus');
+    this.ev('vote', { who: id, s: what }); this.tally();
+  }
+  private tally() {
+    const act = this.active(); if (!this.bonusTaken && act.every((p) => this.votes.bonus.has(p.id))) return this.openVault('bonus');
     // Uneinigkeit: Sobald alle abgestimmt haben und nicht alle mehr wollen, wird gefahren.
-    if (all || act.every((p) => this.votes.flee.has(p.id) || this.votes.bonus.has(p.id))) this.board();
+    if (act.every((p) => this.votes.flee.has(p.id) || this.votes.bonus.has(p.id))) this.board();
   }
 
   // ---------------------------------------------------------------- Aufbau
@@ -575,7 +590,7 @@ export class World {
   private interact(p: Player) {
     const at = this.pos(p), d = (q: V3) => dist2(q[0], q[2], at[0], at[2]);
     if (p.mode === 'seat') { if (this.phase === 'home') this.unseat(p); return; }
-    if (this.phase === 'prep' && d(this.map.lever.p) < 2) return this.openVault('main');
+    if (this.phase === 'prep' && d(this.map.lever.p) < 2) return this.agreed() ? this.openVault('main') : this.ev('fahrerwahl', { who: p.id });
     if ((this.phase === 'prep' || this.phase === 'flow') && d(this.map.diverter.p) < 1.7) { this.route = this.route === 'A' ? 'B' : 'A'; return this.ev('divert', { s: this.route, p: this.map.diverter.p }); }
     if (this.phase === 'home') {
       for (const s of this.map.stations ?? []) if (d(s.p) < 2.2) return this.ev('station', { s: s.id, who: p.id });

@@ -9,6 +9,7 @@ export interface RigIn { yaw: number; pitch: number; back: boolean; dt: number; 
 export class Rig {
   cam = new THREE.PerspectiveCamera(50, 1, 0.12, 900); look = V(); yaw = 0; dist = 5.2; fov = 50; shakeT = 0; shakeA = 0; first = true; glide = 1; from = V(); fromLook = V(); mode = ''; t = 0; lead = V(); height = 2.6; focus: { p: THREE.Vector3; look: THREE.Vector3; fov?: number } | null = null; cut = false; bob = 0;
   shake(a: number) { this.shakeA = Math.max(this.shakeA, a); this.shakeT = 0; }
+  endYaw = 0; endFor = '';
   update(v: View, i: RigIn, g: Ground, feet: THREE.Vector3 | null) {
     const dt = i.dt, c = this.cam; this.t += dt; const asp = c.aspect, tall = asp < 1 ? (1 - asp) * 1.25 : 0; let p = V(), l = V(), fov = 50, near = 0;
     const me = v.players.find((x) => x.id === i.me), seat = me?.mode === 'seat', T = V(...v.truck.p); const q = new THREE.Quaternion(...v.truck.q), f = V(0, 0, -1).applyQuaternion(q), ty = Math.atan2(-f.x, -f.z);
@@ -26,7 +27,10 @@ export class Rig {
       let lx = 0, lz = 0; if (v.nav && !i.back && v.phase === 'drive') { const dx = v.nav.p[0] - T.x, dz = v.nav.p[2] - T.z, n = Math.hypot(dx, dz) || 1, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), cr = (dx * -fz + dz * fx) / n; lx = -fz * cr * 4.4; lz = fx * cr * 4.4; const m = Math.hypot(lx, lz); if (m > 4) { lx *= 4 / m; lz *= 4 / m; } }
       this.lead.lerp(V(lx, 0, lz), 1 - Math.exp(-dt * 2.6)); const s = Math.sin(this.yaw), co = Math.cos(this.yaw); p.set(T.x + s * d, T.y + h, T.z + co * d).addScaledVector(this.lead, 0.22); l.set(T.x - s * 5.5, T.y + 1.55, T.z - co * 5.5).add(this.lead); fov = lerp(43, i.calm ? 43 : 48, k) + tall * 14;
       if (v.phase === 'board') { const a = ty + 2.35 - smooth(0, 1.45, v.pt) * 2.35; p.set(T.x + Math.sin(a) * 8.2, T.y + 3.4, T.z + Math.cos(a) * 8.2); l.set(T.x, T.y + 1.5, T.z); this.yaw = ty; }
-    } else { const a = this.yaw + 0.5 + v.pt * 0.16; p.set(T.x + Math.sin(a) * 9.4, T.y + 3.6, T.z + Math.cos(a) * 9.4); l.set(T.x, T.y + 1.4, T.z); fov = 44 + tall * 14; }
+    } else {
+      // Seite suchen, auf der keine Streife vor der Linse steht
+      if (this.endFor !== v.run) { this.endFor = v.run; let best = -1; for (let k = 0; k < 12; k++) { const a = this.yaw + 0.5 + ((k + 1) >> 1) * (k % 2 ? 1 : -1) * 0.52, s = Math.sin(a), co = Math.cos(a); let m = 9; for (const o of [...v.police, ...v.cars]) for (const u of [4, 7, 9.4]) m = Math.min(m, Math.hypot(o.p[0] - T.x - s * u, o.p[2] - T.z - co * u)); m -= Math.max(0, g.at(T.x + s * 9.4, T.z + co * 9.4).y - T.y - 1.5) + k * 0.12; if (m > best) { best = m; this.endYaw = a; } } }
+      const a = this.endYaw + v.pt * 0.1; p.set(T.x + Math.sin(a) * 9.4, T.y + 3.6, T.z + Math.cos(a) * 9.4); l.set(T.x, T.y + 1.4, T.z); fov = 44 + tall * 14; if (asp > 1.2) { const o = 2.5 * smooth(1.6, 2.8, v.pt), r = V(Math.cos(a) * o, 0, -Math.sin(a) * o); p.add(r); l.add(r); } }
     const gy = g.at(p.x, p.z).y + 0.55; if (p.y < gy) p.y = gy;
     if (this.glide < 1) { this.glide = Math.min(1, this.glide + dt / (mode === 'drive' ? 0.7 : 1.1)); const k = smooth(0, 1, this.glide); p = this.from.clone().lerp(p, k); l = this.fromLook.clone().lerp(l, k); const y2 = g.at(p.x, p.z).y + 0.5; if (p.y < y2) p.y = y2; }
     this.shakeT += dt; const sh = i.calm ? 0 : this.shakeA * Math.exp(-this.shakeT * 6.5); if (sh > 0.002) { p.y += Math.sin(this.shakeT * 47) * sh; p.x += Math.sin(this.shakeT * 39 + 1) * sh * 0.5; } else if (this.shakeT > 1) this.shakeA = 0;
