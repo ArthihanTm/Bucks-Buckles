@@ -117,6 +117,7 @@ export class Stage {
     // Trägheit im Fahrzeugraum
     const vn = T3(v.truck.v), acc = vn.clone().sub(this.pv).multiplyScalar(1 / Math.max(dt, 0.004)).applyQuaternion(iq); if (dt > 0) this.pv.copy(vn); const drive = v.phase === 'drive' || v.phase === 'home', k = 1 - Math.exp(-dt * 9); this.gx += ((drive ? clamp(-acc.x / 9.81, -1.3, 1.3) : 0) - this.gx) * k; this.gz += ((drive ? clamp(acc.z / 9.81, -1.3, 1.3) : 0) - this.gz) * k;
     this.truck.update(v.truck, dt, amt, this.gx * 9.81, this.gz * 9.81); this.truck.root.updateMatrixWorld(true);
+    this.truck.flap(v.phase === 'prep' || v.phase === 'flow' || v.phase === 'decide', dt, this.t < 0.2);
     // Am Ziel ist das Gold schon verbucht, liegt aber noch hinten drauf
     const got = v.phase === 'end' && v.result?.kind === 'paid' ? v.result.paid : 0, held = got ? Math.min(got, v.cap.strap) : v.money.strapped, free = got ? got - held : v.money.loose;
     this.truck.straps(held, v.cargo.sx, v.cargo.sz, dt); this.heap?.update(free, held, v.cap.max, v.cargo.sx, v.cargo.sz, dt, drive ? Math.min(0.12, Math.abs(v.truck.speed) * 0.004) * (0.5 + 0.5 * Math.sin(t * 23)) : 0);

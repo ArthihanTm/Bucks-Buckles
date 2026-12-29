@@ -10,6 +10,7 @@ export class Vehicle {
   body: RAPIER.RigidBody;
   spec: VehicleSpec;
   colliders: RAPIER.Collider[] = [];
+  private flap: RAPIER.Collider | null = null;
   wheels: Wheel[] = [];
   steer = 0;
   /** Lastanteil = Bordwert / Nennkapazität */
@@ -44,12 +45,13 @@ export class Vehicle {
     add_(RAPIER.ColliderDesc.roundCuboid(hx - 0.16, hy - 0.16, hz - 0.16, 0.16).setTranslation(0, s.bodyY, 0), grp);
     // Kabine beziehungsweise Aufbau
     if (kind === 'pickup') add_(RAPIER.ColliderDesc.roundCuboid(0.86, 0.7, 0.62, 0.12).setTranslation(0, 2.0, -0.72), grp);
-    else if (kind === 'van') add_(RAPIER.ColliderDesc.roundCuboid(0.9, 0.85, 1.9, 0.12).setTranslation(0, 2.35, -0.2), grp);
+    else if (kind === 'van') { add_(RAPIER.ColliderDesc.roundCuboid(0.9, 0.85, 0.95, 0.12).setTranslation(0, 2.35, -1.35), grp); add_(RAPIER.ColliderDesc.roundCuboid(0.95, 0.12, 1.3, 0.12).setTranslation(0, 3.05, 1.05), grp); }
     else add_(RAPIER.ColliderDesc.roundCuboid(0.62, 0.32, 0.8, 0.12).setTranslation(0, 1.55, 0.05), grp);
     if (s.bed.x) {
       const b = s.bed, rim = b.rim + rimExtra, h = (rim - b.floor) / 2, y = (rim + b.floor) / 2, zc = (b.z0 + b.z1) / 2, zl = (b.z1 - b.z0) / 2;
       const w = (x: number, yy: number, z: number, a: number, bb: number, c: number) => add_(RAPIER.ColliderDesc.cuboid(a, bb, c).setTranslation(x, yy, z).setFriction(0.5), GROUPS.bed, false);
-      w(-b.x - 0.05, y, zc, 0.06, h, zl); w(b.x + 0.05, y, zc, 0.06, h, zl);
+      w(-b.x - 0.05, y, zc, 0.06, h, zl); w(b.x + 0.05, (b.low + b.floor) / 2, zc, 0.06, (b.low - b.floor) / 2, zl);
+      if (rim > b.low) this.flap = w(b.x + 0.05, (rim + b.low) / 2, zc, 0.06, (rim - b.low) / 2, zl);
       w(0, y, b.z1 + 0.05, b.x, h, 0.06); w(0, y + 0.25, b.z0 - 0.05, b.x, h + 0.25, 0.06); w(0, b.floor - 0.05, zc, b.x, 0.06, zl);
     }
     for (const front of [true, false]) for (const sx of [-1, 1])
@@ -61,6 +63,8 @@ export class Vehicle {
     this.safe = { p: [...pos], yaw };
   }
 
+  /** Ladeklappe zur Rinne hin: unten beim Beladen, oben während der Fahrt */
+  set open(on: boolean) { if (this.flap && this.flap.isEnabled() === on) this.flap.setEnabled(!on); }
   get pos(): V3 { return v3(this.body.translation()); }
   get quat(): Q4 { const q = this.body.rotation(); return [q.x, q.y, q.z, q.w]; }
   get yaw() { const f = rot(this.quat, [0, 0, -1]); return Math.atan2(-f[0], -f[2]); }

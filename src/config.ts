@@ -36,29 +36,30 @@ export interface VehicleSpec {
   wheelBase: number; track: number; wheelR: number;
   springHz: number; damping: number;
   half: [number, number, number]; bodyY: number;
-  bed: { x: number; z0: number; z1: number; floor: number; rim: number };
+  /** low: Höhe der Ladeseite, solange die Klappe unten ist */
+  bed: { x: number; z0: number; z1: number; floor: number; rim: number; low: number };
 }
 
 export const VEHICLES: Record<VehicleId, VehicleSpec> = {
   pickup: {
     nominal: 25000, max: 30000, mass: 1300, comY: 0.62, accel: 6.6, brake: 10.4, vmax: 26, latMax: 8.6, steerMax: 0.58,
     wheelBase: 3.9, track: 2.3, wheelR: 0.52, springHz: 1.75, damping: 0.42, half: [1.16, 0.42, 2.72], bodyY: 0.98,
-    bed: { x: 1.1, z0: 0.12, z1: 2.6, floor: 0.88, rim: 1.44 },
+    bed: { x: 1.1, z0: 0.12, z1: 2.6, floor: 0.88, rim: 1.44, low: 1.44 },
   },
   van: {
     nominal: 40000, max: 48000, mass: 1500, comY: 0.86, accel: 5.8, brake: 9.6, vmax: 24, latMax: 7.6, steerMax: 0.72,
-    wheelBase: 3.1, track: 2.1, wheelR: 0.48, springHz: 1.45, damping: 0.36, half: [1.12, 0.55, 2.5], bodyY: 1.05,
-    bed: { x: 1.05, z0: -0.3, z1: 2.4, floor: 0.86, rim: 1.75 },
+    wheelBase: 3.1, track: 2.1, wheelR: 0.48, springHz: 1.45, damping: 0.36, half: [1.12, 0.44, 2.5], bodyY: 0.94,
+    bed: { x: 1.05, z0: -0.3, z1: 2.4, floor: 0.86, rim: 1.75, low: 1.36 },
   },
   police: {
     nominal: 1, max: 1, mass: 1100, comY: 0.5, accel: 8.0, brake: 11, vmax: 30, latMax: 9.4, steerMax: 0.62,
     wheelBase: 2.3, track: 1.8, wheelR: 0.42, springHz: 2.0, damping: 0.5, half: [0.95, 0.42, 1.75], bodyY: 0.86,
-    bed: { x: 0, z0: 0, z1: 0, floor: 0, rim: 0 },
+    bed: { x: 0, z0: 0, z1: 0, floor: 0, rim: 0, low: 0 },
   },
   car: {
     nominal: 1, max: 1, mass: 1000, comY: 0.5, accel: 4.5, brake: 9, vmax: 16, latMax: 8, steerMax: 0.62,
     wheelBase: 2.3, track: 1.8, wheelR: 0.42, springHz: 1.9, damping: 0.5, half: [0.92, 0.45, 1.75], bodyY: 0.88,
-    bed: { x: 0, z0: 0, z1: 0, floor: 0, rim: 0 },
+    bed: { x: 0, z0: 0, z1: 0, floor: 0, rim: 0, low: 0 },
   },
 };
 export const SIDEBOARDS = { nominal: 35000, max: 42000, rimExtra: 0.5 };

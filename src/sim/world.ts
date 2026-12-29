@@ -50,7 +50,8 @@ export class World {
     this.map = MAPS[o.map]; this.rng = new Rng(o.seed); this.balance = o.balance ?? 0;
     this.st = buildStatic(this.w, this.map, (r) => this.open(r));
     for (const d of this.map.pieces) this.addPiece(d);
-    this.truck = new Vehicle(this.w, o.vehicle, this.map.truck.p, this.map.truck.yaw, this.rimExtra);
+    const T = this.map.truck, back = o.vehicle === 'van' && o.map !== 'home' ? rot(yawQ(T.yaw), [0, 0, 0.2]) : [0, 0, 0] as V3; // der Van steht mit der Ladeöffnung unter der Rinne
+    this.truck = new Vehicle(this.w, o.vehicle, add(T.p, back), T.yaw, this.rimExtra);
     this.phase = o.map === 'home' ? 'home' : 'prep';
     this.controller = this.w.createCharacterController(0.03);
     this.controller.enableAutostep(0.45, 0.2, false); this.controller.enableSnapToGround(0.35); this.controller.setMaxSlopeClimbAngle(0.95); this.controller.setMinSlopeSlideAngle(1.0); this.controller.setSlideEnabled(true);
@@ -603,6 +604,7 @@ export class World {
     this.t += DT; this.tick++; this.pt += DT; if (this.phase === 'drive') { this.driveT += DT; if (this.mark && this.tick % 12 === 0 && this.locate(this.truck.pos).road.id === this.mark) this.mark = null; }
     for (const p of this.players) if (p.on || p.mode !== 'foot') this.stepPlayer(p);
     if (this.phase === 'board' && this.pt > 1.7) this.startDrive();
+    this.truck.open = this.phase === 'prep' || this.phase === 'flow' || this.phase === 'decide';
     if (this.phase === 'prep') this.stepCoin();
     if (this.phase === 'flow') this.stepFlow();
     if (this.phase === 'home') this.stepHome(); else this.stepDrive();

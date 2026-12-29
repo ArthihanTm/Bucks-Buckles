@@ -18,9 +18,12 @@ export class Car {
     this.m = make(model, { fine: true }); this.body.add(this.m); this.root.add(this.body); const w = WHEELS[model] ?? WHEELS.car;
     const spec = VEHICLES[model as 'pickup']; this.hz = spec?.springHz ?? 0;
     for (const [i, [front, s]] of ([[true, -1], [true, 1], [false, -1], [false, 1]] as [boolean, number][]).entries()) { const [n, r] = front ? w.f : w.r, g = make(n, { fine: true }); if (s < 0) g.children.forEach((c) => (c.rotation.y = Math.PI)); const h = new THREE.Group(); h.add(g); h.rotation.order = 'YXZ'; h.position.set((s * w.t) / 2, r, ((front ? -1 : 1) * w.b) / 2 + (model === 'tractor' && !front ? -0.2 : 0)); this.root.add(h); this.wheels.push({ g: h, r, front, i, x: s }); }
-    if (this.m.parts.bordwand) this.m.parts.bordwand.visible = ups.includes('sideboards');
+    if (this.m.parts.bordwand) this.m.parts.bordwand.visible = this.m.parts.klappe.visible = ups.includes('sideboards');
     for (const n of ['gurt1', 'gurt2']) if (this.m.parts[n]) this.m.parts[n].visible = false;
   }
+  lid = 0; lidV = 0;
+  /** Ladeklappe: hängt beim Beladen herunter und schlägt vor der Fahrt mit Nachwippen zu */
+  flap(open: boolean, dt: number, now = false) { const p = this.m.parts.klappe, to = open ? -2.75 : 0; if (!p) return; if (now) { this.lid = to; this.lidV = 0; } this.lidV += ((to - this.lid) * 120 - this.lidV * 9) * Math.min(dt, 0.033); this.lid += this.lidV * Math.min(dt, 0.033); if (this.lid > 0.12) { this.lid = 0.12; this.lidV *= -0.4; } p.rotation.z = this.lid; }
   pop = [0, 0];
   /** Verzurrte Säcke: erscheinen mit einem Schnallenklick und wackeln mit der Ladung */
   straps(strapped: number, sx: number, sz: number, dt: number) { for (const [i, n] of ['gurt1', 'gurt2'].entries()) { const g = this.m.parts[n], b = this.m.parts[n + 'schnalle']; if (!g) continue; const on = strapped > i * 6000; if (on && !g.visible) this.pop[i] = 1; g.visible = on; this.pop[i] = Math.max(0, this.pop[i] - dt * 1.7); const k = this.pop[i], q = Math.sin(k * 16) * k * 0.3; g.scale.set(1 + q, 1 - q, 1 + q); g.rotation.set(sz * 0.05, 0, -sx * 0.07); if (b) b.scale.setScalar(1 + Math.max(0, k - 0.35) * 1.1); } }

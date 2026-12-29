@@ -69,16 +69,19 @@ def pickup():
     box((.02, 1.24, 2.20), (.42, .05, .15), "dark", r=.7), box((.02, 1.212, 2.20), (.36, .02, .11), "glass", r=.7)
     A.part("spiegel", (.02, 1.24, 2.26), "body")
     # Zubehör: erscheint erst nach dem Kauf
-    for q in (-1, 1):
+    def seite(q):
         for z in (1.58, 1.76):
             box((q * 1.18, -1.35, z), (.07, 2.66, .15), "plank", r=.4)
         for y in (-2.5, -1.35, -.2):
             box((q * 1.12, y, 1.60), (.08, .12, .50), "steel", r=.4)
+    seite(-1)
     for z in (1.58, 1.76):
         box((0, -2.68, z), (2.36, .07, .15), "plank", r=.4)
     A.part("bordwand", (0, 0, 0), "body")
+    seite(1)
+    A.part("klappe", (1.24, -1.35, 1.46), "body")   # Ladeseite, hängt beim Beladen herunter
     gurt(A, .74, -1.95, "gurt1"), gurt(A, .74, -.75, "gurt2")
-    return ao(A, .8, solo=("bordwand",))
+    return ao(A, .8, solo=("bordwand", "klappe"))
 
 
 def gurt(A, cx, cy, name, s=.86):
@@ -101,9 +104,13 @@ def van():
     for q in range(5):
         b((-.88 + q * .44, -1.05, .865), (.38, 2.7, .03), "plank2", .4)
     for q in (-1, 1):   # Brotlaib: Seiten mit grossem Ausschnitt, damit man das Geld sieht
-        b((q * 1.10, -1.05, 1.28), (.16, 2.85, .92), "cream", .8), b((q * 1.115, -1.05, 1.36), (.16, 2.7, .20), "bank2", .8)
+        if q < 0:
+            b((q * 1.10, -1.05, 1.28), (.16, 2.85, .92), "cream", .8), b((q * 1.115, -1.05, 1.36), (.16, 2.7, .20), "bank2", .8)
+        else:
+            b((q * 1.10, -1.05, 1.08), (.16, 2.85, .54), "cream", .8), b((q * 1.115, -1.05, 1.21), (.16, 2.7, .10), "bank2", .8)
         loft([(q * 1.06, -2.44, 1.7), (q * 1.06, -2.46, 2.5), (q * 1.02, -2.42, 2.95)], .10, "cream", seg=12), loft([(q * 1.06, .36, 1.7), (q * 1.06, .36, 2.95)], .12, "cream", seg=12)
-        loft([(q * 1.10, -2.46, 1.76), (q * 1.10, .36, 1.76)], .06, "steel", seg=10)
+        if q < 0:
+            loft([(q * 1.10, -2.46, 1.76), (q * 1.10, .36, 1.76)], .06, "steel", seg=10)
         for y0 in (-1.55, 1.55):
             loft([(q * 1.06, y0 + .62 * math.cos(a), .47 + .60 * math.sin(a)) for a in [math.pi * (i / 12) for i in range(13)]], .15, "bank2", seg=14, flat=(.7, 1.4), ref=(1, 0, 0))
         b((q * 1.02, 1.42, 1.18), (.18, 1.7, .72), "cream", .8), loft([(q * 1.0, 2.2, 1.5), (q * .98, 2.0, 2.4), (q * .92, 1.7, 2.95)], .09, "cream", seg=12)
@@ -124,6 +131,10 @@ def van():
         A.part(nme, (q * 1.0, -2.58, 1.46), "body")
     ring((-.45, 1.92, 1.72), .20, .028, "dark", (0, 1, 0), 24, 8), box((-.45, 1.92, 1.72), (.36, .03, .05), "dark", r=.6)
     A.part("lenkrad", (-.45, 1.92, 1.72), "body")
+    b((1.10, -1.05, 1.55), (.15, 2.72, .40), "cream", .8), b((1.115, -1.05, 1.47), (.15, 2.6, .14), "bank2", .8), loft([(1.10, -2.40, 1.76), (1.10, .30, 1.76)], .06, "steel", seg=10)
+    for y in (-1.9, -.2):
+        ell((1.20, y, 1.36), (.05, .14, .06), "steel", .6)
+    A.part("klappe", (1.21, -1.05, 1.35), "body")
     box((0, 2.02, 2.42), (.42, .05, .15), "dark", r=.7)
     A.part("spiegel", (0, 2.02, 2.48), "body")
     gurt(A, .62, -1.95, "gurt1"), gurt(A, .62, -.55, "gurt2")
