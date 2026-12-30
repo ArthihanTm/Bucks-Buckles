@@ -65,7 +65,7 @@ export class Land {
   vault: Inst | null = null; vault2: Inst | null = null; lever: Inst | null = null; divert: Inst | null = null; mascot: Inst | null = null; crow: Inst | null = null; wheel: THREE.Object3D | null = null; flags: THREE.Object3D[] = []; water: THREE.Mesh | null = null; bridge: { a: THREE.Object3D; b: THREE.Object3D; yaw: number } | null = null; bridgeK = 0; crowHat = { t: -1, done: false }; blocks = new THREE.Group(); cones: THREE.Object3D[] = []; air: { o: THREE.Object3D; v: THREE.Vector3; w: THREE.Vector3; y: number; t: number }[] = [];
   grass: Grass | null = null; sign: THREE.Object3D | null = null; seed = 0;
   constructor(readonly m: MapDef, readonly up: UpgradeId[], quality: number) {
-    this.lodD = quality > 1 ? 170 : quality > 0 ? 95 : 48; this.smallD = quality > 1 ? 999 : quality > 0 ? 130 : 75; this.ground = new Ground(m); this.terrain(); this.roads(); this.obstacles(); this.props(); for (const p of m.pieces) this.pieces.set(p.id, this.piece(p));
+    this.lodD = quality > 1 ? 170 : quality > 0 ? 90 : 36; this.smallD = quality > 1 ? 999 : quality > 0 ? 130 : 75; this.ground = new Ground(m); this.terrain(); this.roads(); this.obstacles(); this.props(); for (const p of m.pieces) this.pieces.set(p.id, this.piece(p));
     if (m.id !== 'home') this.stationsHeist(); if (quality > 0) { this.grass = new Grass(this.ground, quality); this.root.add(this.grass.root); } this.root.add(this.blocks);
   }
   private terrain() {
@@ -78,7 +78,7 @@ export class Land {
     }
     // weiche Verdeckung in Mulden
     const nx = xs.length; for (let j = 1; j < zs.length - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = j * nx + i, y = pos[k * 3 + 1]; let up = 0; for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const q = clamp(j + b, 0, zs.length - 1) * nx + clamp(i + a, 0, nx - 1), d = Math.hypot(pos[q * 3] - pos[k * 3], pos[q * 3 + 2] - pos[k * 3 + 2]); up += clamp((pos[q * 3 + 1] - y) / d, 0, 1); } am[k * 2] = Math.round(255 * clamp(1 - up * 0.13, 0.35, 1)); }
-    g.setAttribute('am', new THREE.BufferAttribute(am, 2)); g.setAttribute('tw', new THREE.BufferAttribute(tw, 4)); const t = mesh(g, true, { terrain: true, fine: true }); t.customDepthMaterial = new THREE.MeshDepthMaterial({ polygonOffset: true, polygonOffsetFactor: 5, polygonOffsetUnits: 4 }); this.root.add(t); // Hänge im Streiflicht würfen sonst Körnung auf sich selbst
+    g.setAttribute('am', new THREE.BufferAttribute(am, 2)); g.setAttribute('tw', new THREE.BufferAttribute(tw, 4)); const t = mesh(g, true, { terrain: true, fine: true }); t.renderOrder = 5; /* nach allem, was darauf steht: verdeckter Boden kostet dann nichts */ t.customDepthMaterial = new THREE.MeshDepthMaterial({ polygonOffset: true, polygonOffsetFactor: 5, polygonOffsetUnits: 4 }); this.root.add(t); // Hänge im Streiflicht würfen sonst Körnung auf sich selbst
   }
   private roads() {
     const flat: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = [], rnd = new Rng(3);

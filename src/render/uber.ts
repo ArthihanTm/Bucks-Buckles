@@ -38,11 +38,14 @@ export const U = {
 };
 const NOISE = /* glsl */`
 float h13(vec3 p){ p = fract(p*.1031); p += dot(p, p.zyx+31.32); return fract((p.x+p.y)*p.z); }
-float vn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
- return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x),f.y),f.z); }
-float fbmN(vec3 p){ float a = vn(p)*.55 + vn(p*2.03+7.1)*.28;
+// Rauschen: h13 an den acht Ecken, gemeinsame Zwischenwerte nur einmal gerechnet
+float vn(vec3 p){ vec3 i=floor(p), f=p-i; f*=f*(3.-2.*f); vec3 a=fract(i*.1031), b=fract((i+1.)*.1031); vec4 x=vec4(a.x,b.x,a.x,b.x), y=vec4(a.y,a.y,b.y,b.y), q=y*(y+31.32)+x*31.32, w=x+y;
+ vec4 s=q+x*(2.*a.z)+a.z*31.32, t=q+x*(2.*b.z)+b.z*31.32, m=mix(fract((w+2.*s)*(a.z+s)), fract((w+2.*t)*(b.z+t)), f.z); vec2 n=mix(m.xy, m.zw, f.y); return mix(n.x, n.y, f.x); }
+// px: Grösse eines Bildpunkts in p. Feine Lagen, die kleiner als ein Bildpunkt würden, laufen auf ihr Mittel aus und werden nicht gerechnet.
+float oct(vec3 p, float px){ float f = 1. - smoothstep(.45, .95, px); return f > 0. ? mix(.5, vn(p), f) : .5; }
+float fbmN(vec3 p, float px){ float a = vn(p)*.55 + oct(p*2.03+7.1, px*2.03)*.28;
 #ifdef FINE
- a += vn(p*4.1+3.3)*.17; return a;
+ a += oct(p*4.1+3.3, px*4.1)*.17; return a;
 #else
  return a*1.2;
 #endif
@@ -99,17 +102,17 @@ vec3 bumpN(vec3 p, vec3 n, vec2 d, float fd){ vec3 sx = dFdx(p), sy = dFdy(p); v
 float gPx, gCu;
 void surf(int i, vec3 q, out vec3 col, out float ro, out float me, out vec3 bmp, out float gl){
  vec4 a = texelFetch(uMat, ivec2(i,0),0), b = texelFetch(uMat, ivec2(i,1),0), k = texelFetch(uMat, ivec2(i,2),0), e = texelFetch(uMat, ivec2(i,3),0);
- float t = mix(smoothstep(k.w, e.x, fbmN(q*k.xyz)), .5, smoothstep(.45, 1.5, gPx*max(k.x, max(k.y, k.z)))); col = mix(a.rgb, b.rgb, t); ro = a.a; me = b.a; bmp = e.yzw; vec4 x = texelFetch(uMat, ivec2(i,4),0); gl = x.x;
+ float ks = gPx*max(k.x, max(k.y, k.z)), lf = smoothstep(.45, 1.5, ks), t = lf > .996 ? .5 : mix(smoothstep(k.w, e.x, fbmN(q*k.xyz, ks)), .5, lf); col = mix(a.rgb, b.rgb, t); ro = a.a; me = b.a; bmp = e.yzw; vec4 x = texelFetch(uMat, ivec2(i,4),0); gl = x.x;
  if (x.y > 0.) { float f = 1. - smoothstep(.12, .45, gPx*x.z); if (f > .01) { vec3 dq = q*k.xyz/max(k.x, max(k.y, k.z))*x.z; col *= 1. + (vn(dq)*.62 + vn(dq*2.1+5.)*.38 - .5) * 2. * x.y * f; } }
- if (x.w > 0.) { float wn = vn(q*21.)*.6 + vn(q*47.)*.4, w = smoothstep(7., 20., gCu * (.35 + wn*1.3)) * x.w * (1. - smoothstep(.02, .06, gPx)); col = mix(col, col*.45 + vec3(.40,.36,.31), w); ro = mix(ro, .8, w); }
+ if (x.w > 0. && gCu > 4.2 && gPx < .06) { float wn = vn(q*21.)*.6 + vn(q*47.)*.4, w = smoothstep(7., 20., gCu * (.35 + wn*1.3)) * x.w * (1. - smoothstep(.02, .06, gPx)); col = mix(col, col*.45 + vec3(.40,.36,.31), w); ro = mix(ro, .8, w); }
 #ifdef WALL
  vec4 y = texelFetch(uMat, ivec2(i,5),0);
  if (y.x > 0.) { // abgeplatzter Putz: darunter Ziegel im Läuferverband
-  float n = fbmN(q*.36 + 17.) + (vn(q*3.1)-.5)*.10, th = mix(.80, .30, y.x), ex = y.x > .99 ? 1. : smoothstep(th, th+.012, n), ff = 1. - smoothstep(.03, .14, gPx);
+  float n = 1., th = mix(.80, .30, y.x); if (y.x < .99) { n = fbmN(q*.36 + 17., gPx*.36); if (abs(n - th) < .1) n += (vn(q*3.1)-.5)*.10; } float ex = y.x > .99 ? 1. : smoothstep(th, th+.012, n), ff = 1. - smoothstep(.03, .14, gPx);
   if (ex > .0) { vec2 bq = vec2((q.x+q.z)/.62, q.y/.27); bq.x += .5*mod(floor(bq.y), 2.); vec2 id = floor(bq), g = abs(fract(bq)-.5)*vec2(.62,.27); float j = max(smoothstep(.31-.034, .31-.016, g.x), smoothstep(.135-.034, .135-.016, g.y)); vec3 bc = y.x > .99 ? col : vec3(.50,.20,.145);
    bc *= mix(1., mix(.74, 1.20, h13(vec3(id, 4.))), ff); bc = mix(bc, vec3(.60,.50,.43), j*.62*ff); col = mix(col, bc, ex); }
   col *= 1. - .42 * smoothstep(th-.045, th, n) * (1. - ex) * step(y.x, .98); }
- if (y.y > 0.) { float s = vn(vec3(q.x*2.6, q.y*.22, q.z*2.6)+5.)*.62 + vn(vec3(q.x*7.5, q.y*.5, q.z*7.5))*.38; col *= 1. - y.y*.52*smoothstep(.54,.86,s); col *= mix(1., .80, y.y*smoothstep(1.5,.0,q.y)); }
+ if (y.y > 0.) { float s = vn(vec3(q.x*2.6, q.y*.22, q.z*2.6)+5.)*.62; s += s < .16 ? .19 : oct(vec3(q.x*7.5, q.y*.5, q.z*7.5), gPx*7.5)*.38; col *= 1. - y.y*.52*smoothstep(.54,.86,s); col *= mix(1., .80, y.y*smoothstep(1.5,.0,q.y)); }
 #endif
 }
 #ifdef TERRAIN
@@ -123,21 +126,24 @@ vec3 sCol, sBmp; float sRo, sMe, sGl; gPx = length(fwidth(vWp)); gCu = length(fw
 #ifdef SEE
 if (uFocus.w > 0.) { vec3 ab = uFocus.xyz - cameraPosition, ap = vWp - cameraPosition; float tt = dot(ap, ab) / dot(ab, ab); float dd = length(ap - ab*tt); float keep = min(max(smoothstep(1.1, 2.5, dd), smoothstep(.80, .95, tt)), smoothstep(1.3, 2.6, length(ap))); ivec2 px = ivec2(gl_FragCoord.xy) & 3; float by = float((px.x*5 + px.y*11 + px.x*px.y*3) % 16) / 16. + .03; if (keep < by) discard; }
 #endif
+#ifndef TERRAIN
 surf(vMi, vOp, sCol, sRo, sMe, sBmp, sGl);
-#ifdef TERRAIN
-{ float n = fbmN(vWp*.55)-.5, n2 = vn(vWp*2.3)-.5; vec3 c2, b2; float r2, m2, g2;
+#else
+{ float n = fbmN(vWp*.55, gPx*.55)-.5, n2 = vn(vWp*2.3)-.5; vec3 c2, b2; float r2, m2, g2;
  float steep = smoothstep(.70,.86, 1.-vWn.y + .62 + n*.22);
  float wc = max(steep, smoothstep(.45,.6, vTw.x + n*.4));
+ float pv = smoothstep(.42,.58, vTw.w + n*.12), so = smoothstep(.42,.58, vTw.y + n*.5 + n2*.15), be = smoothstep(.42,.58, vTw.z + n*.4);
+ sCol = sBmp = vec3(0.); sRo = 1.; sMe = sGl = 0.; if (max(max(wc, pv), max(so, be)) < .997) surf(vMi, vOp, sCol, sRo, sMe, sBmp, sGl); // was ganz bedeckt ist, wird nicht gerechnet
  #define LAYER(I,W) if (W > .003) { surf(I, vOp, c2, r2, m2, b2, g2); sCol = mix(sCol, c2, W); sRo = mix(sRo, r2, W); sBmp = mix(sBmp, b2, step(.5, W)); }
- float pv = smoothstep(.42,.58, vTw.w + n*.12); LAYER(M_PAVE, pv)
+ if (wc < .997) { LAYER(M_PAVE, pv)
  if (pv > .02) { vec2 gq = vWp.xz/vec2(1.9,1.25); gq.x += step(.5, fract(gq.y*.5))*.5; vec2 gi = floor(gq), gf = abs(fract(gq)-.5)*vec2(1.9,1.25); float pf = 1. - smoothstep(.02,.16, gPx); float jl = max(smoothstep(.905,.94,gf.x), smoothstep(.58,.615,gf.y)); sCol *= 1. + pv*pf*((h13(vec3(gi,3.))-.5)*.13 - jl*.30); }
- LAYER(M_SOIL, smoothstep(.42,.58, vTw.y + n*.5 + n2*.15)) LAYER(M_BED, smoothstep(.42,.58, vTw.z + n*.4))
- float so = smoothstep(.42,.58, vTw.y + n*.5 + n2*.15), gw = (1. - pv) * (1. - so) * (1. - smoothstep(.42,.58, vTw.z + n*.4)) * (1. - wc);
+ LAYER(M_SOIL, so) LAYER(M_BED, be) }
+ float gw = (1. - pv) * (1. - so) * (1. - be) * (1. - wc);
  if (gw > .01) { // Wiese: Halme im Nahbereich, Klee und trockene Flecken in der Fläche
   float big = vn(vWp*.055+11.), clo = smoothstep(.52,.66, vn(vWp*.33+4.) + n2*.25); sCol = mix(sCol, sCol*vec3(1.17,1.08,.80), smoothstep(.45,.72,big)*.55*gw); sCol = mix(sCol, sCol*vec3(.74,.90,.86), clo*.5*gw);
-  float ff = 1. - smoothstep(.035,.16, gPx); if (ff > .01) { vec3 w = vWp + (vn(vWp*1.7)-.5)*.4; float bl = vn(w*7.5)*.42 + vn(w*19.+3.)*.58*(1. - smoothstep(.02,.07, gPx)) + .29*smoothstep(.02,.07, gPx); sCol *= mix(vec3(1.), mix(vec3(.72,.80,.86), vec3(1.22,1.17,.96), smoothstep(.22,.78, bl)), .85*ff*gw); } }
+  float ff = 1. - smoothstep(.035,.16, gPx); if (ff > .01) { vec3 w = vWp + (vn(vWp*1.7)-.5)*.4; float nf = 1. - smoothstep(.02,.07, gPx), bl = vn(w*7.5)*.42 + (nf > 0. ? mix(.5, vn(w*19.+3.), nf) : .5)*.58; sCol *= mix(vec3(1.), mix(vec3(.72,.80,.86), vec3(1.22,1.17,.96), smoothstep(.22,.78, bl)), .85*ff*gw); } }
  LAYER(M_CLIFF, wc)
- gRock = wc; if (wc > .003) { gStr = strata(vWp, vWn); float far = smoothstep(.10,.55, gPx); sCol *= mix(1., mix(mix(.56, 1., gStr.y) * mix(.84, 1.14, gStr.z) * mix(1., mix(.93, 1.07, vn(vWp*vec3(.6,9.,.6))), 1. - smoothstep(.015,.05, gPx)), .93, far), wc); }
+ gRock = wc; if (wc > .003) { gStr = strata(vWp, vWn); float far = smoothstep(.10,.55, gPx); sCol *= mix(1., mix(mix(.56, 1., gStr.y) * mix(.84, 1.14, gStr.z) * (gPx < .05 ? mix(1., mix(.93, 1.07, vn(vWp*vec3(.6,9.,.6))), 1. - smoothstep(.015,.05, gPx)) : 1.), .93, far), wc); }
  sCol *= 1. + n2*.10; }
 #endif
 #ifdef VARY

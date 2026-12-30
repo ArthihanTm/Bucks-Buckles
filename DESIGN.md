@@ -78,9 +78,10 @@ Gold ist ein Haufen fester Metallscheiben. Es fliesst nicht, es rutscht.
 
 - **Münze:** dicke Scheibe mit gerilltem Rand, erhabener Kante und Biberzahn-Prägung. Rillen sind auf Armlänge und in der Verfolgerkamera zu sehen. Drei Detailstufen, die Silhouette bleibt gleich.
 - **Verhalten:** Haften, ruckartig rutschen, liegen bleiben. Eine Böschung hält bis 32°, in Bewegung bis 23°. Ein verrutschter Haufen bleibt verrutscht, es gibt keine Rückstellkraft und keine Welle.
+- **Kuppe:** Frisch geladen liegt das Gold als Haufen, in der Mitte am höchsten. 18'000 $ bleiben unter der Bordkante, 30'000 $ ragen sichtbar darüber. Überladen sieht man am Wagen, bevor man die Anzeige liest.
 - **Einzelne Scheiben** kippen, klemmen und stellen sich auf. Was über die Bordwand fällt, ist dieselbe Münze, die vorher obenauf lag.
 - **Trennung:** Wie viel Geld wo liegt, rechnet die Simulation in 63 Zellen, für alle Rechner gleich. Das Bild legt darauf eigene Starrkörper und ändert nie einen Betrag.
-- Der **Goldstrom** in der Rinne ist davon getrennt. Er darf drücken und strömen, die Ladefläche nicht.
+- Der **Goldstrom** in der Rinne ist davon getrennt. Er darf drücken und strömen, die Ladefläche nicht. Auch im Strom hat jede Münze im Blickfeld ihre Rillen.
 
 ## Farben (fest)
 
@@ -196,6 +197,14 @@ Jede Zeile wurde bei gleicher Kamera, Ladung und Eingabe verglichen. «Beleg» n
 | **Richtungstafel warnt vor zu engen Kurven** | Die Kurve kam überladen ohne Ankündigung (Prinzip 3). | `landstrasse`, `eingabe.mjs` |
 | **Fluchtpläne, Regal, kleinere Fahranzeigen** | Tafeln wirkten wie ein Dashboard, Tempo und Beute verdeckten Strasse. | `flaechen.mjs` bei 1440 × 900, 390 × 844 und 844 × 390 |
 | **Endkamera beachtet auch Pfosten neben dem Wagen** | Die Abrechnung hing vor einem Mast. | `ziel`, `stadtziel` |
+| **Haufen mit Kuppe** statt ebener Decke, voll beladen über Bordhöhe | In der Konzeptansicht türmt sich das Gold, im Spiel lag es flach. Überladen war am Wagen nicht zu sehen. Fahrwerte unverändert: normal 0 $, überladen 480 $ Verlust in der Prüfkurve. | `bruecke30`, `unfall4`, `tools/fahrwerte.ts` |
+| **Münzhaufen auf der Strasse** aus echtem Fallen, dem Hang angepasst | Die alten Haufen waren regelmässig gestapelt und schwebten am Hang. | `tools/haufen.ts` |
+| **Rillen auch im Goldstrom** vor der Kamera | Auf der Rinne waren die Münzen glatt, auf der Ladefläche gerillt. | `strom4`, `ladung.mjs laden` |
+| **Fernmodelle behalten Material, Schrift und dünne Teile** | Beim Zusammenfassen wurden Materialnummern gemittelt: Putz wurde in der Ferne zu Ziegel, Schilder unleserlich, Laternen verloren den Mast. Jetzt sehen alle Stufen gleich aus, mit halb so vielen Dreiecken. | `tests/modelle.test.ts`, `haupt` und `stadt` mit `q=0` |
+| **Wiese am Hang der Hochbank** mit Felsrand | Dort lagen Gehwegplatten im Hang und ein grünes Rechteck. | `stadt`, `rampen` |
+| **Gelände fällt neben Strassen gleichmässig ab** | Neben der Hauptstrasse stand eine Stufe von 1,3 m, zu Fuss kam man nicht zur Rinne. | `tests/koerper.test.ts` |
+| **Leitungen und Masten** lösen sich auf, wenn sie vor dem Wagen stehen | Eine Stromleitung lief quer durch das Bild. | `unfall4` |
+| **Text in dunklerem Rot** `#B02818` | Kontrast 3,9 : 1 war für kleine Schrift zu wenig, jetzt mindestens 4,6 : 1. | Kontrastmessung über 89 Texte |
 
 **Farbsehschwäche und Graustufen:** `strom`, `bruecke30` und `sperre` wurden in simulierter Rot-, Grün- und Blaublindheit sowie in Grau angesehen. Gold bleibt über Glanz und Münzkanten lesbar, verzurrtes Geld über die Webung, freier Platz über Streifen und Helligkeit.
 

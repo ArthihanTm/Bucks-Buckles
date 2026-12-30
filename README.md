@@ -125,7 +125,7 @@ src/input    Tastatur, Maus, Gamepad, Touch
 src/audio    Geräusche und Biberstimmen, im Browser erzeugt
 src/net      Koop im Browser
 server       Räume, Spielstände, Auslieferung
-tools        Modelle (Blender), Messungen, Prüfungen
+tools        Modelle (Blender), Münzhaufen, Messungen, Prüfungen
 tests        Automatische Tests
 ```
 
@@ -135,7 +135,7 @@ tests        Automatische Tests
 
 ## Prüfen
 
-`npm test` deckt Schaden, Bilanz, Kauf, Auszahlung, Spielstand, Goldstrom auf beiden Karten, Fluchten bei 30, 60 und 120 Bildern je Sekunde und Koop ab. Jeder Test kontrolliert, dass jeder Dollar genau einen Ort hat.
+`npm test` deckt Schaden, Bilanz, Kauf, Auszahlung, Spielstand, Goldstrom auf beiden Karten, Fluchten bei 30, 60 und 120 Bildern je Sekunde und Koop ab. Dazu kommen Ladung (rutscht statt zu schwappen), feste Umgebung in sichtbarer Grösse, freie Fahrbahnen, Fusswege zu allen Baustellen und Fernmodelle. Jeder Test kontrolliert, dass jeder Dollar genau einen Ort hat.
 
 **Nachstellbare Zustände:** `http://localhost:5173/?test=<name>` startet eine Szene immer gleich und speichert nichts.
 
@@ -154,6 +154,10 @@ Dazu passen `&q=0`, `1` oder `2` für die Bildqualität und `&calm=1` für reduz
 | `node tools/pruefung/karriere.mjs <kauf\|muehle\|downtown\|bonus\|stadtbonus>` | Karriere in Abschnitten |
 | `node tools/pruefung/eingabe.mjs` | Tastatur, Touch, Gamepad, Fokusverlust |
 | `node tools/pruefung/flaechen.mjs 390 844 touch` | Trefferflächen, Textüberlauf, Überlappung, Fokus |
+| `node tools/pruefung/ladung.mjs <ordner> kurve bett 24 3` | Ladefläche aus der Nähe als Clip, hier dreifach verlangsamt. Auch `bremse`, `unfall`, `laden` |
+| `node tools/pruefung/figuren.mjs <ordner> film:wechsel film:graben film:gang ruecken` | Biber und Werkzeuge aus der Nähe |
+| `node tools/pruefung/modelle.mjs bild.jpg 4 muenze laterne …` | Einzelne Modelle im Licht des Spiels |
+| `npx tsx tools/pruefung/strassen.ts` | Lücken, Knoten und Erde über der Fahrbahn auf allen Karten |
 | `node tools/pruefung/koop.mjs 4` | Vier Browser in einem Raum |
 | `npx tsx tools/pruefung/leitung.ts 4 40` | Ganze Flucht über echte Verbindungen, hier mit 40 ms je Richtung |
 | `npx tsx tools/fahrwerte.ts` | Beschleunigung, Bremsweg, Kurve bei drei Ladungen |

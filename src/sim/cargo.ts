@@ -3,9 +3,13 @@ import { clamp } from '../core/math';
 /** Raster der Ladefläche: quer (0 = links) mal längs (0 = vorn) */
 export const NX = 7, NZ = 9, CELLS = NX * NZ;
 /** Mittlere Füllhöhe bei voller Zuladung, als Anteil der Bordhöhe */
-export const FULL = 0.84;
+export const FULL = 1.08;
 /** Haft- und Gleitreibung der Schüttung (Böschung 32 und 23 Grad), dazu die Dicke der Schicht, die auf einmal rutscht */
 const STICK = 0.62, SLIDE = 0.43, LAYER = 0.15, SPEED = 1.9, G = 9.81;
+/** Böschung eines frisch geschütteten Haufens. Flacher als die Haftreibung, damit die Kuppe leichte Kurven übersteht. */
+const HEAP = 0.36;
+/** So hoch darf es an der Bordwand liegen, als Anteil der Bordhöhe: verkeilte Scheiben ragen etwas über die Kante, bevor sie kippen */
+const BRIM = 1.3;
 /** Jede Stelle verhakt sich etwas anders, darum rutscht nie die ganze Fläche gleichzeitig. Fest, damit alle Rechner dasselbe rechnen. */
 const GRIP = Array.from({ length: CELLS * 2 }, (_, i) => { const q = Math.sin(i * 127.1 + 11.7) * 43758.5453; return 0.86 + (q - Math.floor(q)) * 0.34; });
 export interface Bed { x: number; z0: number; z1: number; floor: number }
@@ -37,8 +41,14 @@ export class Cargo {
   private cell(x: number, z: number) { return clamp(Math.floor((x + this.bed.x) / this.dx), 0, NX - 1) + NX * clamp(Math.floor((z - this.bed.z0) / this.dz), 0, NZ - 1); }
   /** Ladestelle merken: dort wächst der Schüttkegel */
   drop(x: number, z: number) { this.at = [clamp(x, -this.bed.x * 0.8, this.bed.x * 0.8), clamp(z, this.bed.z0 + 0.2, this.bed.z1 - 0.2)]; }
-  /** Alles zurück auf Anfang, etwa nach dem Aufrichten: eben verteilt */
-  level() { const s = this.h.reduce((a, b) => a + b, 0), n = this.shut.filter((q) => !q).length; for (let i = 0; i < CELLS; i++) this.h[i] = this.shut[i] ? 0 : s / n; this.u.fill(0); this.w.fill(0); this.tx = this.tz = this.shake = 0; this.armed = true; this.calm = 0; this.sum(); }
+  /** Alles zurück auf Anfang, etwa nach dem Aufrichten: ein Haufen mit Kuppe in der Mitte */
+  level() { this.heap(this.h.reduce((a, b) => a + b, 0)); this.u.fill(0); this.w.fill(0); this.tx = this.tz = this.shake = 0; this.armed = true; this.calm = 0; this.sum(); }
+  /** Menge n (Summe der Höhen) als Haufen: in der Mitte am höchsten, zu den Bordwänden hin abfallend */
+  private heap(n: number) {
+    const drop = (i: number) => HEAP * Math.hypot(((i % NX) - (NX - 1) / 2) * this.dx, (Math.floor(i / NX) - (NZ - 1) / 2) * this.dz * 0.8); let lo = 0, hi = n + 2;
+    for (let k = 0; k < 44; k++) { const c = (lo + hi) / 2; let s = 0; for (let i = 0; i < CELLS; i++) if (!this.shut[i]) s += Math.max(0, c - drop(i)); if (s < n) lo = c; else hi = c; }
+    for (let i = 0; i < CELLS; i++) this.h[i] = this.shut[i] || n <= 0 ? 0 : Math.max(0, lo - drop(i));
+  }
   /** Säcke brauchen Platz, dort liegen keine losen Münzen */
   private block(n: number) {
     if (n === this.sacks) return; this.sacks = n; const cx = this.bed.x > 1.08 ? 0.74 : 0.62; let over = 0; this.shut.fill(false);
@@ -61,7 +71,7 @@ export class Cargo {
   }
   private sum() {
     let m = 0, mx = 0, mz = 0, l = 0, r = 0; for (let i = 0; i < CELLS; i++) { const h = this.h[i], ix = i % NX; m += h; mx += h * (ix - (NX - 1) / 2); mz += h * (Math.floor(i / NX) - (NZ - 1) / 2); if (ix === 0) l = Math.max(l, h + (i >= NX ? this.h[i - NX] : h)); if (ix === NX - 1) r = Math.max(r, h + (i >= NX ? this.h[i - NX] : h)); }
-    this.sx = m > 1e-6 ? clamp((mx / m / (NX / 2)) * 4.2, -1.5, 1.5) : 0; this.sz = m > 1e-6 ? clamp((mz / m / (NZ / 2)) * 3.2, -1.3, 1.3) : 0; this.edge = Math.max(l, r) / 2 / this.rim; return m;
+    this.sx = m > 1e-6 ? clamp((mx / m / (NX / 2)) * 4.2, -1.5, 1.5) : 0; this.sz = m > 1e-6 ? clamp((mz / m / (NZ / 2)) * 3.2, -1.3, 1.3) : 0; this.edge = Math.max(l, r) / 2 / (this.rim * BRIM); return m;
   }
   /** Liegt die Ladung gerade ruhig? */
   get still() { return Math.abs(this.tx) < 0.24 && Math.abs(this.tz) < 0.35; }
@@ -74,17 +84,18 @@ export class Cargo {
     this.block(sacks); const k = Math.min(1, dt * 14), down = Math.max(4, ay); this.tx += (clamp(-ax / down, -1.25, 1.25) - this.tx) * k; this.tz += (clamp(-az / down, -1.25, 1.25) - this.tz) * k;
     this.shake += (clamp(Math.abs(ay - G) / G, 0, 1) - this.shake) * Math.min(1, dt * 9);
     const h = this.h, want = fill * FULL * this.rim * CELLS; let have = 0; for (let i = 0; i < CELLS; i++) have += h[i];
-    if (want > have + 1e-9) { this.pour(want - have, this.at[0], this.at[1]); this.shake = Math.max(this.shake, 0.55); } // fallende Münzen rütteln den Haufen flacher
+    if (want - have > this.rim * CELLS * 0.2) this.heap(want); // auf einen Schlag gesetzt, nicht geschüttet
+    else if (want > have + 1e-9) { this.pour(want - have, this.at[0], this.at[1]); this.shake = Math.max(this.shake, 0.55); } // fallende Münzen rütteln den Haufen flacher
     else if (want < have - 1e-9) { if (fill <= 0) h.fill(0); else this.scrape(have - want); }
     if (ay > 2.5) this.slide(dt);
     this.sum(); const s = this.sx < 0 ? -1 : 1;
     if (!this.armed) { this.calm = Math.abs(this.tx) < 0.3 ? this.calm + dt : 0; if (this.calm > 0.5) { this.armed = true; this.calm = 0; } return null; }
-    if (fill > 0 && this.edge > 1.04 && this.tx * s > 0.34) { this.armed = false; this.calm = 0; this.side = s; return s < 0 ? 'left' : 'right'; }
+    if (fill > 0 && this.edge > 1 && this.tx * s > 0.34) { this.armed = false; this.calm = 0; this.side = s; return s < 0 ? 'left' : 'right'; }
     return null;
   }
   /** Eine Runde Rutschen über alle Zellkanten */
   private slide(dt: number) {
-    const h = this.h, d = this.d, top = this.rim * 1.16, loosen = 1 - this.shake * 0.38; d.fill(0);
+    const h = this.h, d = this.d, top = this.rim * BRIM * 1.1, loosen = 1 - this.shake * 0.38; d.fill(0);
     for (let a = 0; a < 2; a++) {
       const v = a ? this.w : this.u, step = a ? this.dz : this.dx, tilt = a ? this.tz : this.tx, off = a ? NX : 1;
       for (let i = 0; i < CELLS; i++) {

@@ -16,7 +16,7 @@ export class Sky {
  #include <colorspace_fragment>
 }`,
     });
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 20), mat); this.dome.frustumCulled = false; this.dome.renderOrder = -10;
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 20), mat); this.dome.frustumCulled = false; this.dome.renderOrder = 10; // zuletzt, nur wo noch nichts steht
     U.uSun.value.copy(this.dir);
     // Umgebungslicht aus demselben Himmel, damit Gold und Stahl etwas zu spiegeln haben
     const s2 = new THREE.Scene(), env = this.dome.clone(); env.material = (mat as THREE.ShaderMaterial).clone(); (env.material as THREE.ShaderMaterial).uniforms.uSun = U.uSun; (env.material as THREE.ShaderMaterial).uniforms.uGray = { value: 0.62 }; (env.material as THREE.ShaderMaterial).toneMapped = false; s2.add(env);

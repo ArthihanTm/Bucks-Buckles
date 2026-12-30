@@ -31,10 +31,10 @@ const profile = (z: number) => {
 };
 /** Boden des Waschsalons */
 export const SALON = { x0: -12.4, x1: -1.9, z0: -12.6, z1: -4.4, y: 2.45 };
+/** Wie weit der Hang an dieser Stelle steht: hinter dem Waschsalon weicht er zurück, damit die Häuser der Gasse auf Strassenhöhe stehen */
+const flank = (x: number, z: number) => { const back = 1 - smooth(-15.5, -12.8, z); return smooth(lerp(-19, -10.4, back), lerp(-12.5, -5.4, back), x) * (1 - smooth(16.5, 22, x)); };
 function natural(x: number, z: number) {
-  // hinter dem Waschsalon weicht der Hang zurück, damit die Häuser der Gasse auf Strassenhöhe stehen
-  const back = 1 - smooth(-15.5, -12.8, z), S = smooth(lerp(-19, -10.4, back), lerp(-12.5, -5.4, back), x) * (1 - smooth(16.5, 22, x));
-  let y = profile(z) * S;
+  let y = profile(z) * flank(x, z);
   const inS = smooth(SALON.x0 - 1.2, SALON.x0 - 0.2, x) * (1 - smooth(SALON.x1, SALON.x1 + 0.9, x)) * smooth(SALON.z0 - 1, SALON.z0 - 0.2, z) * (1 - smooth(SALON.z1, SALON.z1 + 0.8, z));
   y = lerp(y, SALON.y - 0.12, inS);
   // Stadtrand: sanfte Hügel, zum Kartenrand hin ein Wall
@@ -127,7 +127,9 @@ const free = (x: number, z: number, m: number) => !roads.some((r) => nearest(r, 
 /** gepflasterte Innenstadt, 0 bis 1 */
 const inner = (x: number, z: number) => smooth(-94, -84, x) * (1 - smooth(60, 72, x)) * smooth(-100, -88, z) * (1 - smooth(20, 27, z));
 /** kleine Grünflächen zwischen den Häusern */
-const park = (x: number, z: number) => Math.max(1 - smooth(7, 9, Math.hypot(x + 41, z + 16)), 1 - smooth(8, 10.5, Math.hypot(x - 2, z + 50)), 1 - smooth(9, 12, Math.hypot((x - 34) * 0.7, z + 44)), smooth(3.4, 5, x) * (1 - smooth(15, 17.5, x)) * smooth(-10.6, -9.4, z) * (1 - smooth(-3.6, -2.4, z)));
+const park = (x: number, z: number) => Math.max(1 - smooth(7, 9, Math.hypot(x + 41, z + 16)), 1 - smooth(8, 10.5, Math.hypot(x - 2, z + 50)), 1 - smooth(9, 12, Math.hypot((x - 34) * 0.7, z + 44)));
+/** Wiese am Hang unter der Hochbank, mit unregelmässigem Rand. Der Vorplatz oben und der Waschsalon bleiben gepflastert. */
+const hang = (x: number, z: number) => smooth(0.7, 1.9, profile(z) * flank(x, z) + fbm(x * 0.22 + 3, z * 0.22) * 1.3) * Math.max(smooth(-21.8, -20, z), 1 - smooth(-37, -34.5, z)) * (1 - smooth(SALON.x0 - 1.6, SALON.x0 - 0.6, x) * (1 - smooth(SALON.x1 + 0.6, SALON.x1 + 1.6, x)) * smooth(SALON.z0 - 1.4, SALON.z0 - 0.4, z));
 let trees = 0;
 for (let i = 0; i < 2600 && trees < 240; i++) {
   const x = rnd.range(-178, 74), z = rnd.range(-144, 80), wild = 1 - inner(x, z); if (!free(x, z, 3.4) || (wild < 0.6 && park(x, z) < 0.5) || (wild > 0.6 && fbm(x * 0.03 + 9, z * 0.03) < -0.05)) continue;
@@ -160,7 +162,7 @@ const ring = road('ring'), end = onRoad(ring, ring.length - 6), nx = end.t[2], n
 for (const s of [1, -1]) box(s > 0 ? 'tor-l' : 'tor-r', 'gatepost', end.p[0] + nx * 5.2 * s, end.p[2] + nz * 5.2 * s, [0.6, 2.6, 0.6], end.yaw, { hidden: true });
 const roadblocks: MapDef['roadblocks'] = [{ id: 'sperre-1', road: 'nord', at: 88, side: 1 }, { id: 'sperre-2', road: 'ring', at: 122, side: 1 }];
 obstacles.push(...blockades(roadblocks, roads, height));
-const ground = (x: number, z: number): SurfaceId => (inner(x, z) > 0.5 && park(x, z) < 0.5 ? 'concrete' : 'grass');
+const ground = (x: number, z: number): SurfaceId => (inner(x, z) > 0.5 && park(x, z) < 0.5 && hang(x, z) < 0.5 ? 'concrete' : 'grass');
 void add; void mul; void clamp;
 
 export const downtown: MapDef = {
@@ -188,5 +190,5 @@ export const downtown: MapDef = {
   roadblocks, tunnels: ['ost', 'quer', 'west', 'heimweg'],
   routeNames: { A: 'Parkhausrampen', B: 'Fallrohr' },
   soil: (x, z) => 1 - smooth(9, 14, Math.hypot(x + 68, z + 102)),
-  pave: (x, z) => inner(x, z) * (1 - park(x, z)),
+  pave: (x, z) => inner(x, z) * (1 - Math.max(park(x, z), hang(x, z))),
 };

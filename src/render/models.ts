@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { uber, type UberOpts } from './uber';
+import { MAT, uber, type UberOpts } from './uber';
 
 export interface Part { name: string; pivot: THREE.Vector3; parent: string; geo: THREE.BufferGeometry }
 export type Model = Part[];
@@ -35,19 +35,21 @@ export function make(name: string, o: UberOpts = {}, shadow = true): Inst {
   return root;
 }
 const COARSE = new WeakMap<THREE.BufferGeometry, { geo: THREE.BufferGeometry; cell: number }>();
-/** Grobe Fassung für die Ferne: Punkte im selben Rasterfeld fallen zusammen, Material und Formwirkung bleiben */
+/** Grobe Fassung für die Ferne: Punkte im selben Rasterfeld fallen zusammen, Material und Formwirkung bleiben. am: x Verdeckung, y Material */
 export function coarse(g: THREE.BufferGeometry, keep = 0.42): { geo: THREE.BufferGeometry; cell: number } {
   const old = COARSE.get(g); if (old) return old; let cell = 0.1, geo = g; for (; cell < 0.5; cell *= 1.25) { geo = cluster(g, cell); if (geo.index!.count < g.index!.count * keep) break; }
   const r = geo.index!.count < g.index!.count * 0.75 ? { geo, cell } : { geo: g, cell }; COARSE.set(g, r); return r;
 }
+/** Schrift bleibt lesbar */
+const INK = new Set([MAT.ink, MAT.werbtinte]);
 function cluster(g: THREE.BufferGeometry, cell: number): THREE.BufferGeometry {
   const p = g.getAttribute('position'), n = g.getAttribute('normal'), a = g.getAttribute('am'), id = new Map<string, number>(), to = new Uint32Array(p.count), S: number[][] = [];
   // Heben sich die Normalen in einem Feld auf, liegt dort etwas Dünnes (Mast, Latte, Seil). Dann bleibt je Himmelsrichtung ein Punkt, sonst verschwände es.
-  const key = new Array<string>(p.count), sum = new Map<string, number[]>(); for (let i = 0; i < p.count; i++) { const k = (key[i] = `${Math.round(p.getX(i) / cell)}|${Math.round(p.getY(i) / cell)}|${Math.round(p.getZ(i) / cell)}|${a.getX(i)}`), s = sum.get(k) ?? sum.set(k, [0, 0, 0, 0]).get(k)!; s[0] += n.getX(i); s[1] += n.getY(i); s[2] += n.getZ(i); s[3]++; }
+  const key = new Array<string>(p.count), sum = new Map<string, number[]>(); for (let i = 0; i < p.count; i++) { const m = a.getY(i), c = INK.has(m) ? 0.06 : cell, k = (key[i] = `${Math.round(p.getX(i) / c)}|${Math.round(p.getY(i) / c)}|${Math.round(p.getZ(i) / c)}|${m}`), s = sum.get(k) ?? sum.set(k, [0, 0, 0, 0]).get(k)!; s[0] += n.getX(i); s[1] += n.getY(i); s[2] += n.getZ(i); s[3]++; }
   const side = (i: number) => { const v = [n.getX(i), n.getY(i), n.getZ(i)], q = v.map(Math.abs), j = q[0] >= q[1] && q[0] >= q[2] ? 0 : q[1] >= q[2] ? 1 : 2; return `${j}${v[j] > 0}`; };
-  for (let i = 0; i < p.count; i++) { const q = sum.get(key[i])!, k = Math.hypot(q[0], q[1], q[2]) < q[3] * 0.55 ? key[i] + side(i) : key[i]; let c = id.get(k); if (c === undefined) { c = S.length; id.set(k, c); S.push([0, 0, 0, 0, 0, 0, 0, a.getX(i), 0]); } to[i] = c; const s = S[c]; s[0] += p.getX(i); s[1] += p.getY(i); s[2] += p.getZ(i); s[3] += n.getX(i); s[4] += n.getY(i); s[5] += n.getZ(i); s[6]++; s[8] += a.getY(i); }
+  for (let i = 0; i < p.count; i++) { const q = sum.get(key[i])!, k = Math.hypot(q[0], q[1], q[2]) < q[3] * 0.85 ? key[i] + side(i) : key[i]; let c = id.get(k); if (c === undefined) { c = S.length; id.set(k, c); S.push([0, 0, 0, 0, 0, 0, 0, a.getY(i), 0]); } to[i] = c; const s = S[c]; s[0] += p.getX(i); s[1] += p.getY(i); s[2] += p.getZ(i); s[3] += n.getX(i); s[4] += n.getY(i); s[5] += n.getZ(i); s[6]++; s[8] += a.getX(i); }
   const I: number[] = [], seen = new Set<string>(), x = g.index!; for (let i = 0; i < x.count; i += 3) { const u = to[x.getX(i)], v = to[x.getX(i + 1)], w = to[x.getX(i + 2)]; if (u === v || v === w || u === w) continue; const k = u < v && u < w ? `${u},${v},${w}` : v < w ? `${v},${w},${u}` : `${w},${u},${v}`; if (seen.has(k)) continue; seen.add(k); I.push(u, v, w); }
-  const P = new Float32Array(S.length * 3), N = new Float32Array(S.length * 3), A = new Uint8Array(S.length * 2); S.forEach((s, i) => { const l = Math.hypot(s[3], s[4], s[5]) || 1; for (let k = 0; k < 3; k++) { P[i * 3 + k] = s[k] / s[6]; N[i * 3 + k] = s[3 + k] / l; } A[i * 2] = s[7]; A[i * 2 + 1] = s[8] / s[6]; });
+  const P = new Float32Array(S.length * 3), N = new Float32Array(S.length * 3), A = new Uint8Array(S.length * 2); S.forEach((s, i) => { const l = Math.hypot(s[3], s[4], s[5]) || 1; for (let k = 0; k < 3; k++) { P[i * 3 + k] = s[k] / s[6]; N[i * 3 + k] = s[3 + k] / l; } A[i * 2] = s[8] / s[6]; A[i * 2 + 1] = s[7]; });
   const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.BufferAttribute(P, 3)); r.setAttribute('normal', new THREE.BufferAttribute(N, 3)); r.setAttribute('am', new THREE.BufferAttribute(A, 2)); r.setIndex(I); r.boundingSphere = g.boundingSphere; r.boundingBox = g.boundingBox;
   return r;
 }

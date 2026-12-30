@@ -9,19 +9,21 @@ import type { PileView } from '../sim/types';
 const D = new THREE.Object3D(), Q = new THREE.Quaternion(), A = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 /** Der Goldstrom: jede Wertgruppe der Simulation ist ein kleiner Schwarm Münzen. */
 export class Flow {
-  mesh: THREE.InstancedMesh; per: number; off: { p: THREE.Vector3; q: THREE.Quaternion; a: THREE.Vector3; s: number }[] = []; last = new Map<number, { x: number; y: number; z: number; d: number }>();
+  mesh: THREE.InstancedMesh; near: THREE.InstancedMesh; reach: number; per: number; off: { p: THREE.Vector3; q: THREE.Quaternion; a: THREE.Vector3; s: number }[] = []; last = new Map<number, { x: number; y: number; z: number; d: number }>();
   constructor(quality: number) {
     this.per = quality > 1 ? 8 : quality > 0 ? 6 : 4; const n = 520 * this.per; this.mesh = coinMesh('muenze_mini', n);
+    this.near = coinMesh('muenze_mittel', [110, 420, 800][Math.min(2, quality)]); this.reach = [5, 13, 17][Math.min(2, quality)] ** 2; this.mesh.add(this.near); // mit Rillen, was im Blickfeld der Mannschaft liegt
     const r = new Rng(4); for (let i = 0; i < 97; i++) { const a = r.range(0, 6.28), d = Math.sqrt(r.next()) * 0.34; this.off.push({ p: new THREE.Vector3(Math.cos(a) * d, r.range(-0.12, 0.2), Math.sin(a) * d), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(r.range(-0.9, 0.9), r.range(0, 6.3), r.range(-0.9, 0.9))), a: new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), s: r.range(0.86, 1.08) }); }
   }
-  /** gold: [id, x, y, z, …] */
-  update(gold: number[]) {
-    let k = 0; const now = new Map<number, { x: number; y: number; z: number; d: number }>(), n = Math.min(520, gold.length / 4);
+  /** gold: [id, x, y, z, …]. eye: Kamera */
+  update(gold: number[], eye: THREE.Vector3) {
+    let k = 0, c = 0; const most = this.near.instanceMatrix.count; const now = new Map<number, { x: number; y: number; z: number; d: number }>(), n = Math.min(520, gold.length / 4);
     for (let g = 0; g < n; g++) {
-      const id = gold[g * 4], x = gold[g * 4 + 1], y = gold[g * 4 + 2], z = gold[g * 4 + 3], l = this.last.get(id), step = l ? Math.hypot(x - l.x, y - l.y, z - l.z) : 0, d = (l?.d ?? 0) + Math.min(step, 0.5); now.set(id, { x, y, z, d });
-      for (let i = 0; i < this.per; i++) { const o = this.off[(id * 5 + i * 13) % 97]; D.position.set(x + o.p.x, y + o.p.y + Math.abs(Math.sin(d * 2.4 + i * 1.7)) * 0.07, z + o.p.z); D.quaternion.copy(Q.setFromAxisAngle(o.a, d * 2.6 + i)).multiply(o.q); D.scale.setScalar(o.s); D.updateMatrix(); this.mesh.setMatrixAt(k++, D.matrix); }
+      const id = gold[g * 4], x = gold[g * 4 + 1], y = gold[g * 4 + 2], z = gold[g * 4 + 3], l = this.last.get(id), step = l ? Math.hypot(x - l.x, y - l.y, z - l.z) : 0, d = (l?.d ?? 0) + Math.min(step, 0.5); now.set(id, { x, y, z, d }); const close = (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2 < this.reach;
+      for (let i = 0; i < this.per; i++) { const o = this.off[(id * 5 + i * 13) % 97]; D.position.set(x + o.p.x, y + o.p.y + Math.abs(Math.sin(d * 2.4 + i * 1.7)) * 0.07, z + o.p.z); D.quaternion.copy(Q.setFromAxisAngle(o.a, d * 2.6 + i)).multiply(o.q); D.scale.setScalar(o.s); D.updateMatrix(); if (close && c < most) this.near.setMatrixAt(c++, D.matrix); else this.mesh.setMatrixAt(k++, D.matrix); }
     }
-    this.last = now; this.mesh.count = k; this.mesh.visible = k > 0; if (k) this.mesh.instanceMatrix.needsUpdate = true;
+    this.near.count = c; this.near.visible = c > 0; if (c) this.near.instanceMatrix.needsUpdate = true;
+    this.last = now; this.mesh.count = k; this.mesh.visible = k + c > 0; if (k) this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
 /** Einzelne Probemünze mit Spur */
