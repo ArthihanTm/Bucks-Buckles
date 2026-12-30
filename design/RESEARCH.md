@@ -47,12 +47,31 @@ Diese drei Titel hat der Auftraggeber als Orientierung genannt. Betrachtet habe 
 
 ## 7. Vertiefung für Soft Criminals (nach der Auswahl)
 
-**Zugriff.** SteamDB, die Steam-Community mit den Einzelrezensionen und OpenCritic waren gesperrt oder leiteten um. Zahlen stammen von den Store-Seiten und aus Suchergebnissen, Einzelzitate von Spielern habe ich keine gelesen.
+**Zugriff.** SteamDB und OpenCritic waren gesperrt oder leiteten um. Zahlen stammen von den Store-Seiten und aus Suchergebnissen. Die Einzelrezensionen auf Steam waren erst nach der Umsetzung erreichbar und stehen im Abschnitt «Rezensionen».
 
 ### Überraschungserfolg und Schwäche
 
 - **[RV There Yet?](https://store.steampowered.com/app/3949040/)**, erschienen am 21.10.2025, Vollversion. Store-Seite am 29.12.2026: 89 % von 33'341 englischen Rezensionen positiv, in den letzten 30 Tagen 82 % von 1'381. Rund 100'000 gleichzeitige Spieler am ersten Wochenende meldete [PC Gamer](https://www.pcgamer.com/games/adventure/a-game-jam-game-about-pudgy-chainsmoking-dads-seems-to-be-steams-latest-co-op-hit-hitting-100-000-concurrent-players-on-its-first-weekend) (nur Suchauszug gelesen). Das sind gleichzeitige Spieler, keine Verkäufe.
-- **Wiederkehrende Kritik** laut Suchauszug einer Rezension: Oft spiele nur eine Person, die anderen liefen vor dem Fahrzeug her. **Übertragung:** Jeder Beifahrerplatz hat eine Handlung mit messbarer Wirkung (Sauger, Bordwand, Wegpfeil). **Gegenversuch:** Zwei Clients fahren dieselbe Strecke einmal mit und einmal ohne Beifahrerhilfe; die Ankunftssumme muss sich unterscheiden.
+- **Wiederkehrende Kritik** laut Suchauszug einer Rezension: Oft spiele nur eine Person, die anderen liefen vor dem Fahrzeug her. **Übertragung:** Jeder Beifahrerplatz hat eine Handlung mit messbarer Wirkung (Sauger, Bordwand, Wegpfeil). **Gegenversuch, durchgeführt am 30.12.2026** (`npx tsx tools/mitfahren.ts`, Autopilot, 30'000 $ an Bord, zügige Fahrt, acht Anordnungen auf beiden Karten): Mit Hilfe kamen im Mittel 25'369 $ an, ohne 23'405 $. Der Unterschied zeigte sich in allen acht Paaren. Ob sich Mitfahren auch wichtig anfühlt, bleibt offen.
+
+### Rezensionen
+
+Gelesen am 30.12.2026 auf Steam, englisch, nach Zustimmung sortiert, jeweils die ersten zehn. Das ist eine kleine, einseitige Auswahl und kein Stimmungsbild.
+
+**[RV There Yet?, negativ](https://steamcommunity.com/app/3949040/negativereviews/)**
+
+| Punkt | Nennungen | Was wir daraus machen |
+|---|---|---|
+| Fehler und unberechenbare Physik («you touch a tree everything explode») | 7 von 10 | Leichte Kontakte kosten 120 $, Schrammen nichts, und ein Kontakt zählt genau einmal. |
+| Ein Werkzeug löst alles, hier die Winde | 3 von 10 | Kelle, Reparatur, Surfen und Bauteile lösen je ein anderes Problem. Ob Leute trotzdem nur eines benutzen, zeigt erst ein Test. |
+| Untätige Mitfahrende («the rest is sitting idle») | 2 von 10 | Sauger, Abstützen, Markieren. Wirkung gemessen, siehe oben. |
+| Fortschritt weg ohne eigene Schuld | 2 von 10 | Speichern mitten in Goldstrom und Fahrt, neuer Versuch gratis, Festnahme lässt das Guthaben unberührt. |
+
+**[RV There Yet?, positiv](https://steamcommunity.com/app/3949040/positivereviews/):** Gelobt werden absurde Regeln, die man weitererzählen kann (Zigaretten machen schneller), und der Wagen, der auseinanderfällt. Drei von zehn wünschen sich eigene oder zufällige Karten.
+
+**[Haul Yeah!, negativ](https://steamcommunity.com/app/3091040/negativereviews/):** Sieben von zehn melden Abstürze oder schlechte Leistung, zwei davon stark verzögerte Eingaben. Drei von zehn stören sich an Inhalten, die sie für generiert halten, oder an der anfangs fehlenden Offenlegung. Eine Person vermisst Online-Koop.
+
+**Folgen:** Leistung auf echten Geräten ist unser grösstes offenes Risiko, denn wir konnten sie nicht messen. Das Spiel senkt bei niedriger Bildrate selbst die Auflösung, das ersetzt den Test nicht. Vor einer Veröffentlichung auf Steam gehört offengelegt, dass KI an Code und Modellen beteiligt war.
 
 ### Eigenständigkeit
 

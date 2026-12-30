@@ -158,6 +158,7 @@ Dazu passen `&q=0`, `1` oder `2` für die Bildqualität und `&calm=1` für reduz
 | `npx tsx tools/pruefung/leitung.ts 4 40` | Ganze Flucht über echte Verbindungen, hier mit 40 ms je Richtung |
 | `npx tsx tools/fahrwerte.ts` | Beschleunigung, Bremsweg, Kurve bei drei Ladungen |
 | `npx tsx tools/ertrag.ts` | Modellwerte für Geld je Minute |
+| `npx tsx tools/mitfahren.ts` | Was eine helfende zweite Person einbringt |
 | `GPU=1 node tools/pruefung/leistung.mjs` | Bildzeiten auf deiner Grafikkarte |
 
 ## Messwerte
@@ -186,6 +187,8 @@ Alle Werte stammen aus Läufen mit einem Autopiloten, nicht von Menschen.
 | Downtown, beide Tresore im Van | 39 s | 48 s | 33'012 bis 34'972 $ | 15'800 |
 
 **Koop** (alles auf einem Computer): vier Verbindungen mit 80 ms zusätzlicher Umlaufzeit fahren eine ganze Flucht. Alle sehen am Ende denselben Betrag, die Geldbilanz bleibt ohne Abweichung, 62 bis 76 KB/s je Person. Vom Tastendruck bis zur sichtbaren Bewegung vergehen lokal rund 100 ms, mit 120 ms Umlaufzeit rund 200 ms (Median).
+
+**Mitfahren** (`tools/mitfahren.ts`, 30'000 $ an Bord, zügige Fahrt, acht Anordnungen): Hilft die zweite Person mit Sauger und Abstützen, kommen im Mittel 25'369 $ an, sonst 23'405 $.
 
 **Rechenzeit je Bild** (Xeon 2,1 GHz, 4 Kerne, Chromium 159, 1440 × 900, ohne Grafikkarte, 5 bis 8 Bilder je Zustand): Spielrechnung samt Zeichenbefehlen im Mittel 6 ms im Leerlauf, 18 ms beim Goldstrom mit vier Bibern, 10 ms beim Unfall und 9 ms in Downtown. In einer früheren Messung lag der Goldstrom bei 24 ms. Die Zahl der Bilder ist klein, weil das Zeichnen ohne Grafikkarte über eine halbe Sekunde dauert. Über Bildraten auf einem normalen Computer sagt das nichts.
 
