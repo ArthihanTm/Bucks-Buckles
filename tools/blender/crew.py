@@ -50,6 +50,22 @@ def skin(p):
     return J, q / 255
 
 
+def gurtweg(pts, h, d, m, tag):
+    """Flaches Band entlang eines Weges auf dem Körper, die breite Seite liegt an."""
+    pts = [Vector(p) for p in pts]
+    vs, fs, n = [], [], len(pts)
+    for k, p in enumerate(pts):
+        t = (pts[min(k + 1, n - 1)] - pts[max(k - 1, 0)]).normalized()
+        o = Vector((p.x, p.y, 0)).normalized()
+        w = t.cross(o).normalized()
+        o = w.cross(t).normalized()
+        vs += [p - w * h - o * d, p - w * h * .92 + o * d, p + w * h * .92 + o * d, p + w * h - o * d]
+    for k in range(n - 1):
+        for i in range(3):
+            fs.append((k * 4 + i, k * 4 + i + 1, (k + 1) * 4 + i + 1, (k + 1) * 4 + i))
+    return raw(vs, fs, m, tag)
+
+
 def biber():
     A = Asset("biber")
     prof = [(.10, .17), (.15, .30), (.22, .37), (.32, .40), (.43, .385), (.54, .345), (.65, .305), (.76, .295), (.87, .285), (.96, .25), (1.03, .185), (1.075, .09)]
@@ -88,9 +104,23 @@ def biber():
     loft([(0, -.01, z) for z in (.405, .42, .50, .58, .625, .635)], [.392, .405, .375, .345, .328, .315], "vest", seg=34, flat=(1, .95), tag="skin", caps=False)
     for z0, r0, z1, r1 in ((.445, .402, .475, .391), (.53, .371, .558, .36)):
         loft([(0, -.01, z0 - .004), (0, -.01, z0), (0, -.01, z1), (0, -.01, z1 + .004)], [r0 - .01, r0 + .004, r1 + .004, r1 - .01], "reflect", seg=34, flat=(1, .95), tag="skin", caps=False)
-    loft([(0, -.01, z) for z in (.285, .292, .352, .36)], [.40, .422, .418, .40], "belt", seg=34, flat=(1, 1.0), tag="hips", caps=False)
+    loft([(0, -.01, z) for z in (.285, .292, .352, .36)], [.40, .422, .418, .40], "belt", seg=34, flat=(1, 1.0), tag="skin", caps=False)
     for (w, h, d), y, m, e in (((.125, .10, .03), .425, "steel", .4), ((.092, .067, .03), .438, "dark", .4), ((.062, .042, .03), .452, "red", .5)):
         ell((0, y, .33), (w, d, h), m, e, tag="hips")
+    # Sicherheitsgurt wie im Auto: zwei Träger von der Schnalle über die Schultern zum Rücken, dahinter die Werkzeugplatte
+    def haut(z, w, d):
+        q = float(np.interp(z, [a for a, _ in prof], [b_ for _, b_ in prof])) + d
+        return (q * math.cos(w), q * .95 * math.sin(w) - .01, z)
+    for s in (-1, 1):
+        weg = [(.355, 66), (.42, 65), (.49, 62), (.555, 56), (.610, 45), (.650, 28), (.668, 6), (.665, -16), (.640, -38), (.590, -56), (.520, -66), (.44, -72), (.36, -76)]
+        pts = [haut(z, math.radians(w), .026) for z, w in weg]
+        pts = [(s * x, y, z) for x, y, z in pts]
+        gurtweg(pts, .036, .014, "belt", "skin")
+    box((0, -.372, .505), (.25, .045, .25), "trunk", r=.5, tag="spine")
+    for lean, y in ((-.62, -.405), (.74, -.465)):   # je zwei Schlaufen auf der Achse des Stiels
+        ax = Vector((-math.sin(lean), 0, math.cos(lean)))
+        for k in (-.085, .085):
+            ring(Vector((0, y, .50)) + ax * k, .043, .013, "steel" if k > 0 else "belt", ax, 16, 8, "spine")
     # Paddelschwanz mit Rautenmuster
     vs, fs, nn = [], [], 18
     for side in (1, -1):
@@ -169,16 +199,80 @@ def muenze(name, kerben, d, R=.17, fein=False, grob=False):
 def geraete():
     out = []
     # Kelle: flache Münze mit Kerbe, so gross wie der Oberkörper
-    A = Asset("kelle")
-    loft([(0, 0, -.16), (0, 0, .30)], [.026, .030], "trunk", seg=12), loft([(0, 0, .28), (0, 0, .44)], [.036, .030], "steel", seg=12)
-    ell((0, 0, .70), (.27, .028, .29), "steel", .8, nu=30), ell((0, .012, .70), (.215, .028, .235), "steel", .8, nu=28), ell((0, 0, 1.005), (.07, .05, .055), "steel", nu=14)
-    ell((0, 0, -.17), (.045, .045, .03), "red")
+    A = Asset("kelle")   # Winkerkelle aus Email, oben angenagt: so gross wie der Oberkörper
+    loft([(0, 0, -.18), (0, 0, .42)], [.030, .032], "trunk", seg=12), ell((0, 0, -.19), (.048, .048, .034), "red", nu=14), loft([(0, 0, .38), (0, 0, .50)], [.050, .040], "steel", seg=12)
+    def scheibe(r, d, m, y=0.0, n=48):
+        """Scheibe mit Bissspur zweier Schneidezähne am oberen Rand"""
+        rand = []
+        for k in range(n):
+            a = 6.2832 * k / n + math.pi / 2
+            q = 1.0
+            w = abs(math.atan2(math.sin(a - 1.95), math.cos(a - 1.95)))
+            if w < .30:
+                q = 1 - .17 * (1 - (abs(w - .15) / .15) ** 2 * .55)
+            rand.append((r * q * math.cos(a), r * q * math.sin(a)))
+        vs = [(x * f, y + s * h, .74 + z * f) for s in (1, -1) for f, h in ((1, d * .45), (.97, d), (.9, d * 1.02)) for x, z in rand] + [(0, y + d, .74), (0, y - d, .74)]
+        fs = []
+        for s in (0, 1):
+            o = s * 3 * n
+            for a in range(2):
+                fs += [(o + a * n + k, o + a * n + (k + 1) % n, o + (a + 1) * n + (k + 1) % n, o + (a + 1) * n + k)[::1 if s else -1] for k in range(n)]
+            fs += [(o + 2 * n + k, o + 2 * n + (k + 1) % n, 6 * n + s)[::1 if s else -1] for k in range(n)]
+        fs += [(k, (k + 1) % n, 3 * n + (k + 1) % n, 3 * n + k) for k in range(n)]
+        return raw(vs, fs, m)
+    scheibe(.275, .022, "red"), scheibe(.212, .030, "hat"), scheibe(.075, .038, "red")
+    for s in (-1, 1):   # Zahnpaar als Zeichen der Firma
+        for q in (-1, 1):
+            box((q * .036, s * .044, .74), (.060, .016, .110), "tooth", r=.6)
+    for a in (.5, 2.4, 4.0, 5.4):
+        ell((.243 * math.cos(a), 0, .74 + .243 * math.sin(a)), (.013, .030, .013), "steel", nu=8, nv=6)
     out.append(ao(A.part()))
     A = Asset("schaufel")
-    loft([(0, 0, -.35), (0, 0, .42)], [.026, .028], "trunk", seg=12), loft([(-.09, 0, -.36), (.09, 0, -.36)], .028, "red", seg=10)
-    o = ell((0, 0, .68), (.21, .05, .30), "steel", .75, nu=30)
-    for v in o.data.vertices:
-        v.co.y += .9 * v.co.x ** 2 - .10
+    loft([(0, 0, -.33), (0, 0, .42)], [.027, .029], "trunk", seg=12), loft([(-.085, 0, -.37), (.085, 0, -.37)], .027, "red", seg=10)
+    for s in (-1, 1):
+        loft([(s * .083, 0, -.365), (s * .05, 0, -.30), (0, 0, -.25)], [.020, .020, .026], "steel", seg=8)
+    loft([(0, 0, .32), (0, 0, .42), (0, -.012, .54)], [.040, .042, .028], "steel", seg=12)
+    vs, fs, nx, nz = [], [], 10, 12   # Blatt: gewölbt, unten rund, an der Schneide abgenutzt
+    for s in (1, -1):
+        for k in range(nz + 1):
+            v = k / nz
+            w = .19 * (1 - .10 * v) * (1 - max(0, (v - .62) / .38) ** 2.4 * .86) * (.82 + .18 * min(1, v * 6))
+            for i in range(nx + 1):
+                u = i / nx * 2 - 1
+                vs.append((u * w, .85 * (u * w) ** 2 * (1 - .4 * v) - .045 + .05 * (1 - v) ** 3 + s * .011, .45 + v * .50))
+    m = (nx + 1) * (nz + 1)
+    for s in (0, 1):
+        for k in range(nz):
+            for i in range(nx):
+                a = s * m + k * (nx + 1) + i
+                f = (a, a + 1, a + nx + 2, a + nx + 1)
+                fs.append(f if s else f[::-1])
+    rand = [i for i in range(nx + 1)] + [k * (nx + 1) + nx for k in range(1, nz + 1)] + [nz * (nx + 1) + i for i in range(nx - 1, -1, -1)] + [k * (nx + 1) for k in range(nz - 1, 0, -1)]
+    fs += [(rand[k], rand[(k + 1) % len(rand)], m + rand[(k + 1) % len(rand)], m + rand[k]) for k in range(len(rand))]
+    raw(vs, fs, "steel")
+    out.append(ao(A.part()))
+    A = Asset("erde")   # Klumpen auf dem Schaufelblatt
+    ell((0, .02, 0), (.15, .09, .19), "soil", lump=.5, nu=16), ell((.06, .06, .08), (.08, .06, .08), "soil", lump=.4, nu=12), ell((-.07, .05, -.07), (.07, .05, .07), "rock", nu=10)
+    out.append(ao(A.part()))
+    # Ein Erkennungsteil je Biber
+    A = Asset("krawatte")   # Prokurist: zu lang, sitzt über der Weste
+    vs = [(x, y, z) for (z, w, y) in ((.655, .034, .335), (.625, .030, .352), (.50, .058, .392), (.40, .070, .425), (.345, .0, .445)) for x in (-w, w)]
+    raw(vs + [(x, y + .016, z) for x, y, z in vs], [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(4)] + [(10 + 2 * k, 10 + 2 * k + 2, 10 + 2 * k + 3, 10 + 2 * k + 1) for k in range(4)], "navy"), ell((0, .345, .645), (.042, .03, .035), "navy", nu=12)
+    out.append(ao(A.part()))
+    A = Asset("bleistift")   # hinter dem Ohr
+    loft([(.245, -.10, 1.01), (.262, .16, 1.035)], .017, "red", seg=8), loft([(.262, .16, 1.035), (.265, .20, 1.039)], [.017, .004], "bite", seg=8)
+    out.append(ao(A.part()))
+    A = Asset("gehoer")   # Klatscher: Gehörschutz, er ist sich selbst zu laut
+    loft([(.29 * math.cos(a), -.02, .93 + .30 * math.sin(a)) for a in [math.pi * i / 14 for i in range(15)]], .024, "dark", seg=8)
+    for s in (-1, 1):
+        ell((s * .305, -.02, .915), (.062, .10, .115), "red", .8, nu=18), ell((s * .268, -.02, .915), (.045, .088, .10), "dark", .8, nu=16)
+    out.append(ao(A.part()))
+    A = Asset("becher")   # Gleichmut: Becher am Gurt
+    c = (.405, -.06, .245)
+    loft([(c[0], c[1], c[2] + z) for z in (0, .01, .10, .14)], [.055, .064, .080, .084], "mint", seg=16), ell((c[0], c[1], c[2] + .132), (.072, .072, .012), "trunk", nu=14, nv=6), ring((c[0] + .10, c[1], c[2] + .075), .042, .013, "mint", (0, 1, 0), 14, 6)
+    out.append(ao(A.part()))
+    A = Asset("rolle")   # Pfropf: Klebebandrolle am Gurt
+    ring((.425, .02, .285), .085, .036, "sack", (1, 0, 0), 20, 8), ring((.425, .02, .285), .050, .014, "dark", (1, 0, 0), 16, 6)
     out.append(ao(A.part()))
     A = Asset("klemmbrett")
     box((0, 0, 0), (.34, .025, .44), "trunk", r=.3), box((0, .016, -.01), (.29, .012, .37), "paper", r=.3), box((0, .028, .19), (.14, .03, .05), "steel", r=.5)

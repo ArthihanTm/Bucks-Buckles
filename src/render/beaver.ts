@@ -25,8 +25,17 @@ function geoFor(temper: number) {
   g.setAttribute('am', a); return (geos[temper] = g);
 }
 class Spring { x = 0; v = 0; constructor(public k: number, public c: number) {} step(to: number, dt: number) { this.v += ((to - this.x) * this.k - this.v * this.c) * dt; this.x += this.v * dt; return this.x; } }
-export type Emote = 'stamp' | 'crumple' | 'gloves' | 'clap' | 'nervous' | 'calm' | 'plug' | 'nose' | 'cheer' | 'shock' | 'hop' | 'mirror' | 'beep' | 'shrug' | 'salute' | 'spin' | 'hit' | 'flip';
-const DUR: Record<Emote, number> = { stamp: 1.5, crumple: 1.6, gloves: 1.5, clap: 1.6, nervous: 1.8, calm: 1.4, plug: 1.6, nose: 1.5, cheer: 2.4, shock: 1.0, hop: 0.7, mirror: 1.7, beep: 2.2, shrug: 1.2, salute: 1.1, spin: 1.0, hit: 0.7, flip: 1.1 };
+export type Emote = 'stamp' | 'crumple' | 'gloves' | 'clap' | 'nervous' | 'calm' | 'plug' | 'nose' | 'cheer' | 'shock' | 'hop' | 'mirror' | 'beep' | 'shrug' | 'salute' | 'spin' | 'hit' | 'flip' | 'sip' | 'tape' | 'inspect';
+const DUR: Record<Emote, number> = { stamp: 1.5, crumple: 1.6, gloves: 1.5, clap: 1.6, nervous: 1.8, calm: 1.4, plug: 1.6, nose: 1.5, cheer: 2.4, shock: 1.0, hop: 0.7, mirror: 1.7, beep: 2.2, shrug: 1.2, salute: 1.1, spin: 1.0, hit: 0.7, flip: 1.1, sip: 2.2, tape: 2.0, inspect: 2.6 };
+/** Statur und Gang je Temperament: Breite, Höhe, Kopf, Hüpfen, Wanken, Rückenlage, Schrittfolge */
+const BUILD = [{ w: 0.93, h: 1.09, head: 0.96, bob: 0.6, sway: 0.65, back: 0.08, step: 1.05 }, { w: 1.06, h: 0.93, head: 1.07, bob: 1.8, sway: 1.1, back: 0, step: 1.12 }, { w: 1.12, h: 0.97, head: 1.0, bob: 0.75, sway: 1.7, back: 0.03, step: 0.86 }, { w: 0.98, h: 0.98, head: 1.04, bob: 1.1, sway: 0.95, back: -0.13, step: 1.0 }];
+const IDLE: Emote[] = ['gloves', 'clap', 'sip', 'tape'];
+/** Mitte des Handschuhs im Raum des Handknochens: durch diesen Punkt läuft jeder Stiel */
+const PALM = new THREE.Vector3(0.076, -0.05, -0.015);
+type Held = 'back' | 'hand' | 'board' | 'away';
+/** Ein grosses Werkzeug hat immer einen Platz: Schlaufe am Rücken, Hand, unter den Füssen oder am Fahrzeug. Dazwischen wandert es in einem Bogen. */
+interface Tooling { o: THREE.Object3D; at: Held; t: number; p0: THREE.Vector3; q0: THREE.Quaternion; s0: number; p: THREE.Vector3; q: THREE.Quaternion; s: number; back: THREE.Vector3; backQ: THREE.Quaternion; mid: number }
+const SWAP = 0.2;
 
 /** Biber: eine Haut, 23 Knochen, Schwanz, Backen, Zähne und Helm laufen als Federn nach. */
 export class Beaver {
@@ -34,13 +43,18 @@ export class Beaver {
   items: Record<string, THREE.Object3D> = {};
   ph = 0; t = Math.random() * 9; blink = 2; tip = V(); tipV = V(); hv = V(); hp = V(); first = true; vy = 0;
   sq = new Spring(260, 13); lean = new Spring(90, 13); roll = new Spring(90, 11); teethX = new Spring(210, 5.5); cheek = new Spring(260, 7); helm = new Spring(150, 7); spin = 0; yaw = 0; idle = 0; swat = 0;
+  big: Record<string, Tooling> = {}; sm = { x: 0, z: 0, y: 0, L: V(), R: V() }; prev: Record<string, THREE.Quaternion> = {}; dig = 9; useWas = 0; fid = 3 + Math.random() * 3; soil: THREE.Mesh | null = null;
   emo: { n: Emote; t: number } | null = null; pop = 0; planY = 0; handGoal = { L: V(), R: V() }; flap = 0;
   constructor(public temper = 0, shadow = true) {
     const bones = NAMES.map((n) => { const b = new THREE.Bone(); b.name = n; this.b[n] = b; return b; });
     for (const n of NAMES) { const [up, x, y, z] = BONES[n], p = V(x, y, z); this.rest[n] = p.clone(); if (up) { p.sub(V(...(BONES[up].slice(1) as [number, number, number]))); this.b[up].add(this.b[n]); } this.b[n].position.copy(p); }
     this.mesh = new THREE.SkinnedMesh(geoFor(temper), uber({ fine: true })); this.mesh.add(this.b.hips); this.mesh.bind(new THREE.Skeleton(bones));
     this.mesh.castShadow = this.mesh.receiveShadow = shadow; this.mesh.frustumCulled = false; this.root.add(this.mesh); this.root.rotation.order = 'YXZ';
-    this.item('kelle', 'handR'); this.item('schaufel', 'handR'); this.item('klemmbrett', 'handL'); this.item('plan', 'handL'); this.item('stempel', 'handR'); this.item('tasse', 'handR'); this.item('sauger', 'handR'); this.item('sauger_breit', 'handR'); this.item('pfeil', 'handR');
+    for (const [n, x, lean, z, mid] of [['schaufel', 0.0, -0.62, 0.405, 0.02], ['kelle', 0.0, 0.74, 0.465, 0.06]] as const) { const o = make(n); this.root.add(o); this.big[n] = { o, at: 'back', t: 9, p0: V(), q0: new THREE.Quaternion(), s0: 1, p: V(), q: new THREE.Quaternion(), s: 1, back: V(x, 0.10, z), backQ: new THREE.Quaternion().setFromAxisAngle(Z, lean), mid }; }
+    { const o = make('erde'); o.visible = false; this.big.schaufel.o.add(o); o.position.set(0, 0.7, 0.03); this.soil = o as unknown as THREE.Mesh; }
+    for (const [n, bone] of ([['krawatte', 'spine'], ['gehoer', 'head'], ['becher', 'hips'], ['rolle', 'hips']] as const).filter((_, i) => i === temper)) { const o = make(n); this.b[bone].add(o); const R = this.rest[bone]; o.position.set(-R.x, -R.y, -R.z); }
+    if (temper === 0) { const o = make('bleistift'); this.b.head.add(o); o.position.copy(this.rest.head).negate(); }
+    this.item('klemmbrett', 'handL'); this.item('plan', 'handL'); this.item('stempel', 'handR'); this.item('tasse', 'handR'); this.item('sauger', 'handR'); this.item('sauger_breit', 'handR'); this.item('pfeil', 'handR');
     if (temper === 1) for (const s of ['pupL', 'pupR']) this.b[s].scale.setScalar(1.55);
     this.setTape();
   }
@@ -49,11 +63,23 @@ export class Beaver {
   play(n: Emote, force = false) { if (this.emo && !force && this.emo.t < DUR[this.emo.n] * 0.6) return; this.emo = { n, t: 0 }; }
   squash(v: number) { this.sq.v -= v; }
   /** Hand an einen Punkt im Körperraum führen. Der Arm dehnt sich wie Gummi. */
-  private hand(s: 'L' | 'R', goal: THREE.Vector3, tool?: THREE.Quaternion) {
+  private hand(s: 'L' | 'R', goal: THREE.Vector3, tool?: THREE.Quaternion, short = 0) {
     const sp = this.b.spine, arm = this.b['arm' + s], h = this.b['hand' + s], r = this.rest['hand' + s], a = this.rest['arm' + s];
-    t0.copy(goal).applyMatrix4(this.root.matrixWorld); sp.worldToLocal(t0).sub(arm.position); const L = clamp(t0.length(), 0.1, 0.62); t0.normalize();
+    t0.copy(goal).applyMatrix4(this.root.matrixWorld); sp.worldToLocal(t0).sub(arm.position); const L = clamp(t0.length() - short, 0.1, 0.66); t0.normalize();
     t1.copy(r).sub(a); t1.normalize(); arm.quaternion.setFromUnitVectors(t1, t0); h.position.copy(t1).multiplyScalar(L);
     if (tool) { sp.getWorldQuaternion(q0).invert(); this.root.getWorldQuaternion(q1); q0.multiply(q1).multiply(tool); h.quaternion.copy(arm.quaternion).invert().multiply(q0); } else h.quaternion.set(0, 0, 0, 1).slerp(q0.copy(arm.quaternion).invert(), 0.35);
+  }
+  /** Alle grossen Werkzeuge an ihren Platz bringen, nach den Armen, im Raum der Figur */
+  private stow(dt: number, want: Record<string, Held>, toolQ: THREE.Quaternion | undefined, grip: number) {
+    const inv = this.root.matrixWorld.clone().invert(), m = new THREE.Matrix4(), sc = V();
+    for (const [n, g] of Object.entries(this.big)) {
+      const at = want[n]; if (at !== g.at) { g.at = at; g.t = this.first ? 9 : 0; g.p0.copy(g.p); g.q0.copy(g.q); g.s0 = g.s; } g.t += dt; let s = 1;
+      if (at === 'hand') { this.b.handR.updateWorldMatrix(true, false); g.q.copy(toolQ ?? q1.identity()); g.p.copy(PALM).applyMatrix4(this.b.handR.matrixWorld).applyMatrix4(inv).sub(t1.set(0, grip, 0).applyQuaternion(g.q)); }
+      else if (at === 'board') { g.q.setFromEuler(e0.set(Math.PI / 2, 0, -Math.PI / 2, 'XYZ')).premultiply(q1.setFromAxisAngle(Z, -0.16)); g.p.set(-0.68, 0.2, 0.0); }
+      else { this.b.spine.updateWorldMatrix(true, false); m.multiplyMatrices(inv, this.b.spine.matrixWorld); m.decompose(t0, q0, sc); g.q.copy(q0).multiply(g.backQ); g.p.copy(g.back).applyMatrix4(m).sub(t1.set(0, g.mid, 0).applyQuaternion(g.q)); if (at === 'away') s = 0.001; }
+      const k = Math.min(1, g.t / SWAP), e = k * k * (3 - 2 * k); g.s = s; if (e < 1) { const p = t2.copy(g.p0).lerp(g.p, e); p.x += Math.sin(e * Math.PI) * 0.16; p.y += Math.sin(e * Math.PI) * 0.14; g.o.position.copy(p); g.o.quaternion.slerpQuaternions(g.q0, g.q, e); g.s = lerp(g.s0, s, e); g.p.copy(p); g.q.copy(g.o.quaternion); } else { g.o.position.copy(g.p); g.o.quaternion.copy(g.q); }
+      g.o.scale.setScalar(g.s); g.o.visible = g.s > 0.02;
+    }
   }
   private show(n: string, on: boolean) { const o = this.items[n]; if (o) o.visible = on; }
   private aim(n: string, x: number, y: number, z: number, px = 0, py = 0, pz = 0) { const o = this.items[n]; if (!o) return; o.rotation.set(x, y, z); o.position.set(px, py, pz); }
@@ -73,18 +99,20 @@ export class Beaver {
     this.idle = sp < 0.3 && !(s.use ?? 0) && s.mode === 'foot' ? this.idle + dt : 0;
     // Wurzel
     this.root.position.copy(s.p); let rx = 0, rz = 0, ryaw = s.yaw;
-    const q = clamp(1 + this.sq.step(0, dt), 0.62, 1.32), wide = 1 / Math.sqrt(q);
-    this.mesh.scale.set(wide, q, wide);
+    const B = BUILD[this.temper], q = clamp(1 + this.sq.step(0, dt), 0.62, 1.32), wide = 1 / Math.sqrt(q);
+    this.mesh.scale.set(wide * B.w, q * B.h, wide * B.w); b.head.scale.setScalar(B.head);
     // Gang: kurze Beine, viel Watscheln
-    this.ph += dt * (sp > 0.25 ? 3.6 + sp * 2.7 : 0); const S = Math.sin(this.ph), C = Math.cos(this.ph);
+    this.ph += dt * (sp > 0.25 ? 3.6 + sp * 2.7 : 0) * B.step; const S = Math.sin(this.ph), C = Math.cos(this.ph);
     const breathe = Math.sin(T * 2.1) * 0.008;
-    b.hips.position.y += Math.abs(C) * 0.05 * amp + breathe; b.hips.rotation.z = S * 0.13 * amp; b.hips.rotation.y = S * 0.16 * amp;
-    b.spine.rotation.z = -S * 0.1 * amp; b.head.rotation.z = -S * 0.04 * amp;
+    b.hips.position.y += Math.abs(C) * 0.05 * amp * B.bob + breathe; b.hips.rotation.z = S * 0.13 * amp * B.sway; b.hips.rotation.y = S * 0.16 * amp;
+    b.spine.rotation.z = -S * 0.1 * amp * B.sway; b.head.rotation.z = -S * 0.04 * amp * B.sway; b.spine.rotation.y = -S * 0.12 * amp * B.sway;
     const L = this.lean.step(clamp(af * 0.018 + sp * 0.028, -0.4, 0.5), dt), W = this.roll.step(clamp(-as * 0.012, -0.35, 0.35), dt);
     b.spine.rotation.x = -L * 0.75; b.hips.rotation.x = -L * 0.35; b.head.rotation.x = L * 0.7; b.spine.rotation.z += W * 0.6;
     for (const [f, k] of [['L', S], ['R', -S]] as const) { b['leg' + f].rotation.x = k * 1.0 * amp; b['foot' + f].rotation.x = -k * 0.55 * amp - (s.ground ? 0 : 0.5); b['leg' + f].position.y += Math.max(0, f === 'L' ? C : -C) * 0.05 * amp; if (!s.ground && !seat) b['leg' + f].rotation.x = f === 'L' ? 0.6 : -0.5; }
     const hl = this.handGoal.L, hr = this.handGoal.R; let toolQ: THREE.Quaternion | undefined, toolQL: THREE.Quaternion | undefined;
     hl.set(-0.45, 0.37, -0.08); hr.set(0.45, 0.37, -0.08); hl.z -= -S * 0.16 * amp; hr.z -= S * 0.16 * amp; hl.y += Math.abs(S) * 0.05 * amp; hr.y += Math.abs(S) * 0.05 * amp;
+    // Armhaltung je Temperament: stramm, flatternd, schlenkernd, besorgt vor der Brust
+    if (s.mode === 'foot') { const T0 = this.temper; if (T0 === 0) { hl.set(-0.43, 0.33, 0.02 + S * 0.1 * amp); hr.set(0.43, 0.33, 0.02 - S * 0.1 * amp); } else if (T0 === 1) { const f = Math.sin(T * 13) * 0.05 * (0.3 + amp); hl.set(-0.47, 0.50 + f, -0.14 + S * 0.12 * amp); hr.set(0.47, 0.50 - f, -0.14 - S * 0.12 * amp); } else if (T0 === 2) { hl.set(-0.48, 0.31 + Math.abs(S) * 0.03, S * 0.2 * amp); hr.set(0.48, 0.31 + Math.abs(S) * 0.03, -S * 0.2 * amp); } else { hl.set(-0.22, 0.47 + S * 0.03 * amp, -0.36); hr.set(0.22, 0.47 - S * 0.03 * amp, -0.36); } }
     if (!s.ground && !seat) { hl.set(-0.5, 0.86, -0.02); hr.set(0.5, 0.86, -0.02); }
     let lid = [0.1, 0, 0.5, 0.18][this.temper], browY = 0, browR = 0, lookX = 0, lookY = 0, dizzy = 0;
     const mood = s.mood ?? 0; browR += mood < 0 ? 0.35 * -mood : 0; browY += mood > 0 ? 0.03 * mood : -0.012 * -mood;
@@ -93,14 +121,21 @@ export class Beaver {
     this.swat = Math.max(0, this.swat - dt / 0.38);
     const seal = !!s.seal, kUp = s.mode === 'foot' && (s.kelle || seal || this.swat > 0);
     for (const n of Object.keys(this.items)) this.items[n].visible = false;
-    const k = this.items.kelle; if (k) { k.visible = true; const inHand = kUp || s.mode === 'surf' || E('plug') > 0 || (ride && !!s.brace); const par = inHand ? b.handR : b.spine; if (k.parent !== par) par.add(k); if (!inHand) { k.position.set(0.30, -0.02, 0.33); k.rotation.set(0.12, 0.35, -0.42); k.scale.setScalar(0.92); } else { k.scale.setScalar(1); k.position.set(0, -0.06, -0.02); k.rotation.set(0, 0, 0); } if (seat && !s.brace) k.visible = false; }
-    const Q = (x: number, y: number, z: number) => new THREE.Quaternion().setFromEuler(e0.set(x, y, z, 'YXZ'));
+    const Q = (x: number, y: number, z: number) => new THREE.Quaternion().setFromEuler(e0.set(x, y, z, 'YXZ')), Dir = (x: number, y: number, z: number, roll = 0) => { const d = V(x, y, z).normalize(), q = new THREE.Quaternion().setFromUnitVectors(Y, d); return q.multiply(new THREE.Quaternion().setFromAxisAngle(Y, roll)); };
+    let grip = -0.05, both = 0; const held: Record<string, Held> = { kelle: 'back', schaufel: 'back' }; if (kUp || s.mode === 'surf' || E('plug') > 0 || (ride && !!s.brace)) held.kelle = 'hand'; else if (drive || ride) held.kelle = 'away'; if (drive || ride) held.schaufel = 'away'; if (s.mode === 'surf') held.schaufel = 'board';
+    this.dig += dt; if (use > this.useWas + 0.3 && tool === 'schaufel') this.dig = 0; this.useWas = use; if (this.soil) this.soil.visible = this.dig > 0.1 && this.dig < 0.27;
     if (work && kUp) {
       if (this.swat > 0) { const w = 1 - this.swat, a = lerp(1.5, -1.5, smooth(0, 0.7, w)); hr.set(Math.sin(a) * 0.45, 0.45, -Math.cos(a) * 0.42 - 0.05); toolQ = Q(-1.35, -a, 0); hl.set(-0.3, 0.55, -0.2); b.spine.rotation.y = -a * 0.35; }
-      else { const w = seal ? Math.sin(T * 31) * 0.014 : 0; hr.set(0.14 + w, 0.36, -0.46); hl.set(-0.16 + w, 0.52, -0.5); toolQ = Q(-0.16, 0, 0); if (seal) { b.spine.rotation.x -= 0.24; b.hips.rotation.x -= 0.15; b.legL.rotation.x = -0.5; b.legR.rotation.x = -0.35 + Math.sin(T * 9) * 0.12; lid = Math.max(lid, 0.55); browR = 0.4; b.head.rotation.x += 0.1; b.head.rotation.y = 0.35; } }
+      else { const w = seal ? Math.sin(T * 31) * 0.014 : 0; hr.set(0.10 + w, 0.34, -0.44); hl.set(-0.16 + w, 0.60, -0.46); toolQ = Q(-0.16, 0, 0); grip = 0.02; if (seal) { b.spine.rotation.x -= 0.24; b.hips.rotation.x -= 0.15; b.legL.rotation.x = -0.5; b.legR.rotation.x = -0.35 + Math.sin(T * 9) * 0.12; lid = Math.max(lid, 0.55); browR = 0.4; b.head.rotation.x += 0.1; b.head.rotation.y = 0.35; } }
     } else if (work && s.gnaw && use > 0) { const g = Math.sin(T * 34); b.spine.rotation.x -= 0.42; b.hips.rotation.x -= 0.2; b.head.rotation.x += 0.1 + g * 0.10; b.teeth.position.y += g * 0.02; b.teeth.position.z -= 0.05; hl.set(-0.26, 0.46, -0.5); hr.set(0.26, 0.46, -0.5); lid = 0.55; browR = 0.3; this.cheek.v += g * 0.6; }
     else if (work && s.board) { hl.set(-0.24, 0.42, -0.42); hr.set(0.24, 0.42, -0.42); if (use > 0) { const h = Math.sin(use * Math.PI); hl.y += h * 0.1; hr.y += h * 0.18; b.spine.rotation.x -= h * 0.3; } }
-    else if (work && tool === 'schaufel') { this.show('schaufel', true); const h = Math.sin(Math.min(1, use * 1.2) * Math.PI); hr.set(0.26, 0.42 + h * 0.12, -0.3 - h * 0.1); hl.set(-0.02, 0.52 + h * 0.15, -0.42); toolQ = Q(-2.35 + h * 0.9, 0, 0.35); this.aim('schaufel', 0, 0, 0, 0, 0.02, 0); b.spine.rotation.x -= h * 0.35; }
+    else if (work && tool === 'schaufel') { // tragen, bereithalten, stechen, hebeln, werfen
+      held.schaufel = 'hand'; const D0 = this.dig, key = (a: number[], c: number[], f: number) => a.map((v, i) => lerp(v, c[i], f)); let P: number[];
+      const ready = [0.42, 0.66, -0.12, -0.48, -0.50, -0.72], stab = [0.40, 0.70, -0.20, -0.42, -0.74, -0.53], pry = [0.44, 0.42, -0.06, -0.46, -0.12, -0.88], toss = [0.10, 0.50, -0.46, 0.80, 0.50, -0.34], carry = [0.33, 0.56, -0.26, 0.12, 0.80, 0.60];
+      if (D0 < 0.42) { P = D0 < 0.08 ? key(ready, stab, D0 / 0.08) : D0 < 0.2 ? key(stab, pry, smooth(0.08, 0.2, D0)) : D0 < 0.32 ? key(pry, toss, smooth(0.2, 0.3, D0)) : key(toss, ready, smooth(0.32, 0.42, D0)); const push = 1 - Math.abs(D0 / 0.42 - 0.25) * 1.6; b.spine.rotation.x -= Math.max(0, push) * 0.38; b.hips.position.y -= Math.max(0, push) * 0.05; b.spine.rotation.y += (P[3] > 0 ? -0.5 : 0.12) * smooth(0.12, 0.3, D0) * (1 - smooth(0.32, 0.42, D0)); lid = 0.5; browR = 0.3; }
+      else P = key(ready, carry, smooth(0.5, 2.2, sp));
+      hr.set(P[0], P[1], P[2]); toolQ = Dir(P[3], P[4], P[5], Math.PI); grip = -0.24; both = 1 - smooth(0.6, 1.6, sp) * (D0 < 0.42 ? 0 : 1);
+    }
     // Bauplan: im Stand vor der Nase, zuerst verkehrt herum
     const plan = clamp(s.plan ?? 0, 0, 1), pw = Math.max(plan, E('stamp'), E('crumple'), E('flip')); this.pop = lerp(this.pop, pw > 0.05 && !kUp ? 1 : 0, 1 - Math.exp(-dt * 12));
     if (this.pop > 0.05 && !seat && this.items.plan) {
@@ -130,9 +165,8 @@ export class Beaver {
       if (s.mark) { this.show('pfeil', true); hr.set(0.5, 0.95, -0.1); toolQ = Q(-0.1, s.mark > 0 ? 0 : Math.PI, 0); }
     }
     if (s.mode === 'surf') { // ernste Miene, seitlicher Stand, Kelle als Ruder
-      this.show('schaufel', true); const sh = this.items.schaufel; if (sh && sh.parent !== this.mesh) this.mesh.add(sh); if (sh) { sh.position.set(0, 0.02, 0.05); sh.rotation.set(-Math.PI / 2, 0, Math.PI / 2); }
-      ryaw = s.yaw + 1.15; rz = clamp(-as * 0.03, -0.35, 0.35) + Math.sin(T * 5) * 0.05; b.hips.position.y -= 0.05; b.legL.rotation.z = -0.45; b.legR.rotation.z = 0.45; b.head.rotation.y = -1.0; hl.set(-0.58, 0.72 + Math.sin(T * 5) * 0.06, -0.05); hr.set(0.5, 0.42, 0.24); toolQ = Q(0.4, 0.4, -2.0); lid = 0.5; browR = 0.28; if (this.spin > 0) { this.spin -= dt; ryaw += this.spin * 14; }
-    } else { const sh = this.items.schaufel; if (sh && sh.parent !== b.handR) b.handR.add(sh); }
+      this.root.position.y += 0.07; ryaw = s.yaw + 1.15; rz = clamp(-as * 0.03, -0.35, 0.35) + Math.sin(T * 5) * 0.05; b.hips.position.y -= 0.05; b.legL.rotation.z = -0.45; b.legR.rotation.z = 0.45; b.head.rotation.y = -1.0; hl.set(-0.58, 0.72 + Math.sin(T * 5) * 0.06, -0.05); hr.set(0.5, 0.42, 0.24); toolQ = Dir(0.45, -0.72, 0.55); grip = 0.0; lid = 0.5; browR = 0.28; if (this.spin > 0) { this.spin -= dt; ryaw += this.spin * 14; }
+    }
     if (s.mode === 'slide') { rx = -1.45; this.root.position.y += 0.34; hl.set(-0.3, 1.15, -0.1); hr.set(0.3, 1.15, -0.1); b.legL.rotation.x = Math.sin(T * 22) * 0.5 - 0.2; b.legR.rotation.x = -Math.sin(T * 22) * 0.5 - 0.2; b.head.rotation.x = 0.9; lid = -0.1; browY = 0.04; }
     // Posen für besondere Momente. Die Beine gehören weiterhin dem Spieler.
     let w = E('stamp', 0.12); if (w) { const p = smooth(0.35, 0.5, et) * (1 - smooth(0.62, 0.8, et)); this.show('stempel', true); hr.lerp(t2.set(0.04, 0.80 - p * 0.24, -0.56 - p * 0.05), w); this.aim('stempel', Math.PI, 0, 0, 0, -0.02, -0.04); if (et > 0.5 && et - dt <= 0.5) this.squash(1.6); browR = 0.3; lid = 0.35; b.head.rotation.x += 0.12 * p; }
@@ -147,18 +181,28 @@ export class Beaver {
     w = E('mirror', 0.2); if (w && drive) { hr.lerp(t2.set(0.30, 0.92 + smooth(0.5, 0.9, et) * 0.08, -0.52), w); b.head.rotation.y = -0.45 * w; b.head.rotation.x += 0.16 * w; lookY = 0.6; if (et > 1) lid = 0.5; }
     w = E('shrug', 0.2); if (w) { hl.lerp(t2.set(-0.52, 0.62, -0.12), w); hr.lerp(t2.set(0.52, 0.62, -0.12), w); b.head.rotation.z = 0.25 * w; lid = 0.4; browY += 0.03; }
     w = E('salute', 0.12); if (w) { hr.lerp(t2.set(0.2, 1.02, -0.22), w); lid = 0.4; }
+    w = E('sip', 0.25, 0.4); if (w && !seat) { this.show('tasse', true); const u = smooth(0.4, 0.8, et) * (1 - smooth(1.4, 1.7, et)); hr.lerp(t2.set(0.20 - u * 0.07, 0.52 + u * 0.27, -0.42 - u * 0.05), w); toolQ = Q(-u * 0.75, 0.3, 0); this.aim('tasse', 0, 0, 0, 0.09, -0.02, -0.05); b.head.rotation.x += u * 0.28; lid = lerp(lid, 1, u); browY += 0.02 * u; }
+    w = E('tape', 0.2, 0.3); if (w && !seat) { b.spine.rotation.y += 0.85 * w; b.head.rotation.y = 0.75 * w; hr.lerp(t2.set(0.34, 0.44 + Math.abs(Math.sin(et * 11)) * 0.1, 0.34), w); lookX = 1; browR = 0.35 * w; lid = 0.2; }
+    w = E('inspect', 0.2, 0.3); if (w && !seat) { this.show('klemmbrett', true); hl.lerp(t2.set(-0.18, 0.56, -0.44), w); toolQL = Q(0.45, Math.PI, 0); this.aim('klemmbrett', 0, 0, 0, 0.02, 0.05, 0.02); hr.lerp(t2.set(0.10 + Math.sin(et * 15) * 0.05, 0.64 - (et % 0.8) * 0.06, -0.50), w); b.head.rotation.x -= 0.22 * w; const n = Math.max(0, Math.sin(et * 5)); b.head.rotation.x += n * 0.12; lid = 0.42; browR = 0.22; }
     w = E('hop', 0.05); if (w) { lid = -0.1; browY += 0.03; }
     w = E('calm', 0.1); if (w) lid = 0.62;
     // Prokurist steht zu aufrecht, Klatscher federt
-    if (s.mode === 'foot' && this.temper === 0) b.spine.rotation.x += 0.07; if (s.mode === 'foot' && this.temper === 1 && sp < 0.2) b.hips.position.y += Math.abs(Math.sin(T * 4.2)) * 0.012;
+    if (this.idle > 0 && !em && s.mode === 'foot' && !this.pop) { this.fid -= dt; if (this.fid < 0) { this.fid = 5 + Math.random() * 5; this.play(this.temper === 0 && Math.random() < 0.55 ? 'inspect' : IDLE[this.temper]); } } else this.fid = Math.max(this.fid, 2.2);
+    if (s.mode === 'foot') b.spine.rotation.x += B.back; if (s.mode === 'foot' && this.temper === 1 && sp < 0.2) b.hips.position.y += Math.abs(Math.sin(T * 4.2)) * 0.012;
+    // Überblenden: kein Gelenk springt beim Wechsel zwischen Gehen, Graben, Surfen und Einsteigen
+    const kb = this.first ? 1 : 1 - Math.exp(-dt * 24), kh = this.first ? 1 : 1 - Math.exp(-dt * 30), M = this.sm; for (const n of ['hips', 'spine', 'legL', 'legR', 'footL', 'footR']) { const p = (this.prev[n] ??= b[n].quaternion.clone()); if (this.first) p.copy(b[n].quaternion); p.slerp(b[n].quaternion, kb); b[n].quaternion.copy(p); }
+    M.x += (rx - M.x) * kb; M.z += (rz - M.z) * kb; M.y += (Math.atan2(Math.sin(ryaw - s.yaw - M.y), Math.cos(ryaw - s.yaw - M.y))) * kb; rx = M.x; rz = M.z; ryaw = s.yaw + M.y;
+    for (const g of Object.values(this.big)) if (g.t < SWAP && (g.at === 'hand' || g.at === 'back') && !seat) hr.lerp(t2.set(0.27, 0.72, 0.20), Math.sin((1 - g.t / SWAP) * (g.at === 'hand' ? 1 : 0.6) * Math.PI * 0.5)); // Griff über die Schulter
+    if (this.first) { M.L.copy(hl); M.R.copy(hr); } M.L.lerp(hl, kh); M.R.lerp(hr, kh); hl.copy(M.L); hr.copy(M.R);
     this.root.rotation.set(rx, ryaw, rz); if (s.q) { q0.setFromEuler(e0.set(rx, ryaw - s.yaw, rz, 'YXZ')); this.root.quaternion.copy(s.q).multiply(q0); }
     this.root.updateMatrixWorld(true);
-    this.hand('L', hl, toolQL); this.hand('R', hr, toolQ);
+    this.hand('R', hr, toolQ); if (both > 0.02 && toolQ) { this.b.handR.updateWorldMatrix(true, false); t2.copy(PALM).applyMatrix4(this.b.handR.matrixWorld); this.root.worldToLocal(t2); const on = V(0, 0.5, 0).applyQuaternion(toolQ).add(t2); hl.lerp(on, both); this.hand('L', hl, undefined, 0.075 * both); } else this.hand('L', hl, toolQL);
     if (hang) { // Zähne (gestreckt) oder Pfoten bleiben am Griff
       const side = s.side ?? -1, out = clamp((gx * side - 0.18) / 0.62, 0, 1); this.root.updateMatrixWorld(true); b.teeth.getWorldPosition(t2); t2.y -= 0; t2.sub(s.p); // s.p ist hier der Griff
       this.root.position.sub(t2.multiplyScalar(out)); if (out < 1) { const g = t1.set(0, -1.36, 0.12).applyQuaternion(s.q ?? this.root.quaternion).multiplyScalar(1 - out); this.root.position.add(g); }
       this.root.updateMatrixWorld(true);
     }
+    this.stow(dt, held, toolQ, grip);
     // Schwanz als Pendel im Raum
     b.tail1.rotation.set(0, 0, 0); b.tail2.rotation.set(0, 0, 0); b.hips.updateMatrixWorld(true);
     const base = b.tail1.getWorldPosition(t0), want = t1.set(0, s.mode === 'foot' ? 0.44 : 0.02, s.mode === 'foot' ? 0.44 : 0.62).applyMatrix4(b.tail1.matrixWorld);

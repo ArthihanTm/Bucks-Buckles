@@ -3,6 +3,7 @@ import { VEHICLES, type UpgradeId } from '../config';
 import { clamp } from '../core/math';
 import type { CarView } from '../sim/types';
 import { make, type Inst } from './models';
+import { paint, uber } from './uber';
 
 /** Radstand, Spur, Radgrösse und Radmodell je Bild */
 const WHEELS: Record<string, { b: number; t: number; f: [string, number]; r: [string, number] }> = {
@@ -17,6 +18,13 @@ export class Car {
     for (const [i, [front, s]] of ([[true, -1], [true, 1], [false, -1], [false, 1]] as [boolean, number][]).entries()) { const [n, r] = front ? w.f : w.r, g = make(n, { fine: true }); if (s < 0) g.children.forEach((c) => (c.rotation.y = Math.PI)); const h = new THREE.Group(); h.add(g); h.rotation.order = 'YXZ'; h.position.set((s * w.t) / 2, r, ((front ? -1 : 1) * w.b) / 2 + (model === 'tractor' && !front ? -0.2 : 0)); this.root.add(h); this.wheels.push({ g: h, r, front, i, x: s }); }
     if (this.m.parts.bordwand) this.m.parts.bordwand.visible = this.m.parts.klappe.visible = ups.includes('sideboards');
     for (const n of ['gurt1', 'gurt2']) if (this.m.parts[n]) this.m.parts[n].visible = false;
+  }
+  rack: THREE.Group | null = null;
+  /** Werkzeug der sitzenden Mannschaft, an der Kabinenrückwand festgeschnallt */
+  tools(on: boolean) {
+    if (this.model !== 'pickup' && this.model !== 'van') return; if (!this.rack) { const g = (this.rack = new THREE.Group()), y = this.model === 'van' ? 1.62 : 1.36, z = this.model === 'van' ? -0.22 : 0.13, sch = make('schaufel', { fine: true }), kel = make('kelle', { fine: true }); sch.rotation.set(0, 0, -Math.PI / 2); sch.position.set(-0.16, y - 0.12, z + 0.02); kel.rotation.set(0, 0, Math.PI / 2 - 0.12); kel.position.set(0.12, y + 0.08, z + 0.05); g.add(sch, kel);
+      for (const [x, h] of [[-0.34, 0.02], [0.18, -0.02]]) { const l = new THREE.Mesh(paint(new THREE.TorusGeometry(0.15, 0.028, 6, 18), 'belt'), uber()); l.scale.set(0.5, 1.15, 1); l.rotation.y = Math.PI / 2; l.position.set(x, y + h - 0.02, z + 0.01); l.castShadow = true; g.add(l); } this.body.add(g); }
+    this.rack.visible = on;
   }
   lid = 0; lidV = 0;
   /** Ladeklappe: hängt beim Beladen herunter und schlägt vor der Fahrt mit Nachwippen zu */

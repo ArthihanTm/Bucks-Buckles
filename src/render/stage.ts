@@ -72,7 +72,7 @@ export class Stage {
       case 'vault': this.fx.dust(p!, 16, 1.3, 3, 1.4); this.rig.shake(0.16); this.all('shock'); break;
       case 'burst': this.fx.dust(p!, 10, 0.9, 2.4); this.rig.shake(0.1); for (const x of this.crew.values()) if (x.b.pop > 0.2 || Math.random() < 0.5) x.b.play('crumple', true); st?.b.play('crumple', true); break;
       case 'built': this.fx.chips(p!, 5); this.fx.dust(p!, 4, 0.45); a?.b.squash(0.7); break;
-      case 'dig': this.fx.dust(p!, 7, 0.6, 1.6, 2.2); a?.b.squash(0.5); break;
+      case 'dig': this.fx.dust(p!, 4, 0.5, 1.4, 1.6); this.fx.clods(p!, 9); a?.b.squash(0.5); break;
       case 'gnaw': this.fx.chips(p ?? [0, 0, 0], e.n === 0 ? 1 : 5, 0.8); break;
       case 'harvest': this.fx.chips(p!, 22, 1.2); this.fx.dust(p!, 9, 0.8); a?.b.play('cheer'); break;
       case 'creak': if (p) this.fx.chips(p, 2, 0.6); break;
@@ -119,6 +119,7 @@ export class Stage {
     const vn = T3(v.truck.v), acc = vn.clone().sub(this.pv).multiplyScalar(1 / Math.max(dt, 0.004)).applyQuaternion(iq); if (dt > 0) this.pv.copy(vn); const drive = v.phase === 'drive' || v.phase === 'home', k = 1 - Math.exp(-dt * 9); this.gx += ((drive ? clamp(-acc.x / 9.81, -1.3, 1.3) : 0) - this.gx) * k; this.gz += ((drive ? clamp(acc.z / 9.81, -1.3, 1.3) : 0) - this.gz) * k;
     this.truck.update(v.truck, dt, amt, this.gx * 9.81, this.gz * 9.81); this.truck.root.updateMatrixWorld(true);
     this.truck.flap(v.phase === 'prep' || v.phase === 'flow' || v.phase === 'decide', dt, this.t < 0.2);
+    this.truck.tools(v.phase === 'drive' || v.phase === 'end' || (v.phase === 'board' && v.pt > 0.5) || (v.phase === 'home' && v.players.some((p) => p.mode === 'seat')));
     // Am Ziel ist das Gold schon verbucht, liegt aber noch hinten drauf
     const got = v.phase === 'end' && v.result?.kind === 'paid' ? v.result.paid : 0, held = got ? Math.min(got, v.cap.strap) : v.money.strapped, free = got ? got - held : v.money.loose;
     this.truck.straps(held, v.cargo.sx, v.cargo.sz, dt); { // wirksame Schwerkraft im Fahrzeugraum: was die Münzen spüren
