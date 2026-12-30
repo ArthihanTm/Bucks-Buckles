@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { add, rot, yawQ, type V3 } from '../src/core/math';
 import { MAPS } from '../src/sim/maps';
 import { bodyOf } from '../src/sim/maps/koerper';
-import { onRoad, project } from '../src/sim/maps/roads';
+import { onDeck, onRoad, project } from '../src/sim/maps/roads';
 import type { MapDef, ObstacleDef } from '../src/sim/maps/types';
 import { initPhysics } from '../src/sim/phys';
 import { World } from '../src/sim/world';
@@ -41,6 +41,12 @@ describe('Körper der Umgebung', () => {
   });
   it('dauernder Druck gegen das Maisfeld kostet nur einmal', () => { const w = start('smalltown'), r = w.map.roads.find((x) => x.id === 'mais')!, q = onRoad(r, 89, 0, 0.7); w.truck.place(q.p, q.yaw - Math.PI / 2); run(w, 0.3); w.takeEvents(); let hits = 0; const i = w.players[0].input; for (let k = 0; k < 420; k++) { i.gas = 1; i.steer = 0; w.step(); for (const e of w.takeEvents()) if (e.k === 'hit' && (e.v ?? 0) > 0) hits++; } expect(hits).toBe(1); expect(w.truck.speed).toBeLessThan(1); });
   it('die Maisroute bleibt ganz befahrbar', () => { const w = start('smalltown'); w.command('a', { t: 'mark', road: 'mais' }); let t = 0; const seen = new Set<string>(); while (w.phase === 'drive' && t < 40 && !seen.has('land1')) { drive(w, 11); w.step(); t += 1 / 60; seen.add(w.locate(w.truck.pos).road.id); for (const e of w.takeEvents()) if (e.k === 'hit') expect(e.s, `Anstoss auf der Maisroute: ${e.s}`).not.toMatch(/^maisfeld|^baum|^busch|^fels/); } expect([...seen]).toContain('mais'); expect([...seen]).toContain('land1'); });
+  it('wer neben der Strasse festsitzt, kommt samt Ladung auf eine Fahrbahn zurück, nie in den Graben', () => {
+    for (const map of ['smalltown', 'downtown'] as const) { const probe = start(map); for (const road of probe.map.roads) for (let s = 6; s < road.length; s += 34) for (const off of [-7, 7]) {
+      const w = start(map), q = onRoad(w.map.roads.find((r) => r.id === road.id)!, s, off), y = w.map.height(q.p[0], q.p[2]); w.truck.place([q.p[0], y + 0.8, q.p[2]], q.yaw); run(w, 3, () => drive(w, 8)); if (w.phase !== 'drive') continue;
+      w.truck.speed = 0; const before = w.led.aboard; w.command('a', { t: 'upright' }); run(w, 0.05); expect(onDeck(w.map.roads, w.truck.pos), `${map} ${road.id} bei ${s} m: ${w.truck.pos.map((x) => x.toFixed(1))}`).toBe(true); expect(w.led.aboard).toBe(before);
+    } }
+  });
   it('Biber laufen nicht durch Stämme und Maisreihen', () => {
     for (const kind of ['tree', 'corn']) { const w = new World({ map: 'smalltown', seed: 1, upgrades: [], vehicle: 'pickup', run: 't' }), p = w.addPlayer('a')!; run(w, 0.3); const o = kind === 'tree' ? w.map.obstacles.filter((x) => x.kind === 'tree').sort((a, b) => Math.hypot(a.p[0], a.p[2]) - Math.hypot(b.p[0], b.p[2]))[0] : w.map.obstacles.find((x) => x.id === 'maisfeld')!; const d: V3 = kind === 'tree' ? [0, 0, -1] : rot(yawQ(o.yaw ?? 0), [Math.sign(1), 0, 0]); const r = w.map.roads.find((x) => x.id === 'mais')!, s = kind === 'corn' ? project(r, o.p[0], o.p[2]) : null, q = s ? onRoad(r, s.s).p : ([o.p[0], 0, o.p[2] + 3] as V3); void d;
       const dir: V3 = [o.p[0] - q[0], 0, o.p[2] - q[2]], l = Math.hypot(dir[0], dir[2]); p.body.setTranslation({ x: q[0], y: w.map.height(q[0], q[2]) + 1, z: q[2] }, true); p.input.yaw = Math.atan2(-dir[0], -dir[2]); let far = -99; for (let k = 0; k < 240; k++) { p.input.mz = -1; w.step(); const a = p.body.translation(); far = Math.max(far, ((a.x - o.p[0]) * dir[0] + (a.z - o.p[2]) * dir[2]) / l); } const side = p.body.translation(); const off = Math.abs(((side.x - o.p[0]) * dir[2] - (side.z - o.p[2]) * dir[0]) / l); if (off < 0.3) expect(far, kind).toBeLessThan(0.1); }

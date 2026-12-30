@@ -6,7 +6,7 @@ import { Piece, freeBoard } from './chute';
 import { ContactTracker, pctOf, split } from './damage';
 import { Ledger } from './ledger';
 import { MAPS } from './maps';
-import { findPath, nearest, onRoad } from './maps/roads';
+import { findPath, inDitch, nearest, onDeck, onRoad } from './maps/roads';
 import type { MapDef, ObstacleDef, PieceDef, Road } from './maps/types';
 import { Chaser, Traffic } from './npc';
 import { GROUPS, RAPIER } from './phys';
@@ -338,7 +338,7 @@ export class World {
   }
   level = 0;
   upright() {
-    if (!(this.truck.stuck || Math.abs(this.truck.speed) < 1.2)) return;
+    if (!(this.truck.stuck || Math.abs(this.truck.speed) < 1.2 || inDitch(this.map.roads, this.truck.pos))) return;
     const s = this.truck.safe; this.truck.place(add(s.p, [0, 0.5, 0]), s.yaw); this.cargo.level(); this.hits.upright(); this.rescued = true; this.ev('upright', { p: s.p });
   }
   /** loses Geld fällt auf die Strasse */
@@ -428,7 +428,7 @@ export class World {
       if (Math.abs(tr.speed) < 0.6 && next) { this.setDriver(next.id); this.driverGone = 0; this.graceUsed = true; }
     }
     this.lastDrive = inp; tr.r = this.led.aboard / this.cap.nominal; tr.loadX = this.cargo.sx; tr.loadZ = this.cargo.sz;
-    tr.step(inp, this.surfaceOf, parked);
+    const safe = tr.safe; tr.step(inp, this.surfaceOf, parked); if (tr.safe !== safe && !onDeck(this.map.roads, tr.safe.p)) tr.safe = safe; // zurück geht es immer auf die Fahrbahn, nie in den Graben
   }
   graceUsed = false;
   private afterDrive() {

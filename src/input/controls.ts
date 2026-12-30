@@ -21,7 +21,7 @@ export interface CtlOpts { sens: number; invert: boolean; assist: boolean; binds
 export class Controls {
   down = new Set<string>(); masked = new Set<string>(); touch: Partial<Record<Act, boolean>> = {}; stick = { x: 0, y: 0 }; yaw = 0; pitch = 0; look = 0; lookT = 9; device: Device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'key'; steer = 0; pressed = new Set<Act>(); prev = new Set<Act>(); active = true; pad: Gamepad | null = null; ax = [0, 0, 0, 0]; drag: number | null = null; moved = false; onLost: (() => void) | null = null; locked = false; capture: ((c: string) => void) | null = null; touchMask = false;
   constructor(readonly el: HTMLElement, public o: CtlOpts) {
-    const press = (c: string) => { if (this.capture) { const f = this.capture; this.capture = null; f(c); return true; } this.down.add(c); this.device = 'key'; return false; };
+    const press = (c: string) => { if (this.capture) { const f = this.capture; this.capture = null; f(c); return true; } this.down.add(c); this.fresh.add(c); this.device = 'key'; return false; };
     addEventListener('keydown', (e) => { if (e.repeat && !this.capture) { if (this.active && /Arrow|Space|Backspace/.test(e.code)) e.preventDefault(); return; } const t = e.target as HTMLElement; if (t.matches?.('input, textarea, select')) return; if (press(e.code) || (this.active && /Arrow|Space|Backspace|Tab/.test(e.code) && !t.matches?.('button, a, [tabindex]'))) e.preventDefault(); });
     addEventListener('keyup', (e) => { this.down.delete(e.code); this.masked.delete(e.code); });
     addEventListener('blur', () => this.clear()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.clear(); }); addEventListener('contextmenu', (e) => { if (this.active || (e.target as HTMLElement).tagName === 'CANVAS') e.preventDefault(); });
@@ -33,18 +33,21 @@ export class Controls {
     addEventListener('wheel', (e) => { if (!this.active) return; const c = e.deltaY > 0 ? 'WheelDown' : 'WheelUp'; if (this.capture) { press(c); return; } this.wheel = c; }, { passive: true });
   }
   wheel = ''; private letGo = false;
+  /** Antipper, die kürzer sind als ein Bild: gelten trotzdem für genau ein Bild, auch bei niedriger Bildrate */
+  private fresh = new Set<string>(); private brief = new Set<string>();
+  tap(a: Act) { this.touch[a] = true; this.fresh.add(`touch:${a}`); }
   /** Zeiger absichtlich freigeben, ohne dass daraus eine Pause wird */
   release() { if (document.pointerLockElement) { this.letGo = true; document.exitPointerLock(); } }
   grab() { if (this.device === 'key' && !document.pointerLockElement) { const r = this.el.requestPointerLock?.() as unknown as Promise<void> | undefined; r?.catch?.(() => {}); } }
   turn(x: number, y: number) { this.yaw += x; this.pitch = clamp(this.pitch + (this.o.invert ? -y : y), -0.85, 0.75); this.look = clamp(this.look + x, -2.4, 2.4); this.lookT = 0; }
   /** alles loslassen: Fokusverlust, Pause, unterbrochene Berührung */
-  clear() { this.down.clear(); this.touch = {}; this.stick = { x: 0, y: 0 }; this.steer = 0; }
+  clear() { this.down.clear(); this.fresh.clear(); this.brief.clear(); this.touch = {}; this.stick = { x: 0, y: 0 }; this.steer = 0; }
   /** Beim Phasenwechsel gilt eine gehaltene Taste erst nach dem Loslassen wieder */
-  latch() { for (const c of this.down) if (!/Key[WASD]|Arrow/.test(c)) this.masked.add(c); this.touchMask = Object.values(this.touch).some(Boolean); this.padMask = this.pad ? this.pad.buttons.map((b) => b.pressed) : []; this.look = 0; }
+  latch() { for (const c of this.down) if (!/Key[WASD]|Arrow/.test(c)) this.masked.add(c); this.fresh.clear(); this.brief.clear(); this.touchMask = Object.values(this.touch).some(Boolean); this.padMask = this.pad ? this.pad.buttons.map((b) => b.pressed) : []; this.look = 0; }
   private padMask: boolean[] = [];
   codes(a: Act) { return this.o.binds[a] ?? ACTS.find((x) => x.id === a)!.def; }
   is(a: Act): boolean {
-    if (this.touch[a] && !this.touchMask) return true; for (const c of this.codes(a)) if ((this.down.has(c) && !this.masked.has(c)) || this.wheel === c) return true;
+    if ((this.touch[a] || this.brief.has(`touch:${a}`)) && !this.touchMask) return true; for (const c of this.codes(a)) if (((this.down.has(c) || this.brief.has(c)) && !this.masked.has(c)) || this.wheel === c) return true;
     const p = ACTS.find((x) => x.id === a)!.pad; return p !== undefined && !!this.pad?.buttons[p]?.pressed && !this.padMask[p];
   }
   label(a: Act): string { if (this.device === 'pad') { const p = ACTS.find((x) => x.id === a)!.pad; return p === undefined ? '' : PAD[p]; } if (this.device === 'touch') return ''; return keyName(this.codes(a)[0]); }
@@ -52,7 +55,7 @@ export class Controls {
   poll(dt: number) {
     const g = [...(navigator.getGamepads?.() ?? [])].find((x) => x?.connected && x.mapping === 'standard') ?? null; this.pad = g;
     if (g) { const dz = (v: number) => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84); this.ax = g.axes.map(dz); if (g.buttons.some((b) => b.pressed) || this.ax.some((v) => Math.abs(v) > 0.2)) this.device = 'pad'; this.padMask = this.padMask.map((m, i) => m && g.buttons[i]?.pressed); if (this.active && (this.ax[2] || this.ax[3])) this.turn(-this.ax[2] * Math.abs(this.ax[2]) * dt * 3.2 * this.o.sens, -this.ax[3] * Math.abs(this.ax[3]) * dt * 2.2 * this.o.sens); } else this.ax = [0, 0, 0, 0];
-    if (this.touchMask && !Object.values(this.touch).some(Boolean)) this.touchMask = false; const now = new Set<Act>(); for (const a of ACTS) if (this.is(a.id)) now.add(a.id); this.pressed = new Set([...now].filter((a) => !this.prev.has(a))); this.prev = now; this.wheel = ''; this.lookT += dt;
+    this.brief = this.fresh; this.fresh = new Set(); if (this.touchMask && !Object.values(this.touch).some(Boolean)) this.touchMask = false; const now = new Set<Act>(); for (const a of ACTS) if (this.is(a.id)) now.add(a.id); this.pressed = new Set([...now].filter((a) => !this.prev.has(a))); this.prev = now; this.wheel = ''; this.lookT += dt;
   }
   hit(a: Act) { return this.pressed.has(a); }
   /** Eingabe für die Simulation. seat: -1 zu Fuss, 0 am Steuer, ab 1 Mitfahrt */

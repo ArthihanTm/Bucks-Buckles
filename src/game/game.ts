@@ -7,6 +7,7 @@ import { Stage } from '../render/stage';
 import * as THREE from 'three';
 import { book, buy, downtownOpen, nextSeed, workshopOpen, type Career } from '../sim/career';
 import { MAPS } from '../sim/maps';
+import { inDitch } from '../sim/maps/roads';
 import { NetSession } from '../net/client';
 import { CODE, type Lead } from '../net/protocol';
 import type { Ev, Result, View } from '../sim/types';
@@ -23,7 +24,7 @@ const READY: MapId[] = (Object.keys(MAPS) as MapId[]).filter((m) => m !== 'home'
 const majority = (v: View) => { const on = v.players.filter((p) => p.on), n = new Map<string, number>(); for (const [a, b] of Object.entries(v.votes.driver)) if (on.some((p) => p.id === a)) n.set(b, (n.get(b) ?? 0) + 1); return on.length < 2 || [...n.values()].some((k) => k * 2 > on.length); };
 /** Hält Sitzung, Bild, Ton und Oberfläche zusammen. Spielregeln stehen in src/sim. */
 export class Game {
-  store: Store; stage: Stage; ctl: Controls; hud: Hud; ui: Screens; touch: Touch; audio = new Audio(); s!: Session; guide = new Guide(); phase = ''; title = true; last = 0; endT = -1; result: Result | null = null; stuck = 0; saveT = 0; decideT = 0; tips = 0; trial: UpgradeId | null = null; map: MapId = 'smalltown'; ema = 16; slowT = 0; frames = 0; testing: string; blende: HTMLElement; busyLoad = false; lastRun = ''; stats: number[] | null = null; raf = 0; lostT = 0;
+  store: Store; stage: Stage; ctl: Controls; hud: Hud; ui: Screens; touch: Touch; audio = new Audio(); s!: Session; guide = new Guide(); phase = ''; title = true; last = 0; endT = -1; result: Result | null = null; stuck = 0; ditch = false; saveT = 0; decideT = 0; tips = 0; trial: UpgradeId | null = null; map: MapId = 'smalltown'; ema = 16; slowT = 0; frames = 0; testing: string; blende: HTMLElement; busyLoad = false; lastRun = ''; stats: number[] | null = null; raf = 0; lostT = 0;
   constructor(canvas: HTMLCanvasElement, readonly el: HTMLElement, q: URLSearchParams) {
     this.testing = q.get('test') ?? ''; this.store = new Store(!this.testing); const o = this.store.opt; if (q.has('q')) o.quality = q.get('q') as '1'; if (q.has('calm')) o.calm = true;
     this.stage = new Stage(canvas, { quality: this.quality(), calm: o.calm }); this.ctl = new Controls(canvas, o); this.ui = new Screens(el, this.ctl, (k) => this.audio.ui(k)); this.hud = new Hud(el, (c) => { this.audio.ui('ok'); this.s.command({ t: c }); this.ctl.grab(); }, () => this.pause()); this.touch = new Touch(el, this.ctl, () => {}); this.blende = document.getElementById('blende')!; this.stage.gag = (k) => this.audio.gag(k);
@@ -150,8 +151,8 @@ export class Game {
     if ((this.title || this.place) && !this.ui.open && (c.moved || c.hit('muenze') || c.hit('handeln') || Math.hypot(c.ax[2], c.ax[3]) > 0.3 || v.phase !== 'prep' && v.phase !== 'home')) { this.title = this.place = false; if (v.map !== 'home') this.stage.rig.focus = null; } const ev = this.s.update(dt); this.netFrame(); v = this.s.view; if (v.phase !== this.phase) this.change(v);
     for (const e of ev) { this.audio.event(e, v); this.stage.handle(e, v); this.hud.event(e, v, this.stage); this.event(e, v); }
     if (this.revehicle && !this.ui.open) { this.revehicle = false; this.goHome(null); }
-    const q = v.truck.q, upY = 1 - 2 * (q[0] * q[0] + q[2] * q[2]); this.stuck = v.phase === 'drive' && Math.abs(v.truck.speed) < 1.2 && v.pt > 3 && (upY < 0.55 || c.is('vor') || c.is('zurueck') || this.stuck > 1.6) ? this.stuck + dt : 0;
-    this.stage.frame(v, this.s.paused ? Math.min(dt, 0.05) * 0.4 : dt, this.view()); const pr = v.phase === 'drive' ? (seat === 0 && this.stuck > 1.6 ? { id: 'upright', text: 'Aufrichten, Ladung bleibt wie sie ist' } : null) : (me?.prompt ?? null);
+    const q = v.truck.q, upY = 1 - 2 * (q[0] * q[0] + q[2] * q[2]); if (this.frames % 12 === 0) this.ditch = v.phase === 'drive' && inDitch(MAPS[v.map].roads, v.truck.p); this.stuck = v.phase === 'drive' && v.pt > 3 && (this.ditch || (Math.abs(v.truck.speed) < 1.2 && (upY < 0.55 || c.is('vor') || c.is('zurueck') || this.stuck > 1.6))) ? this.stuck + dt : 0;
+    this.stage.frame(v, this.s.paused ? Math.min(dt, 0.05) * 0.4 : dt, this.view()); const pr = v.phase === 'drive' ? (seat === 0 && this.stuck > 1.6 ? { id: 'upright', text: upY < 0.55 ? 'Aufrichten, Ladung bleibt wie sie ist' : 'Zurück auf die Strasse, Ladung bleibt' } : null) : (me?.prompt ?? null);
     this.hud.update(v, this.s.me, this.hint(v), this.stage, c, dt, { title: this.title && !this.ui.open, place: this.place && !this.ui.open, busy: !!this.ui.open, home: v.phase === 'home' && seat < 0 ? { balance: this.career.balance } : undefined, online: this.s.online, room: this.net?.code, prompt: pr }); this.touch.update(v, this.s.me, !!this.ui.open); this.hud.on('menuk', !this.ui.open && v.phase !== 'end');
     this.pace(real * 1000); this.stage.draw(); const cam = this.stage.rig.cam, d = this.stage.rig.look.clone().sub(cam.position); this.audio.frame(v, dt, cam.position.toArray(), Math.atan2(-d.x, -d.z), c.is('vor') ? 1 : 0, this.s.paused); this.saveT -= dt; this.save(); this.end(v, dt);
   }

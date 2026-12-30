@@ -129,3 +129,9 @@ export function blockades(l: { id: string; road: string; at: number; side: 1 | -
     return out;
   });
 }
+/** Nächste Fahrbahn zu einem Ort */
+const closest = (roads: Road[], p: V3) => { let b: { d: number; y: number; w: number } | null = null; for (const r of roads) { const n = nearest(r, p[0], p[2]); if (!b || n.d - r.w < b.d - b.w) b = { d: n.d, y: n.y, w: r.w }; } return b; };
+/** Steht der Wagen auf einer Fahrbahn, nicht daneben und nicht darunter? */
+export const onDeck = (roads: Road[], p: V3) => { const n = closest(roads, p); return !!n && n.d < n.w - 0.4 && Math.abs(p[1] - n.y) < 0.9; };
+/** Liegt der Wagen deutlich unter der Strasse, etwa im Bachbett neben der Brücke? */
+export const inDitch = (roads: Road[], p: V3) => { const n = closest(roads, p); return !!n && n.d < 26 && n.y - p[1] > 1.3; };

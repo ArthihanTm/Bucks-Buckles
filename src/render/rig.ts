@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { angDiff, clamp, lerp, smooth } from '../core/math';
 import type { View } from '../sim/types';
+import { nearest } from '../sim/maps/roads';
 import type { Ground } from './land';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -23,6 +24,13 @@ export class Rig {
     }
     return yaw;
   }
+  private low = 99;
+  /** Liegt der Wagen unter einer Brücke, muss die Kamera mit hinunter, sonst steht das Deck im Bild. Liefert die grösste erlaubte Höhe. */
+  private under(T: THREE.Vector3, p: THREE.Vector3, g: Ground) {
+    let y = 99; for (const r of g.m.roads) { if (!r.deck) continue; const n = nearest(r, T.x, T.z); if (n.d > 22 || n.y - T.y < 1.3) continue;
+      for (let k = 1; k <= 8; k++) { const s = k / 8, q = nearest(r, T.x + (p.x - T.x) * s, T.z + (p.z - T.z) * s); if (q.d < r.w + 0.8) y = Math.min(y, T.y + 1 + (q.y - 0.75 - T.y - 1) / s); } }
+    return y;
+  }
   update(v: View, i: RigIn, g: Ground, feet: THREE.Vector3 | null) {
     const dt = i.dt, c = this.cam; this.t += dt; const asp = c.aspect, tall = asp < 1 ? (1 - asp) * 1.25 : 0; let p = V(), l = V(), fov = 50, near = 0;
     const me = v.players.find((x) => x.id === i.me), seat = me?.mode === 'seat', T = V(...v.truck.p); const q = new THREE.Quaternion(...v.truck.q), f = V(0, 0, -1).applyQuaternion(q), ty = Math.atan2(-f.x, -f.z);
@@ -39,6 +47,7 @@ export class Rig {
       this.yaw += angDiff(want, this.yaw) * (1 - Math.exp(-dt * (i.back ? 14 : 5.6))); const k = smooth(2, 18, sp), d = lerp(9.5, 11.5, k) * (1 + tall * 0.55), h = 4.3 + (1 - k) * 0.25 + tall * 1.6;
       let lx = 0, lz = 0; if (v.nav && !i.back && v.phase === 'drive') { const dx = v.nav.p[0] - T.x, dz = v.nav.p[2] - T.z, n = Math.hypot(dx, dz) || 1, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), cr = (dx * -fz + dz * fx) / n; lx = -fz * cr * 4.4; lz = fx * cr * 4.4; const m = Math.hypot(lx, lz); if (m > 4) { lx *= 4 / m; lz *= 4 / m; } }
       this.lead.lerp(V(lx, 0, lz), 1 - Math.exp(-dt * 2.6)); const s = Math.sin(this.yaw), co = Math.cos(this.yaw); p.set(T.x + s * d, T.y + h, T.z + co * d).addScaledVector(this.lead, 0.22); l.set(T.x - s * 5.5, T.y + 1.55, T.z - co * 5.5).add(this.lead); fov = lerp(43, i.calm ? 43 : 48, k) + tall * 14;
+      const top = this.under(T, p, g); this.low = top < 90 ? Math.min(this.low, p.y) + (top - Math.min(this.low, p.y)) * Math.min(1, dt * 7) : this.low < p.y ? this.low + dt * 5 : 99; p.y = Math.min(p.y, this.low);
       if (v.phase === 'board') { const a = ty + 2.35 - smooth(0, 1.45, v.pt) * 2.35; p.set(T.x + Math.sin(a) * 8.2, T.y + 3.4, T.z + Math.cos(a) * 8.2); l.set(T.x, T.y + 1.5, T.z); this.yaw = ty; }
     } else {
       const side = asp > 1.2 ? 2.5 : 0, reach = 9.4 * (1 + tall * 0.25);

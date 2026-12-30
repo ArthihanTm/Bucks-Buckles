@@ -12,11 +12,16 @@ export class Touch {
     const A = this.area; A.addEventListener('pointerdown', (e) => { this.c.device = 'touch'; if (e.clientX < innerWidth * 0.46 && this.id === null) { this.id = e.pointerId; this.o = { x: e.clientX, y: e.clientY }; this.stick.style.display = ''; this.place(0, 0); } else if (this.lookId === null) { this.lookId = e.pointerId; this.l = { x: e.clientX, y: e.clientY }; } try { A.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ } });
     A.addEventListener('pointermove', (e) => { if (e.pointerId === this.id) { let dx = (e.clientX - this.o.x) / 52, dy = (e.clientY - this.o.y) / 52; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; } this.c.stick = { x: Math.abs(dx) < 0.08 ? 0 : dx, y: Math.abs(dy) < 0.08 ? 0 : dy }; this.place(dx, dy); } else if (e.pointerId === this.lookId) { this.c.turn(-(e.clientX - this.l.x) * 0.0062 * this.c.o.sens, -(e.clientY - this.l.y) * 0.005 * this.c.o.sens); this.l = { x: e.clientX, y: e.clientY }; } });
     const end = (e: PointerEvent) => { if (e.pointerId === this.id) { this.id = null; this.c.stick = { x: 0, y: 0 }; this.stick.style.display = 'none'; } if (e.pointerId === this.lookId) this.lookId = null; }; for (const k of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) A.addEventListener(k, end);
+    // Das Schild «Zurück auf die Strasse» ist auf dem Handy selbst die Taste, sonst käme niemand mehr aus dem Graben
+    const s = ui.querySelector<HTMLElement>('#griff'); if (s) this.press(s, 'aufrichten');
   }
   private place(x: number, y: number) { this.stick.style.left = `${this.o.x - 64}px`; this.stick.style.top = `${this.o.y - 64}px`; (this.stick.firstElementChild as HTMLElement).style.transform = `translate(${x * 42}px,${y * 42}px)`; }
   private btn(b: B) {
-    const e = el('button', { 'aria-label': b.l, html: b.ic, ...(b.big ? { class: 'gross' } : {}) }); e.style.cssText = `${b.x};${b.y}`; const off = () => { e.classList.remove('an'); this.c.touch[b.a] = false; };
-    e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); this.c.device = 'touch'; e.classList.add('an'); this.c.touch[b.a] = true; if (b.tap) b.tap(); try { e.setPointerCapture(ev.pointerId); } catch { /* Zeiger schon weg */ } }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) e.addEventListener(k, off); e.addEventListener('contextmenu', (ev) => ev.preventDefault()); return e;
+    const e = el('button', { 'aria-label': b.l, html: b.ic, ...(b.big ? { class: 'gross' } : {}) }); e.style.cssText = `${b.x};${b.y}`; return this.press(e, b.a, b.tap);
+  }
+  private press(e: HTMLElement, a: Act, tap?: () => void) {
+    const off = () => { e.classList.remove('an'); this.c.touch[a] = false; };
+    e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); this.c.device = 'touch'; e.classList.add('an'); this.c.tap(a); tap?.(); try { e.setPointerCapture(ev.pointerId); } catch { /* Zeiger schon weg */ } }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) e.addEventListener(k, off); e.addEventListener('contextmenu', (ev) => ev.preventDefault()); return e;
   }
   /** Tasten passend zur Lage. Anordnung über dem rechten Daumen, Lenken bleibt links frei. */
   update(v: View, me: string, busy: boolean) {
