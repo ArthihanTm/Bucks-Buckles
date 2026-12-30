@@ -46,3 +46,29 @@ describe('Körper der Umgebung', () => {
       const dir: V3 = [o.p[0] - q[0], 0, o.p[2] - q[2]], l = Math.hypot(dir[0], dir[2]); p.body.setTranslation({ x: q[0], y: w.map.height(q[0], q[2]) + 1, z: q[2] }, true); p.input.yaw = Math.atan2(-dir[0], -dir[2]); let far = -99; for (let k = 0; k < 240; k++) { p.input.mz = -1; w.step(); const a = p.body.translation(); far = Math.max(far, ((a.x - o.p[0]) * dir[0] + (a.z - o.p[2]) * dir[2]) / l); } const side = p.body.translation(); const off = Math.abs(((side.x - o.p[0]) * dir[2] - (side.z - o.p[2]) * dir[0]) / l); if (off < 0.3) expect(far, kind).toBeLessThan(0.1); }
   });
 });
+
+describe('Zu Fuss', () => {
+  /** geht wie ein Mensch: geradeaus, bei Hängern kurz seitlich und springen */
+  const walk = (w: World, x: number, z: number, max = 16) => {
+    const pl = w.players[0], pos = () => w.view().players[0].p, i = pl.input; let last = pos(), still = 0, side = 0, until = 0, tries = 0;
+    for (let n = 0; n < max * 60; n++) {
+      const p = pos(), d = Math.hypot(x - p[0], z - p[2]); if (d < 1.2) { i.mz = 0; return true; }
+      i.yaw = Math.atan2(-(x - p[0]), -(z - p[2])) + (n < until ? side : 0); i.mz = 1; i.jump = still > 14; w.step();
+      if (Math.hypot(p[0] - last[0], p[2] - last[2]) < 0.02) still++; else still = Math.max(0, still - 1); last = p; if (still > 16) { tries++; side = tries % 2 ? 1.25 : -1.25; until = n + 30 + tries * 27; still = 0; }
+    }
+    i.mz = 0; return false;
+  };
+  it('neben keiner Strasse steht im Gelände eine Stufe', () => {
+    for (const m of maps) { const bad: string[] = []; for (const r of m.roads) { if (r.deck) continue; for (const q of r.samples) for (const s of [-1, 1]) for (let e = 0; e < 9; e += 0.3) { const at = (k: number) => m.height(q.p[0] + q.n[0] * s * (r.w + k), q.p[2] + q.n[2] * s * (r.w + k)), k = Math.abs(at(e + 0.1) - at(e)) / 0.1; if (k > 5) bad.push(`${m.id} ${r.id} ${q.s.toFixed(0)} m, ${e.toFixed(1)} m neben dem Rand: Steigung ${k.toFixed(1)}`); } } expect(bad.slice(0, 6), `${bad.length}`).toEqual([]); }
+  });
+  it('Downtown: der gerade Weg vom Start zur Rampenkurve ist begehbar', () => {
+    const w = new World({ map: 'downtown', seed: 1, upgrades: [], vehicle: 'pickup', run: 't' }); w.addPlayer('a'); run(w, 0.3); let n = 0; const i = w.players[0].input, p = () => w.view().players[0].p;
+    while (Math.hypot(15.1 - p()[0], -15 - p()[2]) > 1.2 && n++ < 9 * 60) { i.yaw = Math.atan2(-(15.1 - p()[0]), -(-15 - p()[2])); i.mz = 1; w.step(); } expect(n / 60).toBeLessThan(8);
+  });
+  for (const map of ['smalltown', 'downtown'] as const) it(`${map}: jede Baustelle ist vom Start aus erreichbar`, () => {
+    const probe = new World({ map, seed: 1, upgrades: [], vehicle: 'pickup', run: 't' }), at = probe.pieces.filter((p) => p.def.slot).map((p) => ({ id: p.def.id, x: (p.def.a[0] + p.def.b[0]) / 2, z: (p.def.a[2] + p.def.b[2]) / 2 }));
+    expect(at.length).toBeGreaterThan(3); const bad: string[] = [];
+    for (const s of at) { const w = new World({ map, seed: 1, upgrades: [], vehicle: 'pickup', run: 't' }); w.addPlayer('a'); run(w, 0.3); const ok = [[-0.6, 1.7], [0.9, 1.5], [-1.6, 0.4], [1.5, -0.6], [0, -1.7]].some(([a, b]) => walk(w, s.x + a, s.z + b)); if (!ok) bad.push(s.id); }
+    expect(bad).toEqual([]);
+  });
+});

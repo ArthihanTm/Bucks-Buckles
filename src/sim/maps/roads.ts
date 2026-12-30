@@ -63,7 +63,7 @@ export function project(r: Road, x: number, z: number): { d: number; s: number; 
 export function blendRoads(roads: Road[], h: (x: number, z: number) => number, drop = 0.12, margin = 1.6, soft = 7) {
   const ground = roads.filter((r) => !r.deck);
   const box = ground.map((r) => {
-    const xs = r.samples.map((s) => s.p[0]), zs = r.samples.map((s) => s.p[2]), m = r.w + margin + soft + 1;
+    const xs = r.samples.map((s) => s.p[0]), zs = r.samples.map((s) => s.p[2]), m = r.w + Math.max(9, margin + soft) + 1;
     return [Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...zs) - m, Math.max(...zs) + m];
   });
   return (x: number, z: number) => {
@@ -72,9 +72,9 @@ export function blendRoads(roads: Road[], h: (x: number, z: number) => number, d
       const b = box[i];
       if (x < b[0] || x > b[1] || z < b[2] || z > b[3]) return;
       const q = project(r, x, z), e = q.d - r.w, k = 1 - smooth(margin, margin + soft, e);
+      if (e < 9) lid = Math.min(lid, q.y - drop + 0.24 * smooth(0.9, 2, e) + Math.max(0, e - 2) * 2.1); // Böschung statt Stufe, auch wo die Nachbarstrasse höher liegt
       if (k <= 0) return;
       const g = k * k * Math.exp(-Math.max(0, e) * 0.9); acc += (q.y - drop) * g; w += g; top = Math.max(top, k);
-      if (e < 4) lid = Math.min(lid, q.y - drop + Math.max(0, e - 1.9) * 0.6);
     });
     if (w > 0) y = lerp(y, acc / w, top);
     return Math.min(y, lid);
