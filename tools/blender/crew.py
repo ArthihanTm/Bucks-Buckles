@@ -119,6 +119,53 @@ def biber():
     return ao(A, .30)
 
 
+def muenze(name, kerben, d, R=.17, fein=False, grob=False):
+    """Eine Münze liegt in der Ebene, d ist die halbe Dicke. kerben: Rillen im Rand, jede ist echte Geometrie."""
+    A = Asset(name)
+    # Rand: je Rille zwei Punkte aussen und zwei innen, damit die Rillen auch aus dem Fahrerblick lesbar bleiben
+    if grob:
+        W = [(6.2832 * i / kerben, 1.0) for i in range(kerben)]
+    else:
+        W = [(6.2832 * (i + o) / kerben, f) for i in range(kerben) for o, f in ((-.29, 1.0), (.29, 1.0), (.41, .928), (.59, .928))]
+    n = len(W)
+    def reihe(r, z, tief=0.0):
+        return [(r * (1 - (1 - f) * tief) * math.cos(a), r * (1 - (1 - f) * tief) * math.sin(a), z) for a, f in W]
+    def band(ringe, m, deckel=False):
+        vs, fs = [p for q in ringe for p in q], []
+        for k in range(len(ringe) - 1):
+            fs += [(k * n + i, (k + 1) * n + i, (k + 1) * n + (i + 1) % n, k * n + (i + 1) % n) for i in range(n)]
+        if deckel:
+            fs += [tuple(range(n)), tuple(range(len(ringe) * n - 1, (len(ringe) - 1) * n - 1, -1))]
+        return raw(vs, fs, m)
+    f = R * .74   # Innenfeld
+    if grob:
+        band([reihe(R * .80, d), reihe(R, d * .55), reihe(R, -d * .55), reihe(R * .80, -d)], "gold")
+        for s in (1, -1):
+            q = [(f * 1.06 * math.cos(a), f * 1.06 * math.sin(a), s * (d + .001)) for a, _ in W]
+            raw(q, [tuple(range(n)) if s > 0 else tuple(range(n - 1, -1, -1))], "goldfill")
+    else:
+        for s in (1, -1):
+            r = [reihe(f, s * d * .52), reihe(f * 1.03, s * d * .60), reihe(f * 1.06, s * d * .96), reihe(R * .88, s * d), reihe(R * .955, s * d * .93, .55), reihe(R, s * d * .70, 1), reihe(R, 0, 1)]
+            band(r if s > 0 else r[::-1], "gold")
+            k = [reihe(f * 1.04, s * d * .52), [(0, 0, s * d * .56)] * 1]
+            vs = k[0] + k[1]
+            raw(vs, [(n, i, (i + 1) % n) if s > 0 else (n, (i + 1) % n, i) for i in range(n)], "goldfill")
+    # Prägung: Schneidezähne unter einer Lippe
+    for s in (1, -1):
+        for q in (-1, 1):
+            if fein:
+                box((q * .036, -.018, s * d * .72), (.062, .110, d * .62), "gold", r=.55, seg=2), box((q * .040, .058, s * d * .70), (.082, .036, d * .55), "gold", rot=(0, 0, q * -.30), r=.8, seg=2)
+            else:
+                z0, z1 = (d * .9, d * 1.16) if grob else (d * .45, d * .92)
+                x0, x1, y0, y1, u = q * .036 - .031, q * .036 + .031, -.076, .062, .010
+                P = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+                I = [(x0 + u, y0 + u), (x1 - u, y0 + u), (x1 - u, y1 - u), (x0 + u, y1 - u)]
+                fs = [(4, 5, 6, 7)] + ([] if grob else [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)])
+                raw([(x, y, s * z0) for x, y in P] + [(x, y, s * z1) for x, y in I], fs if s > 0 else [g[::-1] for g in fs], "gold")
+    A.part()
+    return ao(A, .12, ground=False)
+
+
 def geraete():
     out = []
     # Kelle: flache Münze mit Kerbe, so gross wie der Oberkörper
@@ -162,37 +209,8 @@ def geraete():
     A = Asset("sauger_breit")
     loft([(0, -.15, .02), (0, .02, 0), (0, .24, .0), (0, .44, 0)], [.08, .11, .17, .36], "steel", seg=24, flat=(1.35, .8)), ring((0, .45, 0), .36, .04, "red", (0, 1, 0), 28, 8), ell((0, .45, 0), (.42, .02, .28), "black")
     out.append(ao(A.part()))
-    # Münze mit Zahnprägung, grob und fein
-    for name, seg in (("muenze", 14), ("muenze_fein", 30)):
-        A = Asset(name)
-        prof = [(0, .030), (.112, .030), (.118, .025), (.126, .025), (.132, .032), (.154, .032), (.168, .021), (.171, 0), (.168, -.021), (.154, -.032), (.132, -.032), (.126, -.025), (.118, -.025), (.112, -.030), (0, -.030)] if seg > 20 else [(0, .030), (.136, .031), (.154, .030), (.170, .016), (.170, -.016), (.154, -.030), (.136, -.031), (0, -.030)]
-        vs, fs = [], []
-        for r_, z in prof:
-            vs += [(r_ * math.cos(6.2832 * i / seg), r_ * math.sin(6.2832 * i / seg), z) for i in range(seg)]
-        for k in range(len(prof) - 1):
-            fs += [(k * seg + i, (k + 1) * seg + i, (k + 1) * seg + (i + 1) % seg, k * seg + (i + 1) % seg) for i in range(seg)]
-        raw(vs, fs, "gold")
-        for q in (-1, 1):
-            for sg in (-1, 1):
-                if seg > 20:
-                    box((q * .032, -.004, sg * .033), (.05, .118, .014), "gold", r=.5, seg=2)
-                else:   # Zähne als schlichte Platten, davon liegen Tausende herum
-                    x0, x1, y0, y1, z0, z1 = q * .032 - .024, q * .032 + .024, -.062, .056, sg * .026, sg * .037
-                    f = [(4, 5, 6, 7)] + [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)]
-                    raw([(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], f if sg > 0 else [g[::-1] for g in f], "gold")
-        A.part()
-        out.append(ao(A, .2, ground=False))
-    # Dritte Stufe für den Strom: Tausende auf einmal, 68 Dreiecke
-    A = Asset("muenze_mini")
-    vs, fs, seg = [], [], 10
-    for r_, z in [(.13, .030), (.142, .043), (.168, 0), (.142, -.043), (.13, -.030)]:
-        vs += [(r_ * math.cos(6.2832 * i / seg), r_ * math.sin(6.2832 * i / seg), z) for i in range(seg)]
-    for k in range(4):
-        fs += [(k * seg + i, (k + 1) * seg + i, (k + 1) * seg + (i + 1) % seg, k * seg + (i + 1) % seg) for i in range(seg)]
-    fs += [tuple(range(seg)), tuple(range(5 * seg - 1, 4 * seg - 1, -1))]
-    raw(vs, fs, "gold")
-    A.part()
-    out.append(ao(A, .2, ground=False))
+    # Biberdollar: dicke Scheibe mit gefrästem Rand, erhabenem Kranz und zwei Schneidezähnen als Prägung
+    out += [muenze("muenze", 18, .052), muenze("muenze_fein", 30, .052, fein=True), muenze("muenze_grob", 9, .052, grob=True), muenze("muenze_mini", 14, .052, grob=True)]
     A = Asset("tasse")
     loft([(0, 0, 0), (0, 0, .01), (0, 0, .11), (0, 0, .15)], [.055, .062, .085, .09], "post", seg=18), ring((0, 0, .15), .083, .012, "post", (0, 0, 1), 18, 6), ell((0, 0, .143), (.076, .076, .012), "trunk", nu=16, nv=6), ring((.10, 0, .08), .042, .013, "post", (0, 1, 0), 14, 6)
     out.append(ao(A.part()))
@@ -212,15 +230,6 @@ def geraete():
             ring((s * .55, y, .26), .17, .10, "tire", (1, 0, 0), 20, 10), ell((s * .55, y, .26), (.12, .14, .14), "cream")
         loft([(s * .42, .62, .1), (s * .42, .62, 2.3)], .05, "steel", seg=10), box((s * .28, 1.15, .14), (.14, 1.1, .05), "steel", r=.3), loft([(s * .48, -1.0, 1.1), (s * .48, -.9, 2.2), (s * .48, .4, 2.2), (s * .45, .55, 1.0)], .035, "steel", seg=8)
     box((0, -.3, 2.22), (1.1, 1.3, .08), "bank2", r=.5)
-    out.append(ao(A.part()))
-    A = Asset("haufen")
-    o = ell((0, 0, 0), (.55, .55, .24), "goldfill", nu=22)
-    for v in o.data.vertices:
-        v.co.z = max(0, v.co.z * (1.1 + .25 * noise.noise(v.co * 6)))
-    for i in range(46):
-        a, d = i * 2.4, .56 * math.sqrt((i + .5) / 46)
-        z = .245 * math.sqrt(max(0, 1 - (d / .58) ** 2)) + .02
-        ell((d * math.cos(a), d * math.sin(a), z), (.125, .125, .032), "gold", e2=.5, rot=(rnd.gauss(0, .35), rnd.gauss(0, .35), 0), nu=14, nv=6)
     out.append(ao(A.part()))
     return out
 

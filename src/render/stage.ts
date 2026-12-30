@@ -3,7 +3,8 @@ import { angDiff, clamp, lerp, smooth, type V3 } from '../core/math';
 import type { MapDef, PieceDef } from '../sim/maps/types';
 import type { Ev, PlayerView, View } from '../sim/types';
 import { Beaver, type BeaverState, type Emote } from './beaver';
-import { Car, Heap } from './car';
+import { Car } from './car';
+import { Load } from './load';
 import { Fx } from './fx';
 import { Coin, Flow, Piles } from './gold';
 import { Land, mesh, plank, rod } from './land';
@@ -28,7 +29,7 @@ export class Stage {
   /** Bildgags melden ihren Ton hier */
   gag: (k: 'socke' | 'beleg') => void = () => {};
   sock: { o: THREE.Object3D; t: number; from: THREE.Vector3 } | null = null; sockAt = 0; slip: { root: THREE.Group; bits: THREE.Object3D[]; len: number; want: number; armed: boolean } | null = null;
-  gl: THREE.WebGLRenderer; scene = new THREE.Scene(); sky: Sky; rig = new Rig(); land!: Land; flow: Flow; coin: Coin; piles = new Piles(); fx!: Fx; heap: Heap | null = null; truck!: Car; police = new Map<string, Car>(); cars = new Map<string, Car>(); crew = new Map<string, Actor>(); statist: Actor | null = null; home: HomeScene | null = null;
+  gl: THREE.WebGLRenderer; scene = new THREE.Scene(); sky: Sky; rig = new Rig(); land!: Land; flow: Flow; coin: Coin; piles = new Piles(); fx!: Fx; heap: Load | null = null; eff = V(0, -9.81, 0); truck!: Car; police = new Map<string, Car>(); cars = new Map<string, Car>(); crew = new Map<string, Actor>(); statist: Actor | null = null; home: HomeScene | null = null;
   world = new THREE.Group(); g = V(); gx = 0; gz = 0; pv = V(); t = 0; ghost: { key: string; o: THREE.Object3D } | null = null; cool = new Map<string, number>(); lastGold: number[] = []; overload = false; slow = 0; scale = 1; ms = 16; px = 1; me = ''; mapId = ''; spawnV = V(); honk = 0;
   constructor(readonly canvas: HTMLCanvasElement, readonly o: StageOpts) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: o.quality > 0, powerPreference: 'high-performance' }); this.gl.toneMapping = THREE.CustomToneMapping; this.gl.toneMappingExposure = 1.02; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.info.autoReset = false;
@@ -36,7 +37,7 @@ export class Stage {
   }
   resize() { const w = innerWidth, h = innerHeight; this.px = Math.min(devicePixelRatio || 1, this.o.quality > 1 ? 2 : this.o.quality > 0 ? 1.5 : 1) * this.scale; this.gl.setPixelRatio(this.px); this.gl.setSize(w, h, false); this.canvas.style.width = '100%'; this.canvas.style.height = '100%'; this.rig.cam.aspect = w / h; this.rig.cam.updateProjectionMatrix(); }
   load(m: MapDef, v: View, me: string) {
-    this.unload(); this.me = me; this.mapId = m.id; this.land = new Land(m, v.upgrades, this.o.quality); this.fx = new Fx((x, z, y) => this.land.ground.floor(x, z, y)); this.truck = new Car(v.vehicle === 'van' ? 'van' : 'pickup', v.upgrades); this.heap = new Heap(v.vehicle === 'van' ? 'van' : 'pickup', v.upgrades, this.o.quality); this.truck.body.add(this.heap.root);
+    this.unload(); this.me = me; this.mapId = m.id; this.land = new Land(m, v.upgrades, this.o.quality); this.fx = new Fx((x, z, y) => this.land.ground.floor(x, z, y)); this.truck = new Car(v.vehicle === 'van' ? 'van' : 'pickup', v.upgrades); this.heap = new Load(v.vehicle === 'van' ? 'van' : 'pickup', v.upgrades, this.o.quality); this.truck.body.add(this.heap.root); this.eff.set(0, -9.81, 0);
     this.piles = new Piles(); this.world.add(this.land.root, this.fx.root, this.truck.root, this.flow.mesh, this.coin.g, this.coin.trail, this.piles.root); if (m.id === 'home') { this.home = new HomeScene(m, this.land); this.world.add(this.home.root); }
     this.sock = null; this.slip = null; this.sockAt = m.id === 'downtown' && v.seed % 3 !== 0 ? 5 + (v.seed % 5) : 0; if (m.id === 'downtown') this.receipt();
     this.rig.first = true; this.rig.mode = ''; this.rig.focus = null; this.pv.set(...v.truck.v); this.spawnV.set(...m.spawn); this.cool.clear(); this.lastGold = []; this.overload = false; this.gx = this.gz = 0;
@@ -52,8 +53,8 @@ export class Stage {
     s.bits.forEach((b, i) => { const d = i * 0.142; b.visible = d < s.len; if (!b.visible) return; const a = at(d), c = at(d + 0.142); b.position.copy(a).lerp(c, 0.5); b.lookAt(this.truck.body.localToWorld(c.clone())); });
   }
   /** Fahrzeug nach einem Kauf neu aufbauen */
-  recar(v: View) { this.world.remove(this.truck.root); this.truck = new Car(v.vehicle === 'van' ? 'van' : 'pickup', v.upgrades); this.heap = new Heap(v.vehicle === 'van' ? 'van' : 'pickup', v.upgrades, this.o.quality); this.truck.body.add(this.heap.root); this.world.add(this.truck.root); }
-  unload() { this.land?.dispose(); this.world.clear(); this.crew.clear(); this.police.clear(); this.cars.clear(); this.statist = null; this.ghost = null; this.home = null; this.heap = null; }
+  recar(v: View) { this.world.remove(this.truck.root); this.truck = new Car(v.vehicle === 'van' ? 'van' : 'pickup', v.upgrades); this.heap?.dispose(); this.heap = new Load(v.vehicle === 'van' ? 'van' : 'pickup', v.upgrades, this.o.quality); this.truck.body.add(this.heap.root); this.world.add(this.truck.root); }
+  unload() { this.land?.dispose(); this.world.clear(); this.crew.clear(); this.police.clear(); this.cars.clear(); this.statist = null; this.ghost = null; this.home = null; this.heap?.dispose(); this.heap = null; }
 
   // ---------------------------------------------------------------- Regie
   private ready(k: string, s: number) { const t = this.cool.get(k) ?? -99; if (this.t - t < s) return false; this.cool.set(k, this.t); return true; }
@@ -78,7 +79,7 @@ export class Stage {
       case 'break': this.fx.chips(p!, 26, 1.4); this.fx.dust(p!, 9, 0.9); this.rig.shake(0.14); this.all('shock'); break;
       case 'seal': this.fx.dust(p!, 3, 0.4); if (a && a.b.temper === 3) a.b.play('plug'); break;
       case 'swat': if (a) { a.b.swat = 1; if (e.n) this.fx.coins(p!, 3, V(0, 2.4, 0), 1.2, 1.5); } break;
-      case 'load': this.truck.squash = Math.max(this.truck.squash, 0.16); if (Math.random() < 0.10) this.fx.coins(p!, 1, V(0, 3, 0), 1.6, 1.4); break;
+      case 'load': this.truck.squash = Math.max(this.truck.squash, 0.16); if (this.heap && p) this.truck.body.worldToLocal(this.heap.from.set(...p)); if (Math.random() < 0.10) this.fx.coins(p!, 1, V(0, 3, 0), 1.6, 1.4); break;
       case 'full': if (this.ready('full', 6)) { st?.b.play(this.pick<Emote>(['shock', 'nervous', 'calm'])); } break;
       case 'surf': a?.b.play('hop'); break;
       case 'wipeout': if (a) { a.b.squash(3); this.fx.dust(p!, 10, 0.7, 2); } break;
@@ -95,7 +96,7 @@ export class Stage {
         const id = e.s ?? ''; const o = this.land.obs.get(id)?.[0]; if (o && !(o instanceof THREE.InstancedMesh)) o.userData.wob = { t: 0, k, a: p ? Math.atan2(o.position.x - p[0], o.position.z - p[2]) : 0 }; if (id.startsWith('ballen')) this.fx.straw(p!, 26); break;
       }
       case 'cone': this.land.fling(e.n ?? 0, T3(v.truck.v)); this.fx.dust(p!, 3, 0.4); break;
-      case 'spill': { const n = Math.round(clamp((e.v ?? 0) / 55, 5, 95)), s = e.n ?? 1, r = V(s, 0, 0).applyQuaternion(this.truck.root.quaternion), vt = T3(v.truck.v), at = V(s * 1.15, 1.7, 1.1).applyQuaternion(this.truck.root.quaternion).add(this.truck.root.position); this.fx.coins(at, n, vt.multiplyScalar(0.55).addScaledVector(r, 3.4).add(V(0, 3.2, 0)), 1.9, 7.5); if (this.heap) this.heap.bump = 1; break; }
+      case 'spill': { const h = this.heap, n = Math.round(clamp(((e.v ?? 0) / v.cap.max) * (h?.full ?? 200), 1, 120)), s = e.n ?? 1, r = V(s, 0, 0).applyQuaternion(this.truck.root.quaternion), vt = T3(v.truck.v), at = V(s * 1.15, 1.7, 1.1).applyQuaternion(this.truck.root.quaternion).add(this.truck.root.position); const out = h?.take(n, s) ?? []; vt.multiplyScalar(0.72).addScaledVector(r, 2.9).add(V(0, 3.1, 0)); this.fx.shed(out, vt); if (n > out.length) this.fx.coins(at, n - out.length, vt, 1.4, 7.5); break; }
       case 'overflow': st?.b.play('shock'); break;
       case 'landing': case 'thump': { const k = clamp((e.n ?? 6) / 9, 0.2, 1); if (e.k === 'thump') { this.truck.squash = Math.max(this.truck.squash, k); this.rig.shake(k * 0.2); this.fx.dust(v.truck.p, 8, 0.8, 2.4); for (const x of [...this.crew.values(), ...(st ? [st] : [])]) x.b.squash(k * 5); if (this.heap) this.heap.bump = Math.max(this.heap.bump, k * 0.9); } break; }
       case 'rollover': this.fx.dust(p!, 20, 1.2, 3); this.rig.shake(0.4); break;
@@ -120,9 +121,10 @@ export class Stage {
     this.truck.flap(v.phase === 'prep' || v.phase === 'flow' || v.phase === 'decide', dt, this.t < 0.2);
     // Am Ziel ist das Gold schon verbucht, liegt aber noch hinten drauf
     const got = v.phase === 'end' && v.result?.kind === 'paid' ? v.result.paid : 0, held = got ? Math.min(got, v.cap.strap) : v.money.strapped, free = got ? got - held : v.money.loose;
-    this.truck.straps(held, v.cargo.sx, v.cargo.sz, dt); this.heap?.update(free, held, v.cap.max, v.cargo.sx, v.cargo.sz, dt, drive ? Math.min(0.12, Math.abs(v.truck.speed) * 0.004) * (0.5 + 0.5 * Math.sin(t * 23)) : 0);
+    this.truck.straps(held, v.cargo.sx, v.cargo.sz, dt); { // wirksame Schwerkraft im Fahrzeugraum: was die Münzen spüren
+      const e = V(0, -9.81, 0).applyQuaternion(iq); if (drive) e.x -= clamp(acc.x, -13, 13), e.y -= clamp(acc.y, -14, 9), e.z -= clamp(acc.z, -13, 13); this.eff.lerp(e, 1 - Math.exp(-dt * 15)); this.heap?.update(free, held, v.cap.max, v.cargo.h, this.eff, dt); }
     this.carSet(this.police, v.police, dt, 'streife'); this.carSet(this.cars, v.cars, dt, 'car0');
-    this.flow.update(v.gold); if (v.gold.length) this.lastGold = v.gold; this.coin.update(v.coin, v.coinState, dt); this.piles.update(v.piles, dt);
+    this.flow.update(v.gold); if (v.gold.length) this.lastGold = v.gold; this.coin.update(v.coin, v.coinState, dt); this.piles.update(v.piles, dt, v.cap.max / (this.heap?.full ?? 200));
     this.people(v, dt); this.ghosts(v); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(tq);
     const meA = this.crew.get(this.me); this.rig.update(v, { ...inp, dt, calm: this.o.calm, me: this.me }, this.land.ground, meA?.pos ?? null);
     this.land.update(v, dt, t, this.rig.cam.position, this.truck.root.position, v.truck.speed); this.wobble(dt); this.motion(v, dt, f); this.fx.step(dt); this.home?.update(v, dt, t, this); this.gags(v, dt);

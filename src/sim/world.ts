@@ -1,7 +1,7 @@
 import { BUILD, DAMAGE, DT, HEIST, MONEY, PILES, POLICE, SIDEBOARDS, VEHICLES, WALK, type MapId, type SurfaceId, type UpgradeId, type VehicleId } from '../config';
 import { add, angDiff, clamp, cross, dist2, dot, fwd, len, mul, norm, r2, r3, rot, sub, v3, xyz, yawQ, yawTo, type Q4, type V3 } from '../core/math';
 import { Rng } from '../core/rng';
-import { Cargo } from './cargo';
+import { Cargo, sacksFor } from './cargo';
 import { Piece, freeBoard } from './chute';
 import { ContactTracker, pctOf, split } from './damage';
 import { Ledger } from './ledger';
@@ -51,7 +51,7 @@ export class World {
     this.st = buildStatic(this.w, this.map, (r) => this.open(r));
     for (const d of this.map.pieces) this.addPiece(d);
     const T = this.map.truck, back = o.vehicle === 'van' && o.map !== 'home' ? rot(yawQ(T.yaw), [0, 0, 0.2]) : [0, 0, 0] as V3; // der Van steht mit der Ladeöffnung unter der Rinne
-    this.truck = new Vehicle(this.w, o.vehicle, add(T.p, back), T.yaw, this.rimExtra);
+    this.truck = new Vehicle(this.w, o.vehicle, add(T.p, back), T.yaw, this.rimExtra); this.cargo.fit(this.truck.spec.bed, this.truck.spec.bed.rim + this.rimExtra);
     this.phase = o.map === 'home' ? 'home' : 'prep';
     this.controller = this.w.createCharacterController(0.03);
     this.controller.enableAutostep(0.45, 0.2, false); this.controller.enableSnapToGround(0.35); this.controller.setMaxSlopeClimbAngle(0.95); this.controller.setMinSlopeSlideAngle(1.0); this.controller.setSlideEnabled(true);
@@ -279,7 +279,7 @@ export class World {
       // Kein Betrag bleibt ewig auf einer Bretterkante liegen
       if (g.still > 1.2 && p[1] > 1.9) { g.still = 0; const m = g.body.mass(); g.body.applyImpulse({ x: this.rng.range(-1, 1) * m * 1.6, y: m * 2.4, z: this.rng.range(0, 1) * m * 1.6 }, true); }
       if (this.inBed(p)) {
-        if (this.led.aboard + g.value <= cap.max) { this.led.move('flow', 'loose', g.value); this.drop(i); this.ev('load', { p, v: g.value }); continue; }
+        if (this.led.aboard + g.value <= cap.max) { this.led.move('flow', 'loose', g.value); const l = this.truck.toLocal(p); this.cargo.drop(l[0], l[2]); this.drop(i); this.ev('load', { p, v: g.value }); continue; }
         const l = this.truck.toLocal(p), o = rot(this.truck.quat, [l[0] < 0 ? -3.2 : 3.2, 3.4, this.rng.range(-1, 2)]); // voll: prallt sichtbar ab
         g.body.setLinvel(xyz(o), true); this.ev('full', { p });
         continue;
@@ -319,7 +319,7 @@ export class World {
   }
   private seat(p: Player, i: number) { this.endSurf(p); p.mode = 'seat'; p.seat = i; p.v = [0, 0, 0]; p.ghost = null; p.target = ''; p.col.setEnabled(false); }
   /** Übungsrunde im Hof: immer dieselbe Ladung, die nichts wert ist */
-  practice() { this.led = new Ledger(); const n = Math.min(18000, this.cap.max), s = Math.min(n, this.cap.strap); this.led.release(n); this.led.move('flow', 'loose', n - s); this.led.move('flow', 'strapped', s); this.stats = { thrown: 0, back: 0, worst: 0, worstBy: '', hits: 0, loaded: n }; this.lap = { t: 0, far: false, go: false }; this.hits = new ContactTracker(); this.cargo.sx = this.cargo.sz = this.cargo.vx = this.cargo.vz = 0; }
+  practice() { this.led = new Ledger(); const n = Math.min(18000, this.cap.max), s = Math.min(n, this.cap.strap); this.led.release(n); this.led.move('flow', 'loose', n - s); this.led.move('flow', 'strapped', s); this.stats = { thrown: 0, back: 0, worst: 0, worstBy: '', hits: 0, loaded: n }; this.lap = { t: 0, far: false, go: false }; this.hits = new ContactTracker(); this.cargo.level(); }
   lap = { t: 0, far: false, go: false };
   /** direkt am Steuer beginnen, für die Proberunde vor einem Kauf */
   lapStart(id: string) { const p = this.player(id); if (!p || this.phase !== 'home') return; this.driver = id; this.seat(p, 0); this.practice(); }
@@ -339,10 +339,11 @@ export class World {
   level = 0;
   upright() {
     if (!(this.truck.stuck || Math.abs(this.truck.speed) < 1.2)) return;
-    const s = this.truck.safe; this.truck.place(add(s.p, [0, 0.5, 0]), s.yaw); this.cargo.vx = this.cargo.vz = this.cargo.sx = this.cargo.sz = 0; this.hits.upright(); this.rescued = true; this.ev('upright', { p: s.p });
+    const s = this.truck.safe; this.truck.place(add(s.p, [0, 0.5, 0]), s.yaw); this.cargo.level(); this.hits.upright(); this.rescued = true; this.ev('upright', { p: s.p });
   }
   /** loses Geld fällt auf die Strasse */
   private spill(loss: number, side: number, from: V3, why: string, back = 0) {
+    this.cargo.side = side;
     loss = Math.min(loss, this.led.b.loose); if (loss <= 0) return;
     this.led.move('loose', 'road', loss); this.stats.thrown += loss;
     if (loss > this.stats.worst) { this.stats.worst = loss; this.stats.worstBy = why; }
@@ -429,12 +430,12 @@ export class World {
   }
   graceUsed = false;
   private afterDrive() {
-    const tr = this.truck, fill = this.led.b.loose / this.cap.max, a = tr.accLocal;
-    const lap = this.phase === 'home'; if (this.phase !== 'drive' && !lap) { this.cargo.step(0, 0, fill, DT); return; }
+    const tr = this.truck, fill = this.led.b.loose / this.cap.max, q = tr.quat, g = rot([-q[0], -q[1], -q[2], q[3]], [0, 9.81, 0]), a = add(tr.accLocal, g), sacks = sacksFor(this.led.b.strapped);
+    const lap = this.phase === 'home'; if (this.phase !== 'drive' && !lap) { this.cargo.step(0, 9.81, 0, fill, sacks, DT); return; }
     this.contacts();
     if (tr.flipped) { const r = this.hits.rollover(this.t, this.led.b.loose); if (r) { this.ev('rollover', { p: tr.pos, v: r.loss }); this.spill(r.loss, tr.toLocal(add(tr.pos, [0, 1, 0]))[0] < 0 ? -1 : 1, tr.pos, 'dach'); } }
     else if (tr.up[1] > 0.8) this.hits.upright();
-    const sides = this.cargo.step(clamp(a[0], -12, 12), clamp(a[2], -12, 12), tr.grounded ? fill : 0, DT);
+    const sides = this.cargo.step(clamp(a[0], -12, 12), tr.grounded ? a[1] : 0, clamp(a[2], -12, 12), fill, sacks, DT);
     const calm = !this.hits.recent(this.t);
     if (sides && calm) {
       const s = sides === 'left' ? -1 : 1, br = this.players.find((p) => p.mode === 'seat' && p.input.brace === s);
@@ -443,7 +444,7 @@ export class World {
     }
     if (tr.landed > DAMAGE.landingSpeed && calm && this.landArmed) { this.landArmed = false; const loss = pctOf(this.led.b.loose, DAMAGE.landingOverflow); this.ev('landing', { v: loss, p: tr.pos }); if (this.led.b.loose) this.spill(loss, this.rng.next() < 0.5 ? -1 : 1, tr.pos, 'sprung'); }
     if (tr.landed > 2.4) this.ev('thump', { n: tr.landed });
-    if (tr.grounded === 4 && Math.abs(this.cargo.sx) < 0.4) this.landArmed = true;
+    if (tr.grounded === 4 && this.cargo.still) this.landArmed = true;
     this.stepPiles();
     if (lap) return this.stepLap();
     if (this.goal()) return; // Einfahrt schlägt Festnahme im selben Schritt
@@ -689,7 +690,7 @@ export class World {
       route: this.route, boards: this.boards, slots, free: this.pieces.filter((p) => p.free).map((p) => p.def), sources: { ...this.sources }, gold, coin: coin && (coin.map(r2) as V3), coinState: this.coinState, coinHits: this.coinHits,
       players: this.players.map((p): PlayerView => ({ id: p.id, name: p.name, temper: p.temper, p: this.pos(p).map(r3) as V3, yaw: r3(p.yaw), v: p.v.map(r2) as V3, mode: p.mode, seat: p.seat, ground: p.ground, tool: p.tool, use: r2(p.use), kelle: p.input.kelle, sealing: p.sealing, ghost: p.ghost, target: p.target, prompt: this.prompt(p), suck: r2(p.suck), brace: p.brace, aim: p.input.aim, on: p.on })),
       truck: this.carView(tr, 'truck', this.lastDrive, { horn: !!d?.input.horn && (drive || this.phase === 'home') }), police: this.chasers.filter((x) => x.car).map((x) => this.carView(x.car!, x.id, x.inp, { siren: true })), cars: this.traffic.filter((x) => !x.away).map((x) => x.view()),
-      piles: this.piles.map((p) => ({ id: p.id, value: p.value, p: p.p.map(r2) as V3, age: r2(p.age), pulled: p.pulled })), cargo: { sx: r3(this.cargo.sx), sz: r3(this.cargo.sz), edge: r2(this.cargo.edge) }, upgrades: this.o.upgrades, vehicle: this.o.vehicle,
+      piles: this.piles.map((p) => ({ id: p.id, value: p.value, p: p.p.map(r2) as V3, age: r2(p.age), pulled: p.pulled })), cargo: { sx: r3(this.cargo.sx), sz: r3(this.cargo.sz), edge: r2(this.cargo.edge), h: this.cargo.pack() }, upgrades: this.o.upgrades, vehicle: this.o.vehicle,
       nav, block, arrest: r2(this.arrest / POLICE.arrestSeconds), chase: drive ? this.chasers.filter((x) => x.car).map((x) => { const e = sub(x.car!.pos, tr.pos); return { d: Math.round(len(e)), a: r2(angDiff(yawTo(e[0], e[2]), yaw)) }; }) : [], sign: r2(this.signT * 0.85), down: [...this.down],
       votes: { flee: [...this.votes.flee], bonus: [...this.votes.bonus], driver: Object.fromEntries(this.votes.driver) }, driver: this.driver, result: this.result, mark: this.mark, vans: null,
     };
@@ -704,7 +705,7 @@ export class World {
       o: this.o, t: this.t, tick: this.tick, phase: this.phase, pt: this.pt, rng: this.rng.s, led: this.led.toJSON(), boards: this.boards, sources: this.sources, route: this.route, coinHits: this.coinHits, coinThrown: this.coinThrown,
       pieces: this.pieces.map((p) => ({ id: p.def.id, s: p.state, prog: p.prog, bend: p.bend, free: p.free ? p.def : null })), undo: this.undoStack, nextFree: this.nextFree,
       groups: this.groups.map((g) => ({ id: g.id, value: g.value, ...b(g.body) })), nextGroup: this.nextGroup, release: this.release, bonusTaken: this.bonusTaken,
-      truck: this.truck.toJSON(), cargo: { ...this.cargo }, hits: this.hits.toJSON(), piles: this.piles, nextPile: this.nextPile, chasers: this.chasers.map((c) => c.save()), traffic: this.traffic.map((c) => c.save()), level: this.level,
+      truck: this.truck.toJSON(), cargo: this.cargo.toJSON(), hits: this.hits.toJSON(), piles: this.piles, nextPile: this.nextPile, chasers: this.chasers.map((c) => c.save()), traffic: this.traffic.map((c) => c.save()), level: this.level,
       arrest: this.arrest, stats: this.stats, result: this.result, driver: this.driver, driveT: this.driveT, gateZ: this.gateZ, signT: this.signT, graceUsed: this.graceUsed, down: this.down,
       players: this.players.map((p) => ({ id: p.id, name: p.name, temper: p.temper, p: v3(p.body.translation()), yaw: p.yaw, seat: p.seat, mode: p.mode === 'seat' ? 'seat' : 'foot' })),
     };
@@ -715,7 +716,7 @@ export class World {
     for (const s of j.pieces) { const p = s.free ? w.addPiece(s.free, true) : w.byId.get(s.id)!; p.state = s.s; p.prog = s.prog; p.bend = s.bend; p.sync(w.w); }
     w.undoStack = [...j.undo]; w.nextFree = j.nextFree;
     for (const g of j.groups) { const body = w.ball(g.p, g.v); body.setAngvel(xyz(g.w), true); w.groups.push({ id: g.id, value: g.value, body, age: 0, still: 0 }); }
-    w.nextGroup = j.nextGroup; w.release = j.release && { ...j.release }; w.bonusTaken = j.bonusTaken; w.truck.restore(j.truck); Object.assign(w.cargo, j.cargo); w.hits = ContactTracker.from(j.hits); w.piles = j.piles.map((p) => ({ ...p, p: [...p.p], v: [...p.v] })); w.nextPile = j.nextPile; w.stats = { ...j.stats };
+    w.nextGroup = j.nextGroup; w.release = j.release && { ...j.release }; w.bonusTaken = j.bonusTaken; w.truck.restore(j.truck); w.cargo.restore(j.cargo); w.hits = ContactTracker.from(j.hits); w.piles = j.piles.map((p) => ({ ...p, p: [...p.p], v: [...p.v] })); w.nextPile = j.nextPile; w.stats = { ...j.stats };
     for (const p of j.players) { const q = w.addPlayer(p.id, p.name, p.temper); q.body.setTranslation(xyz(p.p), true); q.yaw = q.input.yaw = p.yaw; if (p.mode === 'seat') w.seat(q, p.seat); }
     w.driver = j.driver; w.phase = j.phase; w.pt = j.pt; w.driveT = j.driveT; w.gateZ = j.gateZ; w.arrest = j.arrest; w.result = j.result; w.signT = j.signT; w.graceUsed = j.graceUsed; w.level = j.level; w.down = [...(j.down ?? [])];
     w.chasers = j.chasers.map((c) => Chaser.load(w, c)); w.traffic = j.traffic.map((c) => Traffic.load(w, c));

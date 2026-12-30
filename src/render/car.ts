@@ -1,12 +1,9 @@
 import * as THREE from 'three';
-import { SIDEBOARDS, VEHICLES, type UpgradeId } from '../config';
-import { clamp, smooth } from '../core/math';
-import { Rng } from '../core/rng';
+import { VEHICLES, type UpgradeId } from '../config';
+import { clamp } from '../core/math';
 import type { CarView } from '../sim/types';
-import { make, solid, type Inst } from './models';
-import { MAT, paint, uber } from './uber';
+import { make, type Inst } from './models';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), D = new THREE.Object3D();
 /** Radstand, Spur, Radgrösse und Radmodell je Bild */
 const WHEELS: Record<string, { b: number; t: number; f: [string, number]; r: [string, number] }> = {
   pickup: { b: 3.9, t: 2.3, f: ['rad', 0.52], r: ['rad', 0.52] }, van: { b: 3.1, t: 2.1, f: ['rad_van', 0.48], r: ['rad_van', 0.48] }, streife: { b: 2.3, t: 1.8, f: ['rad_klein', 0.42], r: ['rad_klein', 0.42] },
@@ -41,36 +38,3 @@ export class Car {
     if (p.lampeL) for (const n of ['lampeL', 'lampeR']) p[n].scale.setScalar(v.brake ? 1.28 : 1);
   }
 }
-
-/** Die lose Ladung als weicher Haufen mit Münzen darauf. Neigt sich mit dem Schwerpunkt der Schüttung. */
-export class Heap {
-  root = new THREE.Group(); mesh: THREE.Mesh; coins: THREE.InstancedMesh; nx = 14; nz = 20; bed; rim: number; pts: { u: number; w: number; e: THREE.Euler; q: THREE.Quaternion; k: number }[] = []; f = 0; key = ''; bump = 0; seed: number[] = []; strapped = 0;
-  constructor(readonly kind: 'pickup' | 'van', ups: UpgradeId[], quality: number) {
-    this.bed = VEHICLES[kind].bed; this.rim = this.bed.rim + (kind === 'pickup' && ups.includes('sideboards') ? SIDEBOARDS.rimExtra : 0);
-    const g = new THREE.PlaneGeometry(1, 1, this.nx, this.nz); g.rotateX(-Math.PI / 2); paint(g, 'goldfill', 0.7); this.mesh = new THREE.Mesh(g, uber({ fine: true })); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
-    const r = new Rng(77), n = quality > 1 ? 620 : quality > 0 ? 420 : 240; for (let i = 0; i < n; i++) { const u = r.range(-1, 1), w = r.range(-1, 1); this.pts.push({ u, w, e: new THREE.Euler(r.range(-0.5, 0.5), r.range(0, 6.3), r.range(-0.5, 0.5)), q: new THREE.Quaternion(), k: i / n }); const p = this.pts[i]; p.q.setFromEuler(p.e); }
-    for (let i = 0; i < 400; i++) this.seed.push(r.range(-1, 1));
-    this.coins = new THREE.InstancedMesh(solid('muenze'), uber({ vary: true }), n); this.coins.castShadow = this.coins.receiveShadow = true; this.coins.frustumCulled = false; this.root.add(this.mesh, this.coins);
-  }
-  /** Oberfläche in Fahrzeugkoordinaten. u, w von -1 bis 1 */
-  h(u: number, w: number, f: number, sx: number, sz: number) {
-    const b = this.bed, dent = this.strapped ? 1 - 0.72 * smooth(0.15, 0.5, u) * smooth(this.strapped > 6000 ? -0.75 : 0.1, 0.45, w) : 1, H = this.rim - b.floor, base = clamp(f * 1.25, 0, 0.92) * H, top = Math.pow(f, 0.8) * (0.62 + H * 0.5), cu = u - sx * 0.34, cw = w - sz * 0.3, d = Math.sqrt(cu * cu * 1.05 + cw * cw * 0.95), hill = top * smooth(1.25, 0, d);
-    const y = base * (0.72 + 0.28 * smooth(1.3, 0.1, d)) + hill + u * sx * (0.10 + 0.34 * f) + w * sz * 0.12 * f;
-    return b.floor + dent * Math.max(f > 0.002 ? 0.03 : -0.1, Math.min(y, H * 1.02 + 0.05 + smooth(1, 0.55, Math.max(Math.abs(u), Math.abs(w))) * 1.4));
-  }
-  update(loose: number, strapped: number, max: number, sx: number, sz: number, dt: number, shake = 0) {
-    this.strapped = strapped; const goal = loose / max; this.f += (goal - this.f) * Math.min(1, dt * (goal > this.f ? 6 : 14)); if (goal === 0 && this.f < 0.004) this.f = 0; const f = this.f, b = this.bed; this.bump = Math.max(0, this.bump - dt * 3);
-    const key = `${strapped}|${f.toFixed(3)}|${sx.toFixed(2)}|${sz.toFixed(2)}|${this.bump.toFixed(2)}|${shake.toFixed(2)}`; this.mesh.visible = this.coins.visible = f > 0; if (key === this.key || !f) return; this.key = key;
-    const P = this.mesh.geometry.getAttribute('position') as THREE.BufferAttribute, xc = b.x - 0.05, zc = (b.z0 + b.z1) / 2, zl = (b.z1 - b.z0) / 2 - 0.05; let k = 0;
-    for (let j = 0; j <= this.nz; j++) for (let i = 0; i <= this.nx; i++) { const u = (i / this.nx) * 2 - 1, w = (j / this.nz) * 2 - 1; P.setXYZ(k, u * xc, this.h(u, w, f, sx, sz) - 0.035 + (this.seed[k % 400]) * 0.03 * Math.min(1, f * 8), zc + w * zl); k++; }
-    P.needsUpdate = true; this.mesh.geometry.computeVertexNormals();
-    const n = this.pts.length, show = Math.floor(n * clamp(0.16 + f * 1.15, 0, 1)), e = 0.06, nq = new THREE.Quaternion(), nv = V(), up = V(0, 1, 0); let c = 0;
-    for (let i = 0; i < show; i++) {
-      const p = this.pts[i], u = p.u * 0.95, w = p.w * 0.96, y = this.h(u, w, f, sx, sz); if (f < 0.12 && Math.hypot(u, w) > 0.35 + f * 6) continue; if (strapped > 0 && u > 0.3 && w > 0.3 - (strapped > 6000 ? 0.95 : 0)) continue;
-      nv.set((this.h(u - e, w, f, sx, sz) - this.h(u + e, w, f, sx, sz)) / (2 * e * xc), 1, (this.h(u, w - e, f, sx, sz) - this.h(u, w + e, f, sx, sz)) / (2 * e * zl)).normalize(); nq.setFromUnitVectors(up, nv);
-      const j = this.seed[i % 400]; D.position.set(u * xc, y + 0.03 + j * 0.03 + (this.bump + shake) * Math.abs(this.seed[(i * 7) % 400]) * 0.35, zc + w * zl); D.quaternion.copy(nq).multiply(p.q); D.scale.setScalar(0.92 + j * 0.1); D.updateMatrix(); this.coins.setMatrixAt(c++, D.matrix);
-    }
-    this.coins.count = c; this.coins.instanceMatrix.needsUpdate = true;
-  }
-}
-void MAT;

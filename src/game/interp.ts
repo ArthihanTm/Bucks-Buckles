@@ -13,6 +13,6 @@ export function blend(a: View, b: View, t: number): View {
   return {
     ...b, t: L(a.t, b.t, t), pt: a.phase === b.phase ? L(a.pt, b.pt, t) : b.pt, truck: car(a.truck, b.truck, t), police: cars(a.police, b.police), cars: cars(a.cars, b.cars), gold, coin: a.coin && b.coin && a.coinState === b.coinState ? v(a.coin, b.coin, t) : b.coin,
     players: b.players.map((p) => { const o = a.players.find((x) => x.id === p.id); return !o || far(o.p, p.p, 4) ? p : { ...p, p: v(o.p, p.p, t), v: v(o.v, p.v, t), yaw: o.yaw + angDiff(p.yaw, o.yaw) * t }; }),
-    piles: b.piles.map((p) => { const o = a.piles.find((x) => x.id === p.id); return o ? { ...p, p: v(o.p, p.p, t) } : p; }), cargo: { sx: L(a.cargo.sx, b.cargo.sx, t), sz: L(a.cargo.sz, b.cargo.sz, t), edge: L(a.cargo.edge, b.cargo.edge, t) },
+    piles: b.piles.map((p) => { const o = a.piles.find((x) => x.id === p.id); return o ? { ...p, p: v(o.p, p.p, t) } : p; }), cargo: { sx: L(a.cargo.sx, b.cargo.sx, t), sz: L(a.cargo.sz, b.cargo.sz, t), edge: L(a.cargo.edge, b.cargo.edge, t), h: b.cargo.h },
   };
 }

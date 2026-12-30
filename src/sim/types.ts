@@ -33,7 +33,7 @@ export interface View {
   route: 'A' | 'B'; boards: number; slots: Record<string, [state: number, prog: number, bend: number, hold: number]>; free: PieceDef[];
   sources: Record<string, number>; gold: number[]; coin: V3 | null; coinState: 'none' | 'air' | 'roll' | 'hit' | 'miss'; coinHits: number;
   players: PlayerView[]; truck: CarView; police: CarView[]; cars: CarView[]; piles: PileView[];
-  cargo: { sx: number; sz: number; edge: number }; upgrades: UpgradeId[]; vehicle: VehicleId;
+  cargo: { sx: number; sz: number; edge: number; h: string }; upgrades: UpgradeId[]; vehicle: VehicleId;
   nav: { block: number; p: V3; d: number; turn: number; road: string; goal: number } | null; block: number; arrest: number; chase: { d: number; a: number }[]; sign: number;
   /** umgefahrene Leitkegel, Nummern aus der Karte */
   down: number[];

@@ -10,7 +10,7 @@ const extra: Record<string, Def> = {
   fur3: { ...base.fur, c1: '#5A3A34', c2: '#4A2E2A' }, furl3: { ...base.furl, c1: '#CFA283', c2: '#BF9072' },
   dust: { c1: '#E9D9C8', c2: '#D6C0AE', scale: 2, rough: 1 }, spray: { c1: '#DFF3F0', c2: '#B7DFDC', scale: 2, rough: 0.4 },
   grass: { c1: '#669B48', c2: '#9BBE5E', scale: 0.12, lo: 0.3, hi: 0.72, rough: 0.95 }, flower: { c1: '#F6E3DA', c2: '#E98A78', scale: 0.6, lo: 0.5, hi: 0.55, rough: 0.9 },
-  gold: { ...base.gold, c1: '#FFB417', c2: '#F6A00C', metal: 0.42, rough: 0.3, glow: 0.10 }, goldfill: { ...base.goldfill, c1: '#E08E0C', c2: '#C87608', metal: 0.3, glow: 0.05 },
+  gold: { ...base.gold, c1: '#FFC02A', c2: '#FFAA14', metal: 0.78, rough: 0.2, glow: 0.13 }, goldfill: { ...base.goldfill, c1: '#EE970E', c2: '#DE8408', metal: 0.6, rough: 0.34, glow: 0.07 },
   ghost: { c1: '#FFF6E2', rough: 0.6, glow: 0.35 }, ghostred: { c1: '#F0533F', rough: 0.6, glow: 0.3 },
 };
 const all: Record<string, Def> = { ...base, ...extra };
@@ -44,23 +44,29 @@ float fbmN(vec3 p){ float a = vn(p)*.55 + vn(p*2.03+7.1)*.28;
  return a*1.2;
 #endif
 }`;
-export interface UberOpts { terrain?: boolean; sway?: boolean; vary?: boolean; fine?: boolean; ghost?: boolean; double?: boolean }
+export interface UberOpts { terrain?: boolean; sway?: boolean; vary?: boolean; fine?: boolean; ghost?: boolean; double?: boolean; coin?: boolean }
 const cache = new Map<string, THREE.MeshStandardMaterial>();
 /** Ein Material für alles: Farbe, Struktur und Glanz kommen je Eckpunkt aus der Materialtabelle. */
 export function uber(o: UberOpts = {}): THREE.MeshStandardMaterial {
   const key = JSON.stringify(o), hit = cache.get(key); if (hit) return hit;
   U.uMat.value ??= table();
   const m = new THREE.MeshStandardMaterial({ side: o.double ? THREE.DoubleSide : THREE.FrontSide, transparent: !!o.ghost, opacity: o.ghost ? 0.62 : 1, depthWrite: !o.ghost });
-  m.defines = { ...m.defines, ...(o.fine ? { FINE: '' } : {}), ...(o.terrain ? { TERRAIN: '' } : {}), ...(o.sway ? { SWAY: '' } : {}), ...(o.vary ? { VARY: '' } : {}) };
+  m.defines = { ...m.defines, ...(o.fine ? { FINE: '' } : {}), ...(o.terrain ? { TERRAIN: '' } : {}), ...(o.sway ? { SWAY: '' } : {}), ...(o.vary ? { VARY: '' } : {}), ...(o.coin ? { COIN: '' } : {}) };
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec2 am; varying float vAo; flat varying int vMi; varying vec3 vOp; varying vec3 vWp; uniform float uTime;
+#ifdef COIN
+attribute vec2 inst;
+#endif
 #ifdef TERRAIN
 attribute vec4 tw; varying vec4 vTw; varying vec3 vWn;
 #endif`).replace('#include <begin_vertex>', `#include <begin_vertex>
 vAo = am.x / 255.; vMi = int(am.y + .5); vOp = position;
+#ifdef COIN
+vAo *= inst.x; vOp += inst.y * 9.;
+#endif
 #ifdef TERRAIN
 vTw = tw; vWn = normal;
 #endif

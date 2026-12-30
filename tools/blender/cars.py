@@ -27,6 +27,9 @@ def pickup():
     b((0, -1.35, .80), (2.3, 2.7, .16), "bedfloor", .3)
     for q in range(5):
         b((-.92 + q * .46, -1.35, .885), (.40, 2.5, .03), "plank2", .4)
+    for q in (-1, 1):   # Radkästen innen geschlossen, Boden bis an die Wände
+        ell((q * 1.06, -1.95, .60), (.20, .74, .60), "truck", .75, nu=26, nv=16)
+        b((q * 1.10, -1.35, .84), (.22, 2.62, .14), "bedfloor", .5)
     n = 13
     bow = lambda q: .13 * math.sin(math.pi * q / (n - 1))
     loft([(-1.17 - bow(q), -2.62 + 2.56 * q / (n - 1), 1.12) for q in range(n)], .30, "truck", seg=22, flat=(.30, 1))
@@ -85,16 +88,32 @@ def pickup():
 
 
 def gurt(A, cx, cy, name, s=.86):
+    """Geldsack, vorschriftsmässig verzurrt: zwei flache Gurte liegen auf dem Stoff auf, vorn die grosse Schnalle."""
     c = Vector((cx, cy, .88))
     prof = [(0, .22), (.05, .33), (.18, .40), (.34, .39), (.48, .30), (.58, .17), (.64, .12), (.70, .12), (.78, .19), (.86, .22), (.90, .18)]
     loft([c + Vector((.02 * math.sin(z * 6), 0, z * s)) for z, _ in prof], [r * s for _, r in prof], "sack", seg=24), ring(c + Vector((0, 0, .67 * s)), .13 * s, .035, "belt", (0, 0, 1), 16, 8)
-    strap = [(.38, .52), (.38, .40), (.34, .43), (.16, .46), (-.04, .44), (-.24, .36), (-.36, .20), (-.40, .02)]
-    loft([c + Vector((x, -.17, z)) for x, z in strap], .20, "belt", seg=14, flat=(1, .15), ref=(0, 1, 0))
+    rad = lambda z: float(np.interp(z, [q for q, _ in prof], [r for _, r in prof]))
+    for a, b in ((-.30, 1.0), (1.0, -.30)):   # Längsgurte von der Schnalle über die Schulter bis auf den Ladeboden
+        pts = []
+        for z in (.02, .10, .20, .32, .42, .52, .58):
+            r, w = (rad(z) + .022) * s, math.radians(-90 + (62 if a > b else -62) * (1 - z / .72))
+            pts.append(c + Vector((r * math.cos(w), r * math.sin(w), z * s)))
+        n = len(pts)
+        loft(pts, [.075] * n, "belt", seg=10, flat=(1, .24), ref=(0, -1, .25))
+    gurtband(c + Vector((.012, 0, .30 * s)), (rad(.30) - .012) * s, .062, .024)
     A.part(name, c, "body")
-    q = Euler((.55, 0, 0)).to_matrix()
+    q = Euler((.18, 0, 0)).to_matrix()
     for w, off, m, e in (((.24, .055, .19), 0, "steel", .4), ((.17, .055, .125), .028, "dark", .4), ((.13, .06, .075), .050, "red", .5)):
-        ell(c + Vector((0, -.38, .40)) + q @ Vector((0, -off, 0)), w, m, e, rot=q)
-    A.part(name + "schnalle", c + Vector((0, -.30, .40)), name)
+        ell(c + Vector((0, -.375, .29)) + q @ Vector((0, -off, 0)), w, m, e, rot=q)
+    A.part(name + "schnalle", c + Vector((0, -.32, .29)), name)
+
+
+def gurtband(c, R, h, d, m="belt", seg=30):
+    """Flaches Band rund um einen Körper: Halbmesser R, halbe Breite h, Dicke d."""
+    prof = [(R, -h), (R + d, -h * .86), (R + d * 1.2, 0), (R + d, h * .86), (R, h)]
+    vs = [(c[0] + r * math.cos(6.2832 * i / seg), c[1] + r * math.sin(6.2832 * i / seg), c[2] + z) for r, z in prof for i in range(seg)]
+    n = len(prof)
+    return raw(vs, [(k * seg + i, k * seg + (i + 1) % seg, (k + 1) * seg + (i + 1) % seg, (k + 1) * seg + i) for k in range(n - 1) for i in range(seg)], m)
 
 
 def van():
