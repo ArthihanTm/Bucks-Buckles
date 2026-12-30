@@ -196,7 +196,7 @@ Jede Zeile wurde bei gleicher Kamera, Ladung und Eingabe verglichen. «Beleg» n
 | **Spuren der Crew, Fassaden mit Putz und Ziegeln, geschichtete Felsen, Halme** | Die Welt war austauschbar. Jetzt erklärt sie, wer hier unterwegs ist. | `landstrasse`, `muehle`, `haupt`, `docs/bilder/vergleich-welt.jpg` |
 | **Richtungstafel warnt vor zu engen Kurven** | Die Kurve kam überladen ohne Ankündigung (Prinzip 3). | `landstrasse`, `eingabe.mjs` |
 | **Fluchtpläne, Regal, kleinere Fahranzeigen** | Tafeln wirkten wie ein Dashboard, Tempo und Beute verdeckten Strasse. | `flaechen.mjs` bei 1440 × 900, 390 × 844 und 844 × 390 |
-| **Endkamera beachtet auch Pfosten neben dem Wagen** | Die Abrechnung hing vor einem Mast. | `ziel`, `stadtziel` |
+| **Endkamera beachtet Pfosten, Felsen, Böschung und das ganze Tor**, im ruhenden Schlussbild scheint das Tor durch | Die Abrechnung hing vor einem Mast, eine Laterne oder der Torbalken lag vor der Linse. | `ziel`, `stadtziel`: 16 Einfahrten quer, 8 hochkant |
 | **Haufen mit Kuppe** statt ebener Decke, voll beladen über Bordhöhe | In der Konzeptansicht türmt sich das Gold, im Spiel lag es flach. Überladen war am Wagen nicht zu sehen. Fahrwerte unverändert: normal 0 $, überladen 480 $ Verlust in der Prüfkurve. | `bruecke30`, `unfall4`, `tools/fahrwerte.ts` |
 | **Münzhaufen auf der Strasse** aus echtem Fallen, dem Hang angepasst | Die alten Haufen waren regelmässig gestapelt und schwebten am Hang. | `tools/haufen.ts` |
 | **Rillen auch im Goldstrom** vor der Kamera | Auf der Rinne waren die Münzen glatt, auf der Ladefläche gerillt. | `strom4`, `ladung.mjs laden` |
@@ -204,6 +204,9 @@ Jede Zeile wurde bei gleicher Kamera, Ladung und Eingabe verglichen. «Beleg» n
 | **Wiese am Hang der Hochbank** mit Felsrand | Dort lagen Gehwegplatten im Hang und ein grünes Rechteck. | `stadt`, `rampen` |
 | **Gelände fällt neben Strassen gleichmässig ab** | Neben der Hauptstrasse stand eine Stufe von 1,3 m, zu Fuss kam man nicht zur Rinne. | `tests/koerper.test.ts` |
 | **Leitungen und Masten** lösen sich auf, wenn sie vor dem Wagen stehen | Eine Stromleitung lief quer durch das Bild. | `unfall4` |
+| **Zurück auf die Strasse** samt Ladung, wenn der Wagen im Graben steht, auf Touch als Taste | Im Bachbett kam man nicht mehr heraus, und auf dem Handy fehlte die Taste ganz. | `tests/koerper.test.ts`, `eingabe.mjs` |
+| **Kamera taucht unter die Brücke** | Unter der Brücke verdeckte das Deck den Wagen. | `bruecke`, Wagen im Bachbett |
+| **Beutezahl bleibt im Schild** | 30'000 $ ragte auf dem Handy über den Rand. | `flaechen.mjs` prüft jetzt jede Zahl |
 | **Text in dunklerem Rot** `#B02818` | Kontrast 3,9 : 1 war für kleine Schrift zu wenig, jetzt mindestens 4,6 : 1. | Kontrastmessung über 89 Texte |
 
 **Farbsehschwäche und Graustufen:** `strom`, `bruecke30` und `sperre` wurden in simulierter Rot-, Grün- und Blaublindheit sowie in Grau angesehen. Gold bleibt über Glanz und Münzkanten lesbar, verzurrtes Geld über die Webung, freier Platz über Streifen und Helligkeit.

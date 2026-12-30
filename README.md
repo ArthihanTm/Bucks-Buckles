@@ -36,7 +36,7 @@ Mit `PORT=8788 npm run server` wählst du einen anderen Anschluss, mit `DATEN=/p
 1. **Probe.** Eine Münze ohne Wert rollt durch die Rinne. Verfehlt sie den Pickup, siehst du die Stelle und besserst nach. Das kostet nichts.
 2. **Überfall.** Der Hebel öffnet den Tresor. Das Gold nimmt denselben Weg wie die Münze und drückt auf dieselben Bretter. Lecks lassen sich reparieren, mit der Kelle abdichten oder beim Surfen auf der Schaufel ausgleichen.
 3. **Entscheidung.** Jetzt fliehen oder den zweiten Tresor öffnen. Mehr Gold heisst: schwerer Wagen, längerer Bremsweg, eine Streife mehr.
-4. **Flucht.** Du fährst selbst. Jeder eigenständige Zusammenstoss kostet Geld, solange lose Ladung an Bord ist. Was am Gurt hängt, bleibt. Verlorene Haufen liegen acht Sekunden auf der Strasse und lassen sich teilweise zurückholen.
+4. **Flucht.** Du fährst selbst. Jeder eigenständige Zusammenstoss kostet Geld, solange lose Ladung an Bord ist. Was am Gurt hängt, bleibt. Verlorene Haufen liegen acht Sekunden auf der Strasse und lassen sich teilweise zurückholen. Bäume, Büsche, Felsen, Zäune und das Maisfeld halten den Wagen auf. Wer im Graben landet, kommt mit *Aufrichten* samt Ladung auf die Strasse zurück.
 5. **Versteck.** Erst in der Einfahrt wird ausgezahlt. Mit dem Geld kaufst du fünf dauerhafte Ausbauten. Die reparierte Mühle öffnet *Downtown*.
 
 Steht der Wagen fünf Sekunden neben einer Streife still, ist die Beute dieser Fahrt weg. Dein Guthaben bleibt.
@@ -54,7 +54,7 @@ Steht der Wagen fünf Sekunden neben einer Streife still, ist die Beute dieser F
 | Springen, surfen, Handbremse | Leertaste | X zu Fuss, A auf der Fahrt | Taste |
 | Probemünze | T | Y | Taste |
 | Bauteil zurücknehmen | Z oder Rücktaste | Steuerkreuz unten | Taste |
-| Hupe, Fahrzeug aufrichten | H, R | B, Steuerkreuz oben | Taste |
+| Hupe, Fahrzeug aufrichten | H, R | B, Steuerkreuz oben | Taste, Schild antippen |
 | Mitfahren: abstützen, Abzweigung markieren | A und D, M oder E | linker Stick, LB | Tasten |
 | Pause | Esc oder P | Menü | Taste oben rechts |
 
@@ -101,13 +101,25 @@ Geglückte Flucht ([Clip](docs/clips/flucht.mp4))
 
 Die Clips sind stumm und Bild für Bild aus dem laufenden Spiel aufgenommen (`node tools/pruefung/clip.mjs unfall docs/clips`). Am Steuer sitzt dabei ein Autopilot.
 
+### Vorher und nachher
+
+Gleiche Fahrt, gleiche Kamera, gleiche Ladung, oben die Fassung vor der Überarbeitung von Ladung, Welt und Figuren.
+
+![Ladefläche in der Kurve, beim Aufprall und beim Beladen](docs/bilder/vergleich-ladung.jpg)
+Ladung in der Kurve ([Clip](docs/clips/vergleich-ladung-kurve.mp4), [Zeitlupe](docs/clips/vergleich-ladung-zeitlupe.mp4)) und beim Beladen ([Clip](docs/clips/vergleich-ladung-beladen.mp4))
+
+![Schaufel und Kelle am Rücken der vier Biber](docs/bilder/vergleich-werkzeug.jpg)
+Werkzeugwechsel ([Clip](docs/clips/vergleich-werkzeugwechsel.mp4))
+
+![Landstrasse, Mühlenweg und Hauptstrasse](docs/bilder/vergleich-welt.jpg)
+
 ### Vom Konzept zum Spiel
 
 | Freigegebenes Konzept D | Heute im Spiel |
 |---|---|
 | ![Konzeptbild Soft Criminals](design/concepts/d-soft-criminals.jpg) | ![Dieselbe Szene im Spiel](docs/bilder/bruecke-heute.jpg) |
 
-| Auszahlung in der ersten spielbaren Fassung | Heute, gleiche Fahrt und gleicher Zeitpunkt |
+| Auszahlung in der ersten spielbaren Fassung | Heute, gleiche Fahrt |
 |---|---|
 | ![Tafel und Torpfosten verdecken den Wagen](docs/bilder/auszahlung-frueher.jpg) | ![Wagen und Beute sind frei zu sehen](docs/bilder/auszahlung-heute.jpg) |
 
@@ -135,7 +147,7 @@ tests        Automatische Tests
 
 ## Prüfen
 
-`npm test` deckt Schaden, Bilanz, Kauf, Auszahlung, Spielstand, Goldstrom auf beiden Karten, Fluchten bei 30, 60 und 120 Bildern je Sekunde und Koop ab. Dazu kommen Ladung (rutscht statt zu schwappen), feste Umgebung in sichtbarer Grösse, freie Fahrbahnen, Fusswege zu allen Baustellen und Fernmodelle. Jeder Test kontrolliert, dass jeder Dollar genau einen Ort hat.
+`npm test` deckt Schaden, Bilanz, Kauf, Auszahlung, Spielstand, Goldstrom auf beiden Karten, Fluchten bei 30, 60 und 120 Bildern je Sekunde und Koop ab. Dazu kommen Ladung (rutscht statt zu schwappen), feste Umgebung in sichtbarer Grösse, freie Fahrbahnen, Rückkehr aus dem Graben, Fusswege zu allen Baustellen und Fernmodelle. Jeder Test kontrolliert, dass jeder Dollar genau einen Ort hat.
 
 **Nachstellbare Zustände:** `http://localhost:5173/?test=<name>` startet eine Szene immer gleich und speichert nichts.
 
@@ -174,27 +186,36 @@ Alle Werte stammen aus Läufen mit einem Autopiloten, nicht von Menschen.
 | | 0–50 km/h | Bremsweg 50–0 | Spitze | Verlust in der Prüfkurve |
 |---|---|---|---|---|
 | Pickup leer | 2,6 s | 9,4 m | 77 km/h | – |
-| Pickup 18'000 $ | 3,4 s | 10,9 m | 73 km/h | 0 $ |
+| Pickup 18'000 $ | 3,5 s | 10,9 m | 73 km/h | 0 $ |
 | Pickup 30'000 $ (überladen) | 4,1 s | 11,9 m | 69 km/h | 480 $ |
-| Van leer | 3,0 s | 9,7 m | 72 km/h | – |
+| Van leer | 3,0 s | 9,7 m | 71 km/h | – |
 | Van 30'000 $ | 4,2 s | 11,3 m | 67 km/h | 0 $ |
-| Van 46'000 $ (überladen) | 4,9 s | 12,2 m | 64 km/h | 800 $ |
+| Van 46'000 $ (überladen) | 4,9 s | 12,3 m | 64 km/h | 800 $ |
 
 **Ertrag** (`tools/ertrag.ts`, Modellwert: fertige Rinne, 9 Sekunden je Brett und 15 Sekunden Probe angenommen, je drei Anordnungen)
 
 | Lauf | Füllen | Fahrt | ausgezahlt | $ je Minute |
 |---|---|---|---|---|
-| Small Town, ein Tresor | 21 s | 84 s | 17'760 bis 17'880 $ | 7'750 |
-| Small Town, zügig gefahren | 21 s | 65 s | 17'880 $, 17'642 $, einmal Festnahme | 5'930 |
-| Small Town, beide Tresore | 39 s | 92 s | 24'934 bis 26'745 $ | 9'530 |
-| Downtown, ein Tresor | 21 s | 50 s | 21'345 bis 21'834 $ | 11'430 |
-| Downtown, beide Tresore im Van | 39 s | 48 s | 33'012 bis 34'972 $ | 15'800 |
+| Small Town, ein Tresor | 21 s | 80 s | 17'701 bis 18'000 $ | 7'990 |
+| Small Town, zügig gefahren | 21 s | 67 s | 16'368 $, 16'212 $, einmal Festnahme | 5'360 |
+| Small Town, beide Tresore | 39 s | 80 s | 28'991 bis 29'640 $ | 11'580 |
+| Downtown, ein Tresor | 21 s | 49 s | 21'199 bis 21'785 $ | 11'500 |
+| Downtown, beide Tresore im Van | 39 s | 48 s | 33'012 bis 35'364 $ | 15'760 |
 
 **Koop** (alles auf einem Computer): vier Verbindungen mit 80 ms zusätzlicher Umlaufzeit fahren eine ganze Flucht. Alle sehen am Ende denselben Betrag, die Geldbilanz bleibt ohne Abweichung, 62 bis 76 KB/s je Person. Vom Tastendruck bis zur sichtbaren Bewegung vergehen lokal rund 100 ms, mit 120 ms Umlaufzeit rund 200 ms (Median).
 
-**Mitfahren** (`tools/mitfahren.ts`, 30'000 $ an Bord, zügige Fahrt, acht Anordnungen): Hilft die zweite Person mit Sauger und Abstützen, kommen im Mittel 25'369 $ an, sonst 23'405 $.
+**Mitfahren** (`tools/mitfahren.ts`, 30'000 $ an Bord, zügige Fahrt, acht Anordnungen): Hilft die zweite Person mit Sauger und Abstützen, kommen im Mittel 24'980 $ an, sonst 22'548 $.
 
-**Rechenzeit je Bild** (Xeon 2,1 GHz, 4 Kerne, Chromium 159, 1440 × 900, ohne Grafikkarte, 5 bis 8 Bilder je Zustand): Spielrechnung samt Zeichenbefehlen im Mittel 6 ms im Leerlauf, 18 ms beim Goldstrom mit vier Bibern, 10 ms beim Unfall und 9 ms in Downtown. In einer früheren Messung lag der Goldstrom bei 24 ms. Die Zahl der Bilder ist klein, weil das Zeichnen ohne Grafikkarte über eine halbe Sekunde dauert. Über Bildraten auf einem normalen Computer sagt das nichts.
+**Rechenzeit je Bild** (Xeon 2,1 GHz, 4 Kerne, Chromium 159, ohne Grafikkarte, mittlere Bildqualität), jeweils vor und nach der Überarbeitung von Ladung, Welt und Figuren:
+
+| Szene | Spielrechnung bei 60 Bildern/s, ohne Zeichnen | Zeichenaufrufe | Dreiecke |
+|---|---|---|---|
+| Hof | 0,7 → 1,0 ms | 190 → 240 | 0,99 → 0,86 Mio. |
+| Goldstrom, vier Biber | 3,1 → 4,0 ms | 224 → 281 | 1,36 → 1,25 Mio. |
+| Unfall, vier Biber | 1,8 → 3,8 ms | 133 → 182 | 0,81 → 0,90 Mio. |
+| Downtown, Hauptstrasse | 1,5 → 2,1 ms | 201 → 269 | 1,33 → 1,26 Mio. |
+
+Bei 60 Bildern je Sekunde stehen 16,7 ms zur Verfügung. Das Zeichnen selbst dauert ohne Grafikkarte über eine halbe Sekunde und ist nach der Überarbeitung je nach Szene 5 % schneller bis 12 % langsamer. Über Bildraten auf einem normalen Computer sagt das nichts.
 
 ## Offene Punkte
 

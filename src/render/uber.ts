@@ -50,14 +50,14 @@ float fbmN(vec3 p, float px){ float a = vn(p)*.55 + oct(p*2.03+7.1, px*2.03)*.28
  return a*1.2;
 #endif
 }`;
-export interface UberOpts { terrain?: boolean; sway?: boolean; /** wird durchsichtig, sobald es zwischen Kamera und Wagen steht (gilt für alles mit sway) */ see?: boolean; vary?: boolean; fine?: boolean; ghost?: boolean; double?: boolean; coin?: boolean; wall?: boolean }
+export interface UberOpts { terrain?: boolean; sway?: boolean; /** wird durchsichtig, sobald es zwischen Kamera und Wagen steht (gilt für alles mit sway). «ende»: nur im ruhenden Schlussbild */ see?: boolean | 'ende'; vary?: boolean; fine?: boolean; ghost?: boolean; double?: boolean; coin?: boolean; wall?: boolean }
 const cache = new Map<string, THREE.MeshStandardMaterial>();
 /** Ein Material für alles: Farbe, Struktur und Glanz kommen je Eckpunkt aus der Materialtabelle. */
 export function uber(o: UberOpts = {}): THREE.MeshStandardMaterial {
   const key = JSON.stringify(o), hit = cache.get(key); if (hit) return hit;
   U.uMat.value ??= table();
   const m = new THREE.MeshStandardMaterial({ side: o.double ? THREE.DoubleSide : THREE.FrontSide, transparent: !!o.ghost, opacity: o.ghost ? 0.62 : 1, depthWrite: !o.ghost });
-  m.defines = { ...m.defines, ...(o.fine ? { FINE: '' } : {}), ...(o.terrain ? { TERRAIN: '' } : {}), ...(o.sway ? { SWAY: '' } : {}), ...(o.sway || o.see ? { SEE: '' } : {}), ...(o.vary ? { VARY: '' } : {}), ...(o.coin ? { COIN: '' } : {}), ...(o.wall ? { WALL: '' } : {}) };
+  m.defines = { ...m.defines, ...(o.fine ? { FINE: '' } : {}), ...(o.terrain ? { TERRAIN: '' } : {}), ...(o.sway ? { SWAY: '' } : {}), ...(o.sway || o.see ? { SEE: o.see === 'ende' ? '1.' : '0.' } : {}), ...(o.vary ? { VARY: '' } : {}), ...(o.coin ? { COIN: '' } : {}), ...(o.wall ? { WALL: '' } : {}) };
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
@@ -124,7 +124,7 @@ float gRock; vec3 gStr;
       .replace('#include <color_fragment>', `
 vec3 sCol, sBmp; float sRo, sMe, sGl; gPx = length(fwidth(vWp)); gCu = length(fwidth(normalize(vNormal))) / max(gPx, 1e-4);
 #ifdef SEE
-if (uFocus.w > 0.) { vec3 ab = uFocus.xyz - cameraPosition, ap = vWp - cameraPosition; float tt = dot(ap, ab) / dot(ab, ab); float dd = length(ap - ab*tt); float keep = min(max(smoothstep(1.1, 2.5, dd), smoothstep(.80, .95, tt)), smoothstep(1.3, 2.6, length(ap))); ivec2 px = ivec2(gl_FragCoord.xy) & 3; float by = float((px.x*5 + px.y*11 + px.x*px.y*3) % 16) / 16. + .03; if (keep < by) discard; }
+if (uFocus.w > SEE) { vec3 ab = uFocus.xyz - cameraPosition, ap = vWp - cameraPosition; float tt = dot(ap, ab) / dot(ab, ab); float dd = length(ap - ab*tt); float keep = min(max(smoothstep(1.1, 2.5, dd), smoothstep(.80, .95, tt)), smoothstep(1.3, 2.6, length(ap))); keep = max(keep, SEE*(2. - uFocus.w)); ivec2 px = ivec2(gl_FragCoord.xy) & 3; float by = float((px.x*5 + px.y*11 + px.x*px.y*3) % 16) / 16. + .03; if (keep < by) discard; }
 #endif
 #ifndef TERRAIN
 surf(vMi, vOp, sCol, sRo, sMe, sBmp, sGl);
