@@ -117,7 +117,7 @@ def wecker(s=1.0, m="red"):
         relief((.035, -.114, .355), (.022, .008, .15), "ink", .003, .55), relief((.055, -.118, .285), (.016, .008, .13), "red", .003, 1.9), drehteil([(.022, 0), (.022, .02), (0, .024)], "chrome", 8, (0, -.112, .30), (0, -1, 0))
         for q in (-1, 1):
             with lage((q * .16, 0, .55), A=_R((0, q * .5, 0))):
-                drehteil([(.115, 0), (.112, .035), (.085, .085), (.04, .11), (0, .115)], "chrome", 16, crease=60), drehteil([(.02, .11), (.03, .125), (0, .15)], m, 8)
+                drehteil([(0, .012), (.108, .010), (.115, 0), (.112, .035), (.085, .085), (.04, .11), (0, .115)], "chrome", 16, crease=60), drehteil([(.02, .11), (.03, .125), (0, .15)], m, 8)
             strang([(q * .12, .02, .10), (q * .20, .02, .0)], [.032, .022], "chrome", 7)
         strang([(-.10, 0, .64), (0, 0, .73), (.10, 0, .64)], .016, "chrome", 6, sm=2), strang([(0, 0, .52), (0, 0, .61)], .012, "iron", 5), drehteil([(0, -.025), (.03, 0), (0, .025)], "iron", 7, (0, 0, .62), (1, 0, 0))
     for d in CUR[k:]:
@@ -273,7 +273,7 @@ def haus_ziegel():
     for s, l in seiten(8.9, 6.7).items():
         with l:
             b = 4.45 if s in ("vorn", "hinten") else 3.35
-            relief((0, .10, H + .62), (b * 2, .30, .74), "ziegel", .015, ton=.5), relief((0, .10, H + 1.03), (b * 2 + .16, .44, .13), "bank", .025, ton=.5)
+            relief((0, .10, H + .62), (b * 2, .30, .74), "ziegel", .015, ton=.5, frei=True), relief((0, .10, H + 1.03), (b * 2 + .16, .44, .13), "bank", .025, ton=.5, frei=True)
             if s == "vorn":
                 blech([(-1.5, H + 1.0), (1.5, H + 1.0), (1.25, H + 1.45), (.55, H + 1.85), (-.55, H + 1.85), (-1.25, H + 1.45)], 1, -.06, .26, "ziegel", .03), zahnzeichen((0, -.07, H + 1.32), .36, "bank", "tooth")
     fertig([(-4.3, -3.2, H + .30), (4.3, -3.2, H + .30), (4.3, 3.2, H + .30), (-4.3, 3.2, H + .30)], [(0, 1, 2, 3)], "concrete", ton=.3)
@@ -617,7 +617,7 @@ def laden_mint():
         if s != "vorn":
             with l:
                 b = 4.9 if s == "hinten" else 3.5
-                relief((0, .10, H + .15), (b * 2, .32, .60), "putzsand", .02), relief((0, .08, H + .48), (b * 2 + .15, .46, .13), "ziegel", .02)
+                relief((0, .10, H + .15), (b * 2, .32, .60), "putzsand", .02, frei=True), relief((0, .08, H + .48), (b * 2 + .15, .46, .13), "ziegel", .02, frei=True)
     # Der Laib
     klotz((.3, .3, 5.35), (4.6, 2.6, .24), "plank2", None, .03)
     for x in (-1.5, 2.1):
@@ -689,7 +689,7 @@ def laden_sand():
     for s, l in seiten(9.8, 7.0).items():
         with l:
             b = 4.9 if s in ("vorn", "hinten") else 3.5
-            relief((0, .10, H + .55), (b * 2 - .1, .30, .66), "ziegel", .015, ton=.5), relief((0, .10, H + .92), (b * 2 + .10, .44, .12), "bank", .025)
+            relief((0, .10, H + .55), (b * 2 - .1, .30, .66), "ziegel", .015, ton=.5, frei=True), relief((0, .10, H + .92), (b * 2 + .10, .44, .12), "bank", .025, frei=True)
             if s != "vorn":
                 fensterreihe(lo[s], "navy", bogen=True)
                 continue
@@ -928,14 +928,14 @@ def parkhaus():
                 for y in (-10.2, -3.4, 3.4, 10.2):
                     xx = -7.0 if x == -6.7 and y == -10.2 and i == 0 else x
                     if nah:
-                        drehteil([(.36, 0), (.36, .16), (.27, .22), (.25, 2.2), (.44, 2.62), (.62, 2.78), (.62, 2.80)], "concrete", 8, (xx, y, z + .2 * (i > 0)), crease=30, ton=.55)
+                        drehteil([(.36, 0), (.36, .16), (.27, .22), (.25, 2.2), (.44, 2.62), (.62, 2.78), (.62, 2.80)], "concrete", 8, (xx, y, z + .2 * (i > 0)), crease=30, ton=.55, um=True)
                         if y < 0:
                             drehteil([(.275, .45), (.285, .46), (.285, 1.05), (.275, 1.06)], "red" if x < 0 else "blue", 8, (xx, y, z + .2 * (i > 0)), crease=30)
                     else:
                         drehteil([(.30, 0), (.27, 2.4), (.5, 2.8)], "concrete", 6, (xx, y, z), crease=30)
     # Erdgeschoss vorn: Mauer mit Kassenhaus, Ausfahrt frei
     with lage((2.4, -10.9, 0)):
-        relief((0, 0, 1.4), (9.0, .34, 2.8), "concrete", .04), relief((0, -.17, .34), (9.0, .08, .68), "feldstein", .03)
+        relief((0, 0, 1.4), (9.0, .34, 2.8), "concrete", .04, frei=True), relief((0, -.17, .34), (9.0, .08, .68), "feldstein", .03)
         for i, m in enumerate(("bank2", "mail", "navy")):   # Farbstreifen laufen zur Ausfahrt
             relief((0, -.18, 1.30 + i * .20), (9.0, .02, .16), m, 0)
         for x in (-2.6, .4, 3.2):
@@ -960,7 +960,7 @@ def parkhaus():
     klotz((-9.2, -2.2, 7.35), (4.4, 6.6, .40), "concrete", None, .05), klotz((-9.2, -5.42, 7.35), (4.5, .24, .52), "concrete", None, .04, ton=.7)
     for y in (-4.8, .4):
         for x in (-10.8, -8.2):
-            drehteil([(.42, 0 if y < 0 else 2), (.42, .3 if y < 0 else 2.3), (.28, .5 if y < 0 else 2.5), (.26, 6.4), (.55, 7.0), (.55, 7.15)], "concrete", 8, (x, y, 0), crease=30, ton=.5)
+            drehteil([(.42, 0 if y < 0 else 2), (.42, .3 if y < 0 else 2.3), (.28, .5 if y < 0 else 2.5), (.26, 6.4), (.55, 7.0), (.55, 7.15)], "concrete", 8, (x, y, 0), crease=30, ton=.5, um=True)
     klotz((-9.2, .95, 7.98), (4.4, .28, .95), "bank", None, .03), strang([(-11.3, .95, 8.62), (-7.1, .95, 8.62)], .045, "red", 6), [strang([(x, .95, 8.4), (x, .95, 8.62)], .03, "iron", 5) for x in (-11.0, -9.2, -7.4)]
     # Schild und Schriftzug, Treppenturm hinten rechts
     strang([(6.4, -11.3, 8.8), (6.4, -11.3, 14.6)], .14, "iron", 8), strang([(4.8, -11.3, 11.7), (6.4, -11.3, 11.4)], .05, "iron", 5), klotz((5.5, -11.45, 13.2), (3.0, .34, 3.0), "blue", (0, .035, 0), .10), text("P", (5.5, -11.63, 13.15), 2.5, "mail", .05, rot=-.035)
@@ -981,7 +981,7 @@ def waschsalon():
     for s, l in seiten(5.0, 9.2).items():
         with l:
             b = 2.5 if s in ("vorn", "hinten") else 4.6
-            relief((0, -.05, 4.05), (b * 2 + .1, .14, .22), "cream", .03), relief((0, .10, H + .62), (b * 2, .30, .52), "putzmint", .02), relief((0, .10, H + .92), (b * 2 + .1, .44, .12), "cream", .025)
+            relief((0, -.05, 4.05), (b * 2 + .1, .14, .22), "cream", .03), relief((0, .10, H + .62), (b * 2, .30, .52), "putzmint", .02, frei=True), relief((0, .10, H + .92), (b * 2 + .1, .44, .12), "cream", .025, frei=True)
             if s == "vorn":
                 fenster(0, 5.8, 3.2, 1.9, "post", "bank", True, None, True, "cream", (3, 1)), fenster(-1.1, 1.75, 1.7, 1.7, "post", "bank", False, None, False, "cream", (1, 1), "blue"), tuer(1.25, .22, 1.2, 2.4, "blue", "cream", "fuellung", True)
                 markise(.0, -.06, 2.95, 4.6, "blue", "mail", .95)
@@ -1110,7 +1110,7 @@ def bauzaun():
 def rohre():
     A = Asset("rohre")
     for i, (x, z, d) in enumerate(((-.43, .40, 0), (.43, .40, .10), (0, 1.13, -.12))):
-        drehteil([(.30, 1.7), (.385, 1.7), (.385, -1.25), (.44, -1.30), (.44, -1.70), (.42, -1.73), (.34, -1.73), (.30, -1.55), (.30, 1.7)][:-1], "concrete", 20, (x, d, z), (0, 1, 0), zu=True, crease=30, ton=.4 + .1 * i), drehteil([(.30, 1.2), (0, 1.2)], "black", 14, (x, d, z), (0, -1, 0))
+        drehteil([(.30, 1.7), (.385, 1.7), (.385, -1.25), (.44, -1.30), (.44, -1.70), (.42, -1.73), (.34, -1.73), (.30, -1.55), (.30, 1.7)][:-1], "concrete", 20, (x, d, z), (0, 1, 0), zu=True, crease=30, ton=.4 + .1 * i), drehteil([(.30, 1.2), (0, 1.2)], "black", 14, (x, d, z), (0, -1, 0)), drehteil([(.30, 1.3), (0, 1.3)], "black", 14, (x, d, z), (0, 1, 0))
     for y in (-.9, .9):
         for q in (-1, 1):
             blech([(0, 0), (.26, 0), (0, .22)] if q > 0 else [(0, 0), (0, .22), (-.26, 0)], 1, y - .09, y + .09, "plank2", .012, M=np.array([[1, 0, 0, q * .80], [0, 1, 0, 0], [0, 0, 1, 0]]))
@@ -1230,7 +1230,7 @@ def ampel():
         z = 3.95 - i * .40
         drehteil([(.155, 0), (.165, .02), (.150, .03)], "iron", 14, (0, -.15, z), (0, -1, 0)), drehteil([(.148, .015), (.10, .05), (0, .065)], m, 14, (0, -.15, z), (0, -1, 0), crease=70)
         V = [(.17 * math.sin(a), y, z + .17 * math.cos(a)) for y in (-.15, -.36) for a in np.linspace(-1.5, 1.5, 8)]
-        fertig(V, [(j, j + 1, j + 9, j + 8) for j in range(7)], "dark", crease=60), fertig(np.array(V) * 1.0 - (0, 0, .008), [(j + 8, j + 9, j + 1, j) for j in range(7)], "dark", crease=60)
+        fertig(V, [(j + 8, j + 9, j + 1, j) for j in range(7)], "dark", crease=60), fertig(np.array(V) * 1.0 - (0, 0, .008), [(j, j + 1, j + 9, j + 8) for j in range(7)], "dark", crease=60)
     klotz((0, -.10, 1.15), (.16, .10, .24), "mail", None, .015), drehteil([(.035, 0), (.03, .02), (0, .022)], "red", 9, (0, -.15, 1.12), (0, -1, 0))
     return ao(A.part(), .4)
 
@@ -1372,7 +1372,7 @@ def geruestwand():
     V = np.stack([-4.55 + 3.0 * U, -4.74 - .09 * np.sin(U * 9.4) * (.4 + T) - .05 * np.sin(T * 3.14), 7.62 - 2.3 * T - .10 * np.sin(U * 9.4 + 1) * T], -1).reshape(-1, 3)
     P = [(b * nx + a, b * nx + a + 1, b * nx + a + nx + 1, b * nx + a + nx) for b in range(nz - 1) for a in range(nx - 1)]
     fertig(V, [p[::-1] for p in P], "leaf3", crease=80, ton=.5), fertig(V + (0, .012, 0), P, "leaf3", crease=80, ton=.35)
-    tafelbrett([("HIER ENTSTEHT", .30, .18), ("VERMUTLICH ETWAS", .24, -.18)], 3.05, 3.25, 2.9, .78, .3, "mail", -4.74, .02, "ink", rand="red")
+    tafelbrett([("HIER ENTSTEHT", .30, .18), ("VERMUTLICH ETWAS", .24, -.18)], 3.05, 3.25, 2.9, .78, .3, "mail", -4.74, .02, "ink", rand="red", frei=True)
     for x, z, m in ((2.7, 5.2, "red"), (3.1, 5.2, "blue"), (-3.2, 2.6, "white")):
         drehteil([(.13, 0), (.15, .28), (.16, .30), (.14, .30), (.135, .24), (0, .24)], "steel", 12, (x, -4.2, z)), drehteil([(.136, .243), (0, .246)], m, 12, (x, -4.2, z)), strang([(x - .15, -4.2, z + .28), (x, -4.24, z + .42), (x + .15, -4.2, z + .28)], .010, "iron", 4)
     return ao(A.part(), .6)
@@ -1420,7 +1420,7 @@ def ordner():
     A_ = np.linspace(0, math.pi, 11 if nah else 6)   # Tonnendach aus Blech, Rippen
     V = [(1.36 * math.cos(a), y, 2.60 + .62 * math.sin(a)) for y in (-2.5, 2.5) for a in A_]
     k = len(A_)
-    fertig(V, [(j + 1, j + k + 1, j + k, j) for j in range(k - 1)], "steel", crease=70, ton=.45), fertig(np.array(V) * (1, 1, 1) - (0, 0, .04), [(j, j + k, j + k + 1, j + 1) for j in range(k - 1)], "dunkel", crease=70)
+    fertig(V, [(j, j + k, j + k + 1, j + 1) for j in range(k - 1)], "steel", crease=70, ton=.45), fertig(np.array(V) * (1, 1, 1) - (0, 0, .04), [(j + 1, j + k + 1, j + k, j) for j in range(k - 1)], "dunkel", crease=70)
     for y in np.linspace(-2.45, 2.45, 7 if nah else 3):
         strang([(1.38 * math.cos(a), y, 2.60 + .64 * math.sin(a)) for a in A_], .030, "steel", 5)
     for y in (-2.32, 2.32):
@@ -1442,8 +1442,12 @@ def portal():
     bog = lambda r, a: (r * math.cos(a) * 1.0, 1.2 + r * .86 * math.sin(a))
     A_ = np.linspace(-.12, math.pi + .12, 19 if nah else 11)
     k = len(A_)
-    V = [(*(lambda p: (p[0], y, p[1]))(bog(5.4, a)),) for y in (.2, 9.2) for a in A_]
-    fertig(V, [(j, j + 1, j + k + 1, j + k) for j in range(k - 1)], "feldstein", crease=60, ton=.15), fertig([(x, 9.1, z) for x, z in (bog(5.45, a) for a in A_)], [tuple(range(k))[::-1]], "black")
+    # Röhre: kurzer Steinring, dann Dunkel. Weiter hinten liegt schon der Berg, der sonst hell in der Öffnung stünde
+    B = [bog(5.4, a) for a in A_]
+    B = [(B[0][0], -.6)] + B + [(B[-1][0], -.6)]
+    for y0, y1, m, t in ((-.05, .55, "feldstein", .1), (.55, 1.30, "dark", .3)):
+        fertig([(x, y, z) for y in (y0, y1) for x, z in B], [(j, j + 1, j + k + 3, j + k + 2) for j in range(k + 1)], m, crease=60, ton=t)
+    fertig([(x * 1.01, 1.25, z) for x, z in B], [tuple(range(k + 2))], "black")
     # Stirnmauer mit Öffnung: als Ringstreifen vom Bogen zum Rand
     O = [(max(-8.6, min(8.6, 11.5 * math.cos(a))), min(7.6, 1.2 + 11.5 * math.sin(a)) if math.sin(a) > 0 else -.6) for a in A_]
     I = [bog(5.4, a) for a in A_]

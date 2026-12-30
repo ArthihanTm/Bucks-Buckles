@@ -183,9 +183,11 @@ def streifenbrett(x0, x1, z0, z1, w=.23, y=-.05, n=7, a="red", b="post", t=.045)
         u = x0 + L * (i + .2) / n
         d = L / n * .50
         o = w * .30
-        V = [(u - o, y - t / 2 - .003, z0 + (u - x0) * k - w / 2 + .010), (u + d - o, y - t / 2 - .003, z0 + (u - x0) * k - w / 2 + .010), (u + d + o, y - t / 2 - .003, z0 + (u - x0) * k + w / 2 - .010), (u + o, y - t / 2 - .003, z0 + (u - x0) * k + w / 2 - .010)]
-        V = [(min(max(p[0], x0 + .012), x1 - .012), p[1], p[2]) for p in V]
-        fertig(V, [(0, 1, 2, 3)], a, ton=.5)
+        for q in (-1, 1):   # beide Seiten: auch wer von hinten kommt, muss die Sperre erkennen
+            yy = y + q * (t / 2 + .003)
+            V = [(u - o, yy, z0 + (u - x0) * k - w / 2 + .010), (u + d - o, yy, z0 + (u - x0) * k - w / 2 + .010), (u + d + o, yy, z0 + (u - x0) * k + w / 2 - .010), (u + o, yy, z0 + (u - x0) * k + w / 2 - .010)]
+            V = [(min(max(p[0], x0 + .012), x1 - .012), p[1], p[2]) for p in V]
+            fertig(V, [(0, 1, 2, 3) if q < 0 else (3, 2, 1, 0)], a, ton=.5)
 
 
 def lampe_(c, m="rlamp", s=1.0):

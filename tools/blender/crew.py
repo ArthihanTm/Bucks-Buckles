@@ -224,9 +224,6 @@ def geraete():
         for x, e in ((-1, .004), (-.62, .010), (0, .013 + .004 * math.sin(z * 40)), (.62, .010), (1, .004)):
             p = auf(voll, (x * w, .8, z), (0, -1, 0), .002)
             vs.append(p + np.array((0, e, 0)))
-    for x in range(5):
-        for z, w in zip(Z, B):
-            pass
     for r in range(n - 1):
         for c in range(4):
             a = r * 5 + c
@@ -237,7 +234,7 @@ def geraete():
             vs.append(p)
     o = n * 5
     for r in range(n - 1):
-        ps += [(r * 5, r * 5 + 5, o + r * 2 + 2, o + r * 2), (r * 5 + 4, o + r * 2 + 1, o + r * 2 + 3, r * 5 + 9)]
+        ps += [(r * 5, r * 5 + 5, o + r * 2 + 2, o + r * 2), (r * 5 + 4, o + r * 2 + 1, o + r * 2 + 3, r * 5 + 9), (o + r * 2, o + r * 2 + 2, o + r * 2 + 3, o + r * 2 + 1)]
     fertig(vs, ps, "stoffnavy", crease=70, ton=.5)
     p = auf(voll, (0, .8, .652), (0, -1, 0), .006)
     kn = quader(p + np.array((0, .012, 0)), (.066, .044, .052), .014).disp(lambda P: (P[:, 2] - p[2]) * F(.22) + np.sin(P[:, 0] * 90 + P[:, 2] * 60) * F(.0014))
@@ -363,7 +360,7 @@ def geraete():
         A = Asset(nm)
         R = .20 if k == 1 else .36
         L = .34 if k == 1 else .44
-        pr = [(.060, -.155), (.074, -.150), (.078, -.02), (.088, .02), (.100, L * .55), (R * .92, L * .94), (R, L), (R - .012, L), (R * .84, L * .92), (.080, L * .52)]
+        pr = [(0, -.155), (.060, -.155), (.074, -.150), (.078, -.02), (.088, .02), (.100, L * .55), (R * .92, L * .94), (R, L), (R - .012, L), (R * .84, L * .92), (.080, L * .52)]
         def fla(o):
             for d in CUR[o:]:
                 d["V"][:, 0] *= 1 + (fl[0] - 1) * np.clip(d["V"][:, 1] / L, 0, 1)
@@ -371,7 +368,7 @@ def geraete():
         o = len(CUR)
         drehteil(pr, "steel", 22, (0, 0, 0), (0, 1, 0), ton=.5, crease=42)
         drehteil([(R - .018, L - .016), (R + .016, L - .020), (R + .030, L), (R + .022, L + .024), (R - .004, L + .026), (R - .016, L + .010)], "rubber", 24, (0, 0, 0), (0, 1, 0), crease=70, zu=True)
-        drehteil([(0, L * .40), (R * .55, L * .60)], "dunkel", 16, (0, 0, 0), (0, 1, 0))
+        drehteil([(.080 + (R * .84 - .080) * .18, L * .59), (0, L * .59)], "dunkel", 16, (0, 0, 0), (0, 1, 0))   # Schlund
         for a in np.linspace(0, 6.283, 9)[:-1]:
             u = np.array((math.cos(a), 0, math.sin(a)))
             strang([u * .078 + (0, .03, 0), u * (.104) + (0, L * .55, 0), u * (R * .95) + (0, L * .93, 0)], .0055, "steel", 5, sm=2)

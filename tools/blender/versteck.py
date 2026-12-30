@@ -169,6 +169,7 @@ def schiefhaus():
         if nah:   # Bretterflicken über dem grössten Riss
             for i in range(3):
                 brett((-.42 + .02 * i, -1.99, .55 + i * .21), (.40, -1.99, .62 + i * .20), .17, .035, ("holzhell", "plank2")[i % 2], up=(0, -1, 0), fase=.007)
+    klotz((-.43, 0, 4.72), (4.2, 3.6, .36), "dunkel", None, 0)   # hinter dem Spalt, den die Neigung lässt
     klotz((.05, 0, 4.95), (4.85, 4.2, .20), "rail", (0, .015, .03), .03, ton=.4)
     # Obergeschoss: Schalung in Mint, nach rechts gekippt
     with lage((.32, 0, 5.05), A=_R((0, .10, -.04))):

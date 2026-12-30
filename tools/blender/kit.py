@@ -136,11 +136,16 @@ def auf(s, p, d, h=0.0):
     return best[1][0]
 
 
-def fuge(s, pts, d, b=.014, m="dunkel", h=.0012, sm=0, tag=""):
+def fuge(s, pts, d, b=.014, m="dunkel", h=.003, sm=0, tag=""):
     """Spaltmass: dunkles Band auf der Haut der Form s, entlang pts, aufgelegt aus Richtung d"""
     if DET[0] < .5:
         return
     P = glaetten(pts, sm) if sm else np.array(pts, float)
+    if not callable(d):   # dicht abtasten, sonst taucht das Band zwischen zwei Stützpunkten unter die gewölbte Haut
+        w = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+        u = np.unique(np.concatenate([w, np.linspace(0, w[-1], max(2, int(w[-1] / .05)))]))
+        u = u[np.concatenate([[True], np.diff(u) > .006])]
+        P = np.stack([np.interp(u, w, P[:, i]) for i in range(3)], 1)
     Q = [auf(s, p, d(p) if callable(d) else d, h) for p in P]
     N = sdf.grad(s, np.array(Q, F), .01)
     n = len(Q)
@@ -414,8 +419,8 @@ def blech(poly, axis, a, b, m, fase=.006, tag="", ton=None, crease=40, M=None, W
     return fertig(V, ps, m, tag, crease=crease, ton=T01(m) if ton is None else ton, W=W)
 
 
-def drehteil(prof, m, seg=20, c=(0, 0, 0), axis=(0, 0, 1), tag="", ton=None, crease=38, W=None, oval=1.0, zu=False):
-    """Drehkörper um axis durch c, prof = [(Radius, Höhe), …] von unten nach oben aussen herum. Radius 0 schliesst."""
+def drehteil(prof, m, seg=20, c=(0, 0, 0), axis=(0, 0, 1), tag="", ton=None, crease=38, W=None, oval=1.0, zu=False, um=False):
+    """Drehkörper um axis durch c, prof = [(Radius, Höhe), …] von unten nach oben aussen herum. Radius 0 schliesst. um: Aussenseite umkehren, für offene Schalen und Kelche"""
     seg = seg_(seg, 6)
     A = richt(axis)
     X, Z = A[:, 0], A[:, 2]
@@ -440,7 +445,7 @@ def drehteil(prof, m, seg=20, c=(0, 0, 0), axis=(0, 0, 1), tag="", ton=None, cre
     for p in ps:   # Umlaufsinn: aussen ist, wohin das umschlossene Volumen positiv wird
         for i in range(1, len(p) - 1):
             v += float(np.dot(L[p[0]] - o, np.cross(L[p[i]] - o, L[p[i + 1]] - o)))
-    if v < 0:
+    if (v < 0) != um:
         ps = [p[::-1] for p in ps]
     V = np.array(vs, F) + np.asarray(c, F)
     return fertig(V, ps, m, tag, crease=crease, ton=ton, W=Ws if W is not None else None, rahmen=(c, A.T) if m in FASER else None)
@@ -713,7 +718,7 @@ def reifen(c, r, b, seite, m="tire", felge="cream", loch=8, stollen=20, art="str
             klotz(c + A[:, 1] * s * h * (.44 if art == "grob" else .42) + d * (r * .985 + tief * .32), (h * (.98 if art == "grob" else .80), r * 6.283 / stollen * (.52 if art == "grob" else .74), tief * 1.3), m, q @ _R((0, 0, s * (.45 if art == "grob" else .18))), tief * .3, tag=tag, ton=.5)
     # Felge: Horn, Tiefbett, Schüssel mit Löchern
     drehteil([(rf * .96, h * .60), (rf * 1.05, h * .80), (rf * 1.02, h * .88), (rf * .92, h * .84), (rf * .86, h * .50), (rf * .80, h * .36), (rf * .56, h * .52), (rf * .44, h * .66), (rf * .38, h * .68), (0, h * .68)], felge, 26, c, ax, tag, crease=44, ton=.5)
-    drehteil([(rf * .96, -h * .60), (rf * 1.02, -h * .84), (rf * .90, -h * .80), (rf * .84, -h * .2), (0, -h * .12)][::-1], "iron", 18, c, ax, tag, ton=.3)
+    drehteil([(rf * .96, -h * .60), (rf * 1.02, -h * .84), (rf * .90, -h * .80), (rf * .84, -h * .2), (0, -h * .12)][::-1], "iron", 18, c, ax, tag, ton=.3, um=True)
     for k in range(loch):
         a = 6.283185 * (k + .5) / loch
         d = A[:, 2] * math.cos(a) + A[:, 0] * math.sin(a)

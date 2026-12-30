@@ -29,8 +29,8 @@ def seiten(w, d, c=(0, 0, 0)):
     return {n: lage((c[0] + x, c[1] + y, c[2]), WAND[n]) for n, x, y in (("vorn", 0, -d / 2), ("rechts", w / 2, 0), ("hinten", 0, d / 2), ("links", -w / 2, 0))}
 
 
-def relief(c, s, m, f=.02, rot=0.0, ton=None, tag="", verj=1.0, W=None, A=None):
-    """Bauteil an der Wand: Quader ohne Rückseite, vorn mit umlaufender Fase. rot: Drehung in der Wandebene, verj: oben schmaler"""
+def relief(c, s, m, f=.02, rot=0.0, ton=None, tag="", verj=1.0, W=None, A=None, frei=False):
+    """Bauteil an der Wand: Quader ohne Rückseite, vorn mit umlaufender Fase. rot: Drehung in der Wandebene, verj: oben schmaler, frei: freistehend, also mit Rückseite"""
     w, d, h = (float(x) / 2 for x in s)
     f = 0 if DET[0] < .5 else min(f, w * .7, h * .7, d * 1.6)
     vs, ps = [], []
@@ -45,6 +45,8 @@ def relief(c, s, m, f=.02, rot=0.0, ton=None, tag="", verj=1.0, W=None, A=None):
             ps.append((k * 4 + j, k * 4 + i, (k + 1) * 4 + i, (k + 1) * 4 + j))
     ps.append(tuple(r * 4 + i for i in (0, 1, 2, 3)))
     ps = [p[::-1] if k < len(ps) - 1 else p for k, p in enumerate(ps)]
+    if frei:
+        ps.append((3, 2, 1, 0))
     L = np.array(vs, F)
     B = A if A is not None else _R((0, rot, 0))
     Q = None
@@ -250,7 +252,7 @@ def fenster(x, z, w, h, rahmen="post", bank="bank", licht=False, laden=None, kas
             q0 = q * (w / 2 - f)
             P = [(q0, o), (q0 - q * b * 1.2, o), (q0 - q * b * 1.05, o - h * .28), (q0 - q * b * .45, o - h * .55), (q0 - q * b * .55, -o), (q0, -o)]
             V = [(x + a, tief - .012 - .02 * (i % 2), z + c) for i, (a, c) in enumerate(P)]
-            fertig(V, [tuple(range(6)) if q < 0 else tuple(range(5, -1, -1))][::1], vorhang, ton=.5)
+            fertig(V, [tuple(range(5, -1, -1)) if q < 0 else tuple(range(6))], vorhang, ton=.5)
             relief((x + q0 - q * b * .28, tief - .03, z + o - h * .56), (b * .62, .02, .035), "sand" if vorhang != "sand" else "rose", .004)
     if fasche:
         ff = .13
@@ -545,15 +547,15 @@ def markise(x, y, z, w, a, c, tief=1.0, fall_=.62, lappen=.24, stangen=True, zer
             strang([(xx, y - tief, zz(xx)), (xx, y, zz(xx) + fall_)], .022, "iron", 6, ton=.4), strang([(xx, y - tief * .92, zz(xx)), (xx, y, zz(xx) - .02)], .018, "iron", 5, ton=.4)
 
 
-def tafelbrett(t, x, z, w, h, size, m="mail", y=0.0, rot=0.0, farbe="ink", latten=1, rand=None, tief=.07, auf_=.45, naegel=True):
-    """Ladenschild aus Brettern mit Rahmenleiste, Nägeln und gemalter Schrift"""
+def tafelbrett(t, x, z, w, h, size, m="mail", y=0.0, rot=0.0, farbe="ink", latten=1, rand=None, tief=.07, auf_=.45, naegel=True, frei=False):
+    """Ladenschild aus Brettern mit Rahmenleiste, Nägeln und gemalter Schrift. frei: steht nicht an einer Wand"""
     with lage((x, y, z), A=_R((0, -rot, 0))):
         hh = h / latten
         for i in range(latten):
-            relief((rnd.uniform(-.02, .02) if latten > 1 else 0, 0, -h / 2 + hh * (i + .5)), (w * (rnd.uniform(.985, 1.0) if latten > 1 else 1), tief, hh - (.012 if latten > 1 else 0)), m, .012, rnd.uniform(-.004, .004) if latten > 1 else 0, ton=rnd.uniform(.42, .58))
+            relief((rnd.uniform(-.02, .02) if latten > 1 else 0, 0, -h / 2 + hh * (i + .5)), (w * (rnd.uniform(.985, 1.0) if latten > 1 else 1), tief, hh - (.012 if latten > 1 else 0)), m, .012, rnd.uniform(-.004, .004) if latten > 1 else 0, ton=rnd.uniform(.42, .58), frei=frei)
         if rand:
             for q in (-1, 1):
-                relief((q * (w / 2 - .02), -.02, 0), (.09, tief + .05, h + .06), rand, .014), relief((0, -.02, q * (h / 2 - .01)), (w - .12, tief + .05, .09), rand, .014)
+                relief((q * (w / 2 - .02), -.02, 0), (.09, tief + .05, h + .06), rand, .014, frei=frei), relief((0, -.02, q * (h / 2 - .01)), (w - .12, tief + .05, .09), rand, .014, frei=frei)
         elif naegel:
             for a in (-1, 1):
                 for c in (-1, 1):
