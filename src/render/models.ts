@@ -6,18 +6,22 @@ export type Model = Part[];
 export const MODELS: Record<string, Model> = {};
 interface H { n: string; p: number[]; up: string; s: number; vc: number; ic: number; pos: number; nor: number; am: number; idx: number; big: boolean; tq?: number; j?: number; w?: number }
 
+/** Ein Feld aus der Datei: je Spalte Differenzen zum Vorgänger, Vorzeichen hinten, Byte für Byte in eigener Ebene (Gegenstück: push() in tools/blender/kit.py). `step` ist der Abstand der Ecken im Ziel, bei Bedarf mit Luft für vier Werte. */
+function feld<T extends Int8Array | Uint8Array | Int16Array | Uint16Array | Uint32Array>(b: Uint8Array, at: number, n: number, cols: number, step: number, out: T): T {
+  const by = out.BYTES_PER_ELEMENT; for (let c = 0; c < cols; c++, at += n * by) { let v = 0; for (let i = 0; i < n; i++) { let z = 0; for (let k = by - 1; k >= 0; k--) z = (z << 8) | b[at + k * n + i]; v += (z >>> 1) ^ -(z & 1); out[i * step + c] = v; } } return out;
+}
 /** Eigenes Binärformat aus tools/blender/kit.py */
 export function parseModels(buf: ArrayBuffer) {
-  const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as Record<string, H[]>, o = 4 + n;
+  const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as Record<string, H[]>, b = new Uint8Array(buf, 4 + n);
   for (const [name, parts] of Object.entries(head)) MODELS[name] = parts.map((h) => {
-    const g = new THREE.BufferGeometry(), q = new Int16Array(buf, o + h.pos, h.vc * 4), p = new Float32Array(h.vc * 3), s = h.s / 32767;
-    for (let i = 0; i < h.vc; i++) { p[i * 3] = q[i * 4] * s; p[i * 3 + 1] = q[i * 4 + 1] * s; p[i * 3 + 2] = q[i * 4 + 2] * s; }
+    const g = new THREE.BufferGeometry(), q = feld(b, h.pos, h.vc, 3, 3, new Int16Array(h.vc * 3)), p = new Float32Array(h.vc * 3), s = h.s / 32767;
+    for (let i = 0; i < p.length; i++) p[i] = q[i] * s;
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    const nb = new THREE.InterleavedBuffer(new Int8Array(buf, o + h.nor, h.vc * 4), 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(nb, 3, 0, true));
-    const n4 = h.idx - h.am >= h.vc * 4 ? 4 : 2 /* UEBERGANG */; g.setAttribute('am', new THREE.BufferAttribute(new Uint8Array(buf, o + h.am, h.vc * n4), n4)); // Verdeckung, Material, Abrieb (128 neutral), Ton je Bauteil
-    if (h.tq !== undefined) g.setAttribute('tq', new THREE.BufferAttribute(new Int16Array(buf, o + h.tq, h.vc * 4), 4)); // Faserkoordinaten in 1/1024 m, w = 0. Fehlt das Attribut, liefert WebGL w = 1 und der Shader nimmt die Lage.
-    if (h.j !== undefined) { g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(buf, o + h.j, h.vc * 4), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(buf, o + h.w!, h.vc * 4), 4, true)); }
-    g.setIndex(new THREE.BufferAttribute(h.big ? new Uint32Array(buf, o + h.idx, h.ic) : new Uint16Array(buf, o + h.idx, h.ic), 1));
+    g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(feld(b, h.nor, h.vc, 3, 4, new Int8Array(h.vc * 4)), 4), 3, 0, true));
+    g.setAttribute('am', new THREE.BufferAttribute(feld(b, h.am, h.vc, 4, 4, new Uint8Array(h.vc * 4)), 4)); // Verdeckung, Material, Abrieb (128 neutral), Ton je Bauteil
+    if (h.tq !== undefined) g.setAttribute('tq', new THREE.BufferAttribute(feld(b, h.tq, h.vc, 3, 4, new Int16Array(h.vc * 4)), 4)); // Faserkoordinaten in 1/1024 m, w = 0. Fehlt das Attribut, liefert WebGL w = 1 und der Shader nimmt die Lage.
+    if (h.j !== undefined) { g.setAttribute('skinIndex', new THREE.BufferAttribute(feld(b, h.j, h.vc, 4, 4, new Uint8Array(h.vc * 4)), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(feld(b, h.w!, h.vc, 4, 4, new Uint8Array(h.vc * 4)), 4, true)); }
+    g.setIndex(new THREE.BufferAttribute(feld(b, h.idx, h.ic / 3, 3, 3, h.big ? new Uint32Array(h.ic) : new Uint16Array(h.ic)), 1));
     g.computeBoundingSphere(); g.computeBoundingBox();
     return { name: h.n, pivot: new THREE.Vector3(...h.p), parent: h.up, geo: g };
   });

@@ -10,6 +10,7 @@ Achsen: x rechts, y vorwärts, z hoch.
 import gzip, json, math, random, struct, sys
 from pathlib import Path
 import bpy
+import bmesh
 import numpy as np
 from mathutils import Euler, Matrix, Quaternion, Vector, noise
 from mathutils.bvhtree import BVHTree
@@ -21,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFS = json.loads((ROOT / "src/render/materials.json").read_text())
 MATS = list(DEFS)
 IDX = {n: i for i, n in enumerate(MATS)}
-FASER = {n for n, d in DEFS.items() if d.get("kind") in ("holz", "metall", "band", "stroh")}
+FASER = {n for n, d in DEFS.items() if d.get("kind") in ("holz", "metall", "band", "stroh", "rinde")}
 bpy.ops.wm.read_factory_settings(use_empty=True)
 col = bpy.context.scene.collection
 rnd = random.Random(11)
@@ -638,38 +639,51 @@ def text(t, c, size, m="ink", depth=.03, back=False, rot=0.0, side=0, tag=""):
         f.save(q)
         _font = bpy.data.fonts.load(str(q))
     cu = bpy.data.curves.new("t", "FONT")
-    cu.body, cu.font, cu.size, cu.align_x, cu.align_y, cu.extrude, cu.resolution_u = t, _font, size, "CENTER", "CENTER", depth / 2, 2 if DET[0] >= 1 else 1
+    cu.body, cu.font, cu.size, cu.align_x, cu.align_y, cu.resolution_u = t, _font, size, "CENTER", "CENTER", 2
     o = bpy.data.objects.new("t", cu)
     col.objects.link(o)
     me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    # Umriss vereinfachen: Punkte, die kaum vom Weg abweichen, kosten nur Dreiecke
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=size * .004)
+    w = (.24 if size >= .7 else .34 if size >= .3 else .42) * (1 if DET[0] >= 1 else 1.45)
+    bmesh.ops.dissolve_limit(bm, angle_limit=w, verts=bm.verts, edges=bm.edges)
+    rand = [(e.verts[0].index, e.verts[1].index, tuple(e.link_loops[0].face.calc_center_median()) if e.link_loops else None) for e in bm.edges if len(e.link_faces) == 1] if depth >= .015 and size >= .4 and DET[0] >= 1 else []
+    bm.verts.ensure_lookup_table()
+    bm.verts.index_update()
+    if rand:
+        rand = [(e.link_loops[0].vert.index, e.link_loops[0].link_loop_next.vert.index) for e in bm.edges if len(e.link_faces) == 1]
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    co, tri = [tuple(v.co)[:2] for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces]
+    flip = [f.normal.z < 0 for f in bm.faces]
+    bm.free()
+    bpy.data.objects.remove(o), bpy.data.curves.remove(cu)
     k = -1 if back else 1
     cs, sn = math.cos(rot), math.sin(rot)
-    if side:   # auf der Seitenwand: 1 rechts, -1 links, lesbar von aussen
-        vs = [(c[0] + side * v.co.z, c[1] + side * (v.co.x * cs - v.co.y * sn), c[2] + v.co.x * sn + v.co.y * cs) for v in me.vertices]
-    else:
-        vs = [(c[0] + k * (v.co.x * cs - v.co.y * sn), c[1] - k * v.co.z, c[2] + v.co.x * sn + v.co.y * cs) for v in me.vertices]
-    me.calc_loop_triangles()
-    V, T = np.array(vs, F), np.array([tuple(p.vertices) for p in me.loop_triangles], np.int32)
-    bpy.data.objects.remove(o), bpy.data.curves.remove(cu)
-    # harte Normalen, Rückseite gegen die Wand weglassen
-    a, b, d = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]
-    n = np.cross(b - a, d - a)
-    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
-    front = np.array((side, 0, 0) if side else (0, -k, 0), F)
-    keep = n @ front > -.9
-    T, n = T[keep], n[keep]
-    V2, N2, T2, ids = [], [], [], {}
-    for t3, nn in zip(T.tolist(), n):
-        key = tuple(np.round(nn, 1))
-        q = []
-        for v in t3:
-            i = ids.get((v, key))
-            if i is None:
-                i = ids[v, key] = len(V2)
-                V2.append(V[v]), N2.append(nn)
-            q.append(i)
-        T2.append(q)
-    return teil(V2, N2, T2, m, tag)
+    def an(x, y, h):   # h: Abstand der Schriftfläche zur Mitte, nach vorn
+        if side:   # auf der Seitenwand: 1 rechts, -1 links, lesbar von aussen
+            return (c[0] + side * h, c[1] + side * (x * cs - y * sn), c[2] + x * sn + y * cs)
+        return (c[0] + k * (x * cs - y * sn), c[1] - k * h, c[2] + x * sn + y * cs)
+    front = (side, 0, 0) if side else (0, -k, 0)
+    V, N, T = [an(x, y, depth / 2) for x, y in co], [front] * len(co), [q[::-1] if f else q for q, f in zip(tri, flip)]
+    for a, b in rand:
+        p, q = co[a], co[b]
+        n = np.array((q[1] - p[1], p[0] - q[0]))
+        n = n / max(np.linalg.norm(n), 1e-9)
+        nn = np.array(an(n[0], n[1], 0)) - np.array(an(0, 0, 0))
+        e = len(V)
+        V += [an(*p, -depth / 2), an(*q, -depth / 2), an(*q, depth / 2), an(*p, depth / 2)]
+        N += [tuple(nn)] * 4
+        T += [(e, e + 1, e + 2), (e, e + 2, e + 3)]
+    return teil(V, N, _dreh(np.array(V), np.array(N, float), np.array(T)), m, tag)
+
+
+def _dreh(V, N, T):
+    """Umlaufsinn nach den gewünschten Normalen richten"""
+    f = np.einsum("ij,ij->i", np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), N[T[:, 0]]) < 0
+    T[f] = T[f][:, ::-1]
+    return T
 
 
 
@@ -707,162 +721,9 @@ def reifen(c, r, b, seite, m="tire", felge="cream", loch=8, stollen=20, art="str
         schraube(c + d * rf * .385 + A[:, 1] * h * .675, A[:, 1], rf * .058, "sechs", tag=tag)
 
 
-# Übergang: weiche Grundkörper der alten Bauweise ---------------------------------------------------------
-def sp(v, e):
-    return math.copysign(abs(v) ** e, v)
-
-
+# Rohe Flächen von Hand, für Münzen und Schnallen ----------------------------------------------------------
 def raw(vs, fs, m, tag=""):
     return fertig(np.array([tuple(v) for v in vs], F), fs, m, tag, crease=80, ton=T01())
-
-
-def _seg(r, nu, nv):
-    q = max(r)
-    if nu is None:
-        nu = 10 if q < .05 else 14 if q < .12 else 20 if q < .4 else 26
-    return nu, nv or max(6, int(nu * .6))
-
-
-def ell(c, r, m, e=1.0, e2=None, rot=None, nu=None, nv=None, lump=0.0, tag=""):
-    nu, nv = _seg(r, nu, nv)
-    if e < .6 and nu < 24:
-        nu, nv = 24, 14
-    e2 = e if e2 is None else e2
-    R = Euler(rot).to_matrix() if rot is not None and not isinstance(rot, Matrix) else rot
-    c = Vector(c)
-    vs, fs = [], []
-    for j in range(nv + 1):
-        ph = -math.pi / 2 + math.pi * j / nv
-        for i in range(nu):
-            th = 2 * math.pi * (i + .5) / nu
-            v = Vector((r[0] * sp(math.cos(ph), e2) * sp(math.cos(th), e), r[1] * sp(math.cos(ph), e2) * sp(math.sin(th), e), r[2] * sp(math.sin(ph), e2)))
-            if lump:
-                v *= 1 + lump * noise.noise((v + c) * 2.3)
-            vs.append((R @ v if R else v) + c)
-    for j in range(nv):
-        for i in range(nu):
-            a, b = j * nu + i, j * nu + (i + 1) % nu
-            fs.append((a, b, b + nu, a + nu))
-    return raw(vs, fs, m, tag)
-
-
-def box(c, s, m, rot=None, r=.35, tag="", seg=None):
-    """Quader mit satter, gleichmässiger Rundung. s sind volle Kantenlängen."""
-    h = [x / 2 for x in s]
-    b = min(r * min(h), min(h) * .98) if r < 1 else min(r, min(h))
-    R = Euler(rot).to_matrix() if rot is not None else None
-    n = seg or (3 if sorted(s)[1] > .55 else 2)
-    pts = [math.sin(math.pi / 2 * i / n) for i in range(-n, 1)], [math.sin(math.pi / 2 * i / n) for i in range(0, n + 1)]
-    g = [-1.0 + (p + 1) * 0 for p in ()]
-    ax = []
-    for k in range(3):
-        ax.append([(-1, math.pi / 2 * i / n) for i in range(n, -1, -1)] + [(1, math.pi / 2 * i / n) for i in range(0, n + 1)])
-    vs, fs, ids = [], [], {}
-
-    def vert(k, sgn, u, v):
-        a, a2 = (k + 1) % 3, (k + 2) % 3
-        d = [0, 0, 0]
-        su, tu = u
-        sv, tv = v
-        # Würfelgitter auf Kugel abbilden, damit Kanten rund werden
-        d[k] = sgn
-        d[a] = su * math.tan(tu / 2) if tu else 0
-        d[a2] = sv * math.tan(tv / 2) if tv else 0
-        w = Vector(d).normalized()
-        c0 = [0, 0, 0]
-        c0[k], c0[a], c0[a2] = sgn * (h[k] - b), su * (h[a] - b), sv * (h[a2] - b)
-        p = Vector(c0) + w * b
-        key = (round(p.x, 5), round(p.y, 5), round(p.z, 5))
-        if key not in ids:
-            ids[key] = len(vs)
-            vs.append(p)
-        return ids[key]
-
-    for k in range(3):
-        for sgn in (-1, 1):
-            U, V = ax[(k + 1) % 3], ax[(k + 2) % 3]
-            for i in range(len(U) - 1):
-                for j in range(len(V) - 1):
-                    q = [vert(k, sgn, U[i], V[j]), vert(k, sgn, U[i + 1], V[j]), vert(k, sgn, U[i + 1], V[j + 1]), vert(k, sgn, U[i], V[j + 1])]
-                    if sgn < 0:
-                        q.reverse()
-                    if len(set(q)) >= 3:
-                        fs.append(tuple(dict.fromkeys(q)))
-    c = Vector(c)
-    return raw([(R @ v if R else v) + c for v in vs], fs, m, tag)
-
-
-def loft(pts, rad, m, seg=14, flat=(1, 1), ref=None, closed=False, tag="", caps=True):
-    pts = [Vector(p) for p in pts]
-    n = len(pts)
-    rad = list(rad) if hasattr(rad, "__len__") else [rad] * n
-    ref = Vector(ref or (0, 0, 1))
-    vs, fs = [], []
-    for k, p in enumerate(pts):
-        t = (pts[(k + 1) % n] - pts[k - 1]) if closed else (pts[min(k + 1, n - 1)] - pts[max(k - 1, 0)])
-        t.normalize()
-        u = t.orthogonal().normalized() if abs(t.dot(ref)) > .98 else (ref - t * t.dot(ref)).normalized()
-        if abs(t.dot(ref)) > .98:
-            u = Vector((1, 0, 0)) - t * t.x
-            u.normalize()
-        w = t.cross(u)
-        for i in range(seg):
-            a = 2 * math.pi * i / seg
-            vs.append(p + (w * math.cos(a) * flat[0] + u * math.sin(a) * flat[1]) * rad[k])
-    for k in range(n if closed else n - 1):
-        k2 = (k + 1) % n
-        for i in range(seg):
-            j = (i + 1) % seg
-            fs.append((k * seg + i, k * seg + j, k2 * seg + j, k2 * seg + i))
-    if caps and not closed:
-        for k, s in ((0, -1), (n - 1, 1)):
-            t = (pts[1] - pts[0]).normalized() if k == 0 else (pts[-1] - pts[-2]).normalized()
-            q = len(vs)
-            for f, d in ((.72, .5), (.3, .62)):
-                vs += [pts[k] + (vs[k * seg + i] - pts[k]) * f + t * s * rad[k] * d * .35 * min(flat) for i in range(seg)]
-            vs.append(pts[k] + t * s * rad[k] * .23 * min(flat))
-            r0 = [k * seg + i for i in range(seg)]
-            for a, bb in ((r0, [q + i for i in range(seg)]), ([q + i for i in range(seg)], [q + seg + i for i in range(seg)])):
-                for i in range(seg):
-                    j = (i + 1) % seg
-                    f = (a[i], a[j], bb[j], bb[i])
-                    fs.append(f if s > 0 else f[::-1])
-            for i in range(seg):
-                f = (q + seg + i, q + seg + (i + 1) % seg, len(vs) - 1)
-                fs.append(f if s > 0 else f[::-1])
-    return raw(vs, [f[::-1] for f in fs], m, tag)
-
-
-def ring_alt(c, R, r, m, axis=(0, 1, 0), seg=28, seg2=10, tag="", rot=None):
-    q = Vector((0, 0, 1)).rotation_difference(Vector(axis))
-    return loft([Vector(c) + q @ Vector((R * math.cos(a), R * math.sin(a), 0)) for a in [6.2832 * i / seg for i in range(seg)]], r, m, seg=seg2, closed=True, ref=axis, tag=tag)
-
-
-def merge(objs, m, voxel=.03, smooth=6, tris=None, tag=""):
-    V, T, k = [], [], 0
-    for d in objs:
-        V.append(d["V"]), T.append(d["T"] + k)
-        k += len(d["V"])
-        for i, e in enumerate(CUR):
-            if e is d:
-                del CUR[i]
-                break
-    o = bpy.data.objects.new("o", _bmesh(np.concatenate(V), np.concatenate(T)))
-    col.objects.link(o)
-    q = o.modifiers.new("r", "REMESH")
-    q.mode, q.voxel_size = "VOXEL", voxel
-    s = o.modifiers.new("s", "SMOOTH")
-    s.factor, s.iterations = .5, smooth
-    V, T = _lies(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh())
-    V, T = V.copy(), T.copy()
-    bpy.data.objects.remove(o)
-    if tris:
-        V, T = duenn(V, T, tris)
-    n = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
-    N = np.zeros_like(V)
-    for i in range(3):
-        np.add.at(N, T[:, i], n)
-    return teil(V, N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None], T, m, tag)
 
 
 # Zusammenbau -------------------------------------------------------------------------------------------
@@ -960,9 +821,15 @@ def packen(assets, joints=None):
     head, blobs, off, tris = {}, [], 0, 0
 
     def push(a):
+        """Je Spalte die Differenz zum Vorgänger, Vorzeichen ans Ende geschoben, Byte für Byte in eigener Ebene: packt rund 40 % kleiner."""
         nonlocal off
-        b = a.tobytes()
-        b += b"\0" * (-len(b) % 4)
+        a = a.reshape(len(a), -1) if a.ndim > 1 else a.reshape(-1, 1)
+        n = a.dtype.itemsize
+        d = np.diff(a.astype(np.int64), axis=0, prepend=0)
+        h = 1 << (n * 8 - 1)
+        d = (d + h) % (h * 2) - h
+        z = ((d << 1) ^ (d >> 63)).astype({1: np.uint8, 2: np.uint16, 4: np.uint32}[n])
+        b = z.T.copy().view(np.uint8).reshape(a.shape[1], len(a), n).transpose(0, 2, 1).tobytes()
         blobs.append(b)
         off += len(b)
         return off - len(b)
@@ -972,19 +839,16 @@ def packen(assets, joints=None):
         for p in a.parts:
             V = p["V"] - np.array(p["pivot"], F)
             V = np.stack([V[:, 0], V[:, 2], -V[:, 1]], 1).astype(F)
-            N = np.stack([p["N"][:, 0], p["N"][:, 2], -p["N"][:, 1], np.zeros(len(V))], 1)
+            N = np.stack([p["N"][:, 0], p["N"][:, 2], -p["N"][:, 1]], 1)
             s = float(np.abs(V).max()) or 1.0
-            q = np.zeros((len(V), 4), np.int16)
-            q[:, :3] = np.round(V / s * 32767)
+            q = np.round(V / s * 32767).astype(np.int16)
             b8 = lambda x: np.clip(np.round(x * 255), 1, 255)
             am = np.stack([p["A"], p["M"], b8(p["W"]), b8(p["K"])], 1).astype(np.uint8)
             pv = p["pivot"]
             e = dict(n=p["name"], p=[round(pv.x, 4), round(pv.z, 4), round(-pv.y, 4)], up=p["parent"], s=s, vc=len(V), ic=int(p["T"].size), pos=push(q), nor=push(np.round(N * 127).astype(np.int8)), am=push(am), idx=push(p["T"].astype(np.uint32 if len(V) > 65535 else np.uint16)), big=len(V) > 65535)
             if p["Q"] is not None:   # Faserkoordinaten, wo keine gesetzt sind gilt die Lage im Teil
                 Q = np.where(np.isnan(p["Q"]), V, p["Q"])
-                t = np.zeros((len(V), 4), np.int16)
-                t[:, :3] = np.clip(np.round(Q * 1024), -32767, 32767)
-                e["tq"] = push(t)
+                e["tq"] = push(np.clip(np.round(Q * 1024), -32767, 32767).astype(np.int16))
             if joints and a.name in joints:
                 J, W = joints[a.name](p)
                 e["j"], e["w"] = push(J.astype(np.uint8)), push(np.round(W * 255).astype(np.uint8))

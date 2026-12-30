@@ -29,7 +29,7 @@ for mod in wahl:
     tmp = Path(tempfile.mkdtemp())
     gr = [list(range(k, n, JE)) for k in range(min(JE, n))]
     ps = [subprocess.Popen([sys.executable, __file__, "teil", mod, ",".join(map(str, g)), str(tmp / f"{k}.pkl")]) for k, g in enumerate(gr)]
-    if any(p.wait() for p in ps):
+    if any([p.wait() for p in ps]):
         sys.exit(f"{mod}: ein Teil ist gescheitert")
     alle = sorted((x for k in range(len(gr)) for x in pickle.loads((tmp / f"{k}.pkl").read_bytes())), key=lambda x: x[0])
     from kit import schreiben, ROOT

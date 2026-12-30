@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import raw from './materials.json';
 
 /** Jede Werkstoffart hat ihre eigene Zeichnung im Shader. Ohne Art bleibt es beim ruhigen Grundton. */
-const KIND = { holz: 1, lack: 2, metall: 3, fell: 4, stoff: 5, band: 6, stein: 7, gold: 8, laub: 9, gummi: 10, stroh: 11, rinde: 12, email: 13 } as const;
+const KIND = { holz: 1, lack: 2, metall: 3, fell: 4, stoff: 5, band: 6, stein: 7, gold: 8, laub: 9, gummi: 10, stroh: 11, rinde: 12, email: 13, asphalt: 14, erde: 15, piste: 16 } as const;
 interface Def { kind?: keyof typeof KIND; /** Farbe unter der Oberfläche: Grundierung, frisches Holz, helles Bauchfell, Bruchkante */ c3?: string; c1: string; c2?: string; scale?: number; stretch?: number[]; lo?: number; hi?: number; rough: number; metal?: number; bump?: number[]; sheen?: number; glow?: number;
   /** Maserung: Stärke und Dichte je Meter, folgt der Streckung */ grain?: [number, number]; /** Abrieb an runden Kanten, 0 bis 1 */ wear?: number;
   /** Mauer: Anteil abgeplatzter Putz (1 = ganz Ziegel) und Regenspuren, nur mit `wall` */ brick?: number; streak?: number }
@@ -15,7 +15,7 @@ const extra: Record<string, Def> = {
   dust: { c1: '#E9D9C8', c2: '#D6C0AE', scale: 2, rough: 1 }, spray: { c1: '#DFF3F0', c2: '#B7DFDC', scale: 2, rough: 0.4 },
   grass: { c1: '#548F47', c2: '#86B259', scale: 0.12, lo: 0.3, hi: 0.72, rough: 0.95 }, flower: { c1: '#F6E3DA', c2: '#E98A78', scale: 0.6, lo: 0.5, hi: 0.55, rough: 0.9 },
   gold: { ...base.gold, c1: '#FFC02A', c2: '#FFAE18', c3: '#D07708', metal: 0.78, rough: 0.2, glow: 0.12 }, goldfill: { ...base.goldfill, c1: '#EE970E', c2: '#DE8408', c3: '#A75606', metal: 0.6, rough: 0.34, glow: 0.06 },
-  track: { c1: '#C79B82', c2: '#AD8069', scale: 1.1, rough: 0.96, bump: [7, 0.7], grain: [0.3, 14] },
+  track: { kind: 'piste', c1: '#C39A80', c2: '#A97E68', c3: '#E2CBB4', rough: 0.96 },
   ghost: { c1: '#FFF6E2', rough: 0.6, glow: 0.35 }, ghostred: { c1: '#F0533F', rough: 0.6, glow: 0.3 },
 };
 const all: Record<string, Def> = { ...base, ...extra };
@@ -111,7 +111,9 @@ varying vec3 vFl;
 varying vec4 vTw; varying vec3 vWn;
 #endif
 ${NOISE}
-vec3 bumpN(vec3 p, vec3 n, vec2 d, float fd){ vec3 sx = dFdx(p), sy = dFdy(p); vec3 r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * fd; vec3 g = sign(det) * (d.x*r1 + d.y*r2); return normalize(abs(det)*n - g); }
+vec3 gSx, gSy; // Ableitungen der Lage, vor jeder Verzweigung genommen: darin wären sie an Grenzen unbestimmt
+vec3 bumpN(vec3 n, vec2 d, float fd){ vec3 sx = gSx, sy = gSy; vec3 r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * fd; vec3 g = sign(det) * (d.x*r1 + d.y*r2), e = abs(det)*n - g; float l = dot(e, e); return l > 1e-20 ? e * inversesqrt(l) : n; }
+vec3 zell(vec2 p){ vec2 i = floor(p), f = p - i; float a = 9., b = 9., c = 0.; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(x, y); vec3 h = vec3(i + g, 7.); vec2 r = g + vec2(h13(h), h13(h + 31.7)) - f; float d = dot(r, r); if (d < a) { b = a; a = d; c = h13(h + 11.3); } else b = min(b, d); } return vec3(sqrt(a), sqrt(b), c); } // nächste und zweitnächste Zelle, Los der nächsten
 float gPx, gCu, gH, gTr; vec2 gW; // Bildpunkt in Metern, Krümmung, Höhe der Zeichnung in Metern, Durchlicht, Abrieb und Ton
 float weg(float px, float a, float b){ return 1. - smoothstep(a, b, px); }
 void surf(int i, vec3 q, out vec3 col, out float ro, out float me, out vec3 bmp, out float gl){
@@ -145,11 +147,22 @@ void surf(int i, vec3 q, out vec3 col, out float ro, out float me, out vec3 bmp,
  } else if (kd == 6) { // Gurtband: Rippen quer, Webkante längs
   float fd = weg(gPx, .0018, .0050), w = sin(q.y*620.)*fd, n = oct(q*30., gPx*30.), ed = smoothstep(.72, .80, fract(abs(q.x)*26.)) * fd; col = mix(a.rgb, b.rgb, vn(vec3(q.x*9., q.y*2., q.z*9.))) * (.92 + .16*to); col *= 1. + w*.13 + (n-.5)*.16 - ed*.10; col = mix(col, c3, smoothstep(.3, .85, kante*(.5+n))*.45); col = mix(col, col*.55, ho*.7); gH = w*.0008;
  } else if (kd == 7) { // Stein: Lagen im Bruch, helle Bruchkanten, dunkle Klüfte
-  float wo = vn(q*1.3)*.9 + vn(q*3.1+5.)*.35, la = q.y*3.4*max(k.y, .2) + wo*1.6, lf = weg(gPx*7., .3, 1.), bn = h13(vec3(floor(la), 7., 2.)), fu = smoothstep(.90, 1., abs(fract(la)-.5)*2.); col = mix(a.rgb, b.rgb, mix(.5, smoothstep(.15, .85, bn*.65 + vn(q*2.1+9.)*.45), .85)); float sp = oct(q*26., gPx*26.); col *= 1. + (sp-.5)*.30; col *= 1. - fu*.22*lf*e.y*4.*.25; col = mix(col, c3, smoothstep(.18, .70, kante*(.55+sp*.8))*.75); col = mix(col, col*vec3(.55,.50,.56), ho*.9); gH = (sp-.5)*.0042 - fu*.004*lf;
+  float wo = vn(q*1.3)*.9 + vn(q*3.1+5.)*.35, la = q.y*3.4*max(k.y, .2) + wo*1.6, fl = fract(la), bn = mix(h13(vec3(floor(la), 7., 2.)), h13(vec3(floor(la)+1., 7., 2.)), smoothstep(.86, 1., fl)); col = mix(a.rgb, b.rgb, mix(.5, smoothstep(.15, .85, bn*.65 + vn(q*2.1+9.)*.45), .85)); float sp = oct(q*26., gPx*26.); col *= (1. + (sp-.5)*.30) * (.80 + .40*to); col = mix(col, c3, smoothstep(.18, .70, kante*(.55+sp*.8))*.75); col = mix(col, col*vec3(.55,.50,.56), ho*.9); gH = (sp-.5)*.0042;
  } else if (kd == 8) { // Gold: satt und warm, Vertiefungen fast bernstein, Kanten blank gerieben, feine Kratzer vom Geldzählen
   float sc = weg(gPx, .003, .010), s1 = sc > 0. ? vn(vec3(q.x*210., q.y*26., q.z*18.))*sc : 0., n = vn(q*9.+to*30.); col = mix(a.rgb, b.rgb, n*.8); col = mix(col, c3, ho*.95); col = mix(col, vec3(1.,.83,.42), kante*.55); ro += (n-.5)*.16 + (s1-.5*sc)*.22 + ho*.25 - kante*.05; col *= .95 + .10*to;
  } else if (kd == 9) { // Laub: Ton je Blatt, Spitzen heller, Licht scheint durch
   float n = vn(q*1.7+3.); col = mix(a.rgb, b.rgb, smoothstep(.2,.8, 1.-to)); col = mix(col, c3, smoothstep(.62, 1., to)*.75); col *= .92 + n*.16; gTr = 1.;
+ } else if (kd == 14) { // Asphalt, q.x quer und q.y längs zur Strasse (q.z = 1 auf Kreuzungen): Baulose, Flicken mit Teernaht, Risse, Splitt
+  vec2 p = q.xy; float g1 = vn(vec3(p*.22, 2.)); col = mix(a.rgb, b.rgb, .30 + g1*.30) * (.965 + .07*h13(vec3(floor(p.y/23. + g1*.02), 4., q.z)));
+  vec2 fc = vec2(p.x + 9.1, p.y)/vec2(2.7, 8.3), fi = floor(fc); if (h13(vec3(fi, 5.)) > .70) { vec2 ce = .5 + (vec2(h13(vec3(fi,6.)), h13(vec3(fi,7.)))-.5)*.30, hs = vec2(.20 + .14*h13(vec3(fi,8.)), .07 + .20*h13(vec3(fi,9.))), dd = (abs(fract(fc) - ce) - hs)*vec2(2.7, 8.3); float sd = max(dd.x, dd.y) + (vn(vec3(p*2.6, 1.))-.5)*.10; float dr = 1. - smoothstep(-.02, .02 + gPx, sd), nt = 1. - smoothstep(.035, .06 + gPx, abs(sd + .02)); col *= 1. - dr*(.10 + .10*h13(vec3(fi, 3.))); col *= 1. - nt*.30; ro -= nt*.28; gH += dr*.004; }
+  if (q.z < .5) { float mn = abs(p.x + (vn(vec3(p.y*.5, 1., 1.))-.5)*.10); col *= 1. - .24*(1. - smoothstep(.012, .03 + gPx, mn)); }
+  float ms = smoothstep(.50, .60, vn(vec3(p*.17, 9.))) * weg(gPx, .025, .07); if (ms > 0.) { vec2 w = (p + (vec2(vn(vec3(p*1.4, 3.)), vn(vec3(p*1.4, 8.)))-.5)*.8)*.55; vec3 v = zell(w); float cr = (1. - smoothstep(.010, .030 + gPx*.8, v.y - v.x))*ms; col *= 1. - cr*.55; gH -= cr*.006; }
+  float kn = weg(gPx, .007, .022); if (kn > 0.) { vec3 v = zell(p*17.); float st = smoothstep(.42, .20, v.x), hl = step(.80, v.z); col *= 1. + (st*(v.z-.5)*.34 - (1. - st)*.07)*kn; col = mix(col, c3, hl*st*.42*kn); gH += st*.0016*kn; }
+ } else if (kd == 15 || kd == 16) { // Erde und Piste: festgetretener Lehm, eingesunkene Steine in Nestern, Krümel. Auf der Piste laufen Rinnen und Profilabdrücke längs
+  bool pi = kd == 16; vec2 p = pi ? q.xy : q.xz + q.y*.37; float g1 = vn(vec3(p*.30, 2.)), g2 = pi ? vn(vec3(p.x*3.4, p.y*.24, 6.)) : vn(vec3(p*1.7, 6.)); col = mix(a.rgb, b.rgb, clamp(g1*.60 + (g2-.5)*.62 + .10, 0., 1.));
+  float kn = weg(gPx, .03, .10); if (kn > 0.) { float ne = smoothstep(.46, .62, vn(vec3(p*.33, 21.))); vec3 v = zell(p*2.3 + (vn(vec3(p*3.1, 14.))-.5)*.5); float da = step(1. - .30*ne, v.z), r0 = .10 + .26*pow(fract(v.z*37.), 2.), d = v.x + (vn(vec3(p*7., 3.))-.5)*.16, st = da*(1. - smoothstep(r0 - .06, r0, d)), sh = da*smoothstep(r0 + .14, r0, d)*(1. - st); col *= 1. - sh*.24*kn; col = mix(col, mix(b.rgb, c3, .25 + .55*fract(v.z*53.)), st*.80*kn); gH += st*.018*kn*(1. - d/r0*.7); }
+  float fk = weg(gPx, .010, .030); if (fk > 0.) { vec3 v = zell(p*8.5); float st = smoothstep(.40, .24, v.x)*step(.45, v.z); col *= 1. + (st*(fract(v.z*9.)-.42)*.42 - (1. - st)*.05)*fk; gH += st*.0040*fk; }
+  if (pi) { float rr = abs(abs(p.x) - .86), tr = (1. - smoothstep(.17, .24, rr))*step(q.z, .5); float br = weg(gPx, .012, .04)*smoothstep(.35, .6, vn(vec3(p*.6, 12.))); float zk = smoothstep(.30, .42, abs(fract(p.y*5.2 + rr*2.4) - .5)); col *= 1. - tr*(.06 + zk*.20*br); gH -= tr*zk*.006*br; }
  } else if (kd == 10) { // Gummi: stumpf, Staub in den Rillen und auf der Lauffläche
   float n = fbmN(q*14., gPx*14.); col = mix(a.rgb, b.rgb, n); col = mix(col, c3, clamp(smoothstep(.35, .8, n)*.35*(.4+to) + ho*.55, 0., .8)); ro += (n-.5)*.1; gH = (n-.5)*.0012;
  } else if (kd == 11) { // Stroh: einzelne Halme
@@ -157,7 +170,7 @@ void surf(int i, vec3 q, out vec3 col, out float ro, out float me, out vec3 bmp,
  } else if (kd == 12) { // Rinde: lange Platten mit dunklen Rissen
   float f1 = weg(gPx*20., .35, 1.1), wo = vn(q*3.)*.5, n = mix(.5, vn(vec3(q.x*15., q.y*2.4, q.z*15.) + wo), f1), n2 = mix(.5, vn(vec3(q.x*38., q.y*7., q.z*38.)), weg(gPx*38., .3, 1.)), ri = 1. - smoothstep(.0, .26, abs(n-.5)*2.); ri *= f1; col = mix(a.rgb, b.rgb, n2) * (.86 + .28*to); col = mix(col, col*vec3(.36,.30,.31), ri*.8); col = mix(col, c3, smoothstep(.2, .8, kante*(.6+n2*.7))*.6); col = mix(col, col*.5, ho*.8); gH = (1.-ri)*.0085 + n2*.003;
  } else { // Grundton mit ruhiger, grosser Färbung
-  float ks = gPx*max(k.x, max(k.y, k.z)), lf = smoothstep(.45, 1.5, ks), t = lf > .996 ? .5 : mix(smoothstep(k.w, e.x, fbmN(q*k.xyz, ks)), .5, lf); col = mix(a.rgb, b.rgb, t);
+  float ks = gPx*max(k.x, max(k.y, k.z)), lf = smoothstep(.45, 1.5, ks), t = lf > .996 ? .5 : mix(smoothstep(k.w, e.x, fbmN(q*k.xyz, ks)), .5, lf); col = mix(a.rgb, b.rgb, t); if (y.x <= 0.) col *= .76 + .48*to;
   if (x.y > 0.) { float f = 1. - smoothstep(.12, .45, gPx*x.z); if (f > .01) { vec3 dq = q*k.xyz/max(k.x, max(k.y, k.z))*x.z; col *= 1. + (vn(dq)*.62 + vn(dq*2.1+5.)*.38 - .5) * 2. * x.y * f; } }
   if (x.w > 0. && kante > .05) { float w = smoothstep(.35, .7, kante * (.3 + vn(q*21.)*1.1)) * x.w; col = mix(col, c3*.6+col*.4+.03, w); ro = mix(ro, .85, w*.7); } col = mix(col, col*vec3(.62,.55,.55), ho*.7);
  }
@@ -189,7 +202,7 @@ surf(vMi, vOp, sCol, sRo, sMe, sBmp, sGl);
  float wc = max(steep, smoothstep(.45,.6, vTw.x + n*.4));
  float pv = smoothstep(.42,.58, vTw.w + n*.12), so = smoothstep(.42,.58, vTw.y + n*.5 + n2*.15), be = smoothstep(.42,.58, vTw.z + n*.4);
  sCol = sBmp = vec3(0.); sRo = 1.; sMe = sGl = 0.; if (max(max(wc, pv), max(so, be)) < .997) surf(vMi, vOp, sCol, sRo, sMe, sBmp, sGl); // was ganz bedeckt ist, wird nicht gerechnet
- #define LAYER(I,W) if (W > .003) { surf(I, vOp, c2, r2, m2, b2, g2); sCol = mix(sCol, c2, W); sRo = mix(sRo, r2, W); sBmp = mix(sBmp, b2, step(.5, W)); }
+ #define LAYER(I,W) if (W > .003) { float hv = gH; gH = 0.; surf(I, vOp, c2, r2, m2, b2, g2); gH = mix(hv, gH, W); sCol = mix(sCol, c2, W); sRo = mix(sRo, r2, W); sBmp = mix(sBmp, b2, step(.5, W)); }
  if (wc < .997) { LAYER(M_PAVE, pv)
  if (pv > .02) { vec2 gq = vWp.xz/vec2(1.9,1.25); gq.x += step(.5, fract(gq.y*.5))*.5; vec2 gi = floor(gq), gf = abs(fract(gq)-.5)*vec2(1.9,1.25); float pf = 1. - smoothstep(.02,.16, gPx); float jl = max(smoothstep(.905,.94,gf.x), smoothstep(.58,.615,gf.y)); sCol *= 1. + pv*pf*((h13(vec3(gi,3.))-.5)*.13 - jl*.30); }
  LAYER(M_SOIL, so) LAYER(M_BED, be) }
@@ -198,7 +211,7 @@ surf(vMi, vOp, sCol, sRo, sMe, sBmp, sGl);
   float big = vn(vWp*.055+11.), clo = smoothstep(.52,.66, vn(vWp*.33+4.) + n2*.25); sCol = mix(sCol, sCol*vec3(1.17,1.08,.80), smoothstep(.45,.72,big)*.55*gw); sCol = mix(sCol, sCol*vec3(.74,.90,.86), clo*.5*gw);
   float ff = 1. - smoothstep(.035,.16, gPx); if (ff > .01) { vec3 w = vWp + (vn(vWp*1.7)-.5)*.4; float nf = 1. - smoothstep(.02,.07, gPx), bl = vn(w*7.5)*.42 + (nf > 0. ? mix(.5, vn(w*19.+3.), nf) : .5)*.58; sCol *= mix(vec3(1.), mix(vec3(.72,.80,.86), vec3(1.22,1.17,.96), smoothstep(.22,.78, bl)), .85*ff*gw); } }
  LAYER(M_CLIFF, wc)
- gRock = wc; if (wc > .003) { gStr = strata(vWp, vWn); float far = smoothstep(.10,.55, gPx); sCol *= mix(1., mix(mix(.56, 1., gStr.y) * mix(.84, 1.14, gStr.z) * (gPx < .05 ? mix(1., mix(.93, 1.07, vn(vWp*vec3(.6,9.,.6))), 1. - smoothstep(.015,.05, gPx)) : 1.), .93, far), wc); }
+ gRock = wc; if (wc > .003) { gStr = strata(vWp, vWn); float far = smoothstep(.10,.55, gPx); sCol *= mix(1., mix(mix(.66, 1., gStr.y) * mix(.84, 1.14, gStr.z) * (gPx < .05 ? mix(1., mix(.93, 1.07, vn(vWp*vec3(.6,9.,.6))), 1. - smoothstep(.015,.05, gPx)) : 1.), .93, far), wc); }
  sCol *= 1. + n2*.10; }
 #endif
 #ifdef VARY
@@ -207,11 +220,12 @@ sCol *= mix(vec3(.88,.94,1.02), vec3(1.12,1.06,.92), vTint);
 diffuseColor.rgb = sCol;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = sRo;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = sMe;')
       .replace('#include <normal_fragment_maps>', `
-if (gH != 0.) { vec2 d = vec2(dFdx(gH), dFdy(gH)); normal = bumpN(-vViewPosition, normal, d * min(1., .8 * gPx / max(length(d), 1e-7)), faceDirection); }
+gSx = dFdx(-vViewPosition); gSy = dFdy(-vViewPosition); vec2 gD = vec2(dFdx(gH), dFdy(gH));
+if (gH != 0.) { vec2 d = gD; normal = bumpN(normal, d * min(1., .8 * gPx / max(length(d), 1e-7)), faceDirection); }
 else if (sBmp.y > 0.) { vec3 q = vOp*sBmp.x; vec3 fw3 = fwidth(q); float fw = max(fw3.x, max(fw3.y, fw3.z)), fade = 1. - smoothstep(.05, .24, fw);
- if (fade > .01) { float h = (vn(q)*.7 + vn(q*2.3+4.)*.3) * sBmp.y * .55 / sBmp.x * fade; normal = bumpN(-vViewPosition, normal, vec2(dFdx(h), dFdy(h)), faceDirection); } }
+ if (fade > .01) { float h = (vn(q)*.7 + vn(q*2.3+4.)*.3) * sBmp.y * .55 / sBmp.x * fade; normal = bumpN(normal, vec2(dFdx(h), dFdy(h)), faceDirection); } }
 #ifdef TERRAIN
-if (gRock > .02) { float h = gStr.x * .30 * gRock * (1. - smoothstep(.012,.06, gPx)); vec2 d = vec2(dFdx(h), dFdy(h)); float dl = length(d) / max(gPx, 1e-4); normal = bumpN(-vViewPosition, normal, d * min(1., 1.1/max(dl, 1e-4)), faceDirection); }
+if (gRock > .02) { float h = gStr.x * .30 * gRock * (1. - smoothstep(.012,.06, gPx)); vec2 d = vec2(dFdx(h), dFdy(h)); float dl = length(d) / max(gPx, 1e-4); normal = bumpN(normal, d * min(1., 1.1/max(dl, 1e-4)), faceDirection); }
 #endif`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = sCol * sGl;')
       .replace('#include <aomap_fragment>', `
