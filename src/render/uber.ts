@@ -80,7 +80,7 @@ vTint = .5; vAo = am.x / 255.; vMi = int(am.y + .5);
 vWt = am.z < .5 ? vec2(0., .5) : vec2(am.z / 127.5 - 1., am.w / 255.); // x Abrieb (+) oder Vertiefung (-), y Ton je Bauteil
 vOp = tq.w > .5 ? position : tq.xyz / 1024.; // ohne eigene Faserkoordinaten gilt die Lage im Teil
 #ifdef FELL
-{ vec3 fd = mix(vec3(0., -1., .22), normalize(position - vec3(0., .84, -.50)), smoothstep(.56, .74, position.y)); fd = mix(fd, vec3(0., -.35, 1.), smoothstep(.26, .40, position.z)); fd = mix(fd, vec3(sign(position.x), -.2, 0.), smoothstep(.34, .44, abs(position.x))); fd -= normal * dot(fd, normal); vFl = normalize(fd + 1e-4); }
+{ vec3 fd = mix(vec3(0., -1., .22), normalize(position - vec3(0., .84, -.50)), smoothstep(.56, .74, position.y)); fd = mix(fd, vec3(0., -.35, 1.), smoothstep(.26, .40, position.z)); fd = mix(fd, vec3(sign(position.x) * .8, -.6, 0.), smoothstep(.25, .31, abs(position.x)) * smoothstep(.42, .47, position.y)); fd -= normal * dot(fd, normal); vFl = normalize(fd + 1e-4); }
 #endif
 #ifdef COIN
 vAo *= inst.x; vOp += inst.y * 9.;
@@ -124,7 +124,10 @@ float weg(float px, float a, float b){ return 1. - smoothstep(a, b, px); }
 void surf(int i, vec3 q, out vec3 col, out float ro, out float me, out vec3 bmp, out float gl){
  vec4 a = texelFetch(uMat, ivec2(i,0),0), b = texelFetch(uMat, ivec2(i,1),0), k = texelFetch(uMat, ivec2(i,2),0), e = texelFetch(uMat, ivec2(i,3),0), x = texelFetch(uMat, ivec2(i,4),0), y = texelFetch(uMat, ivec2(i,5),0);
  vec3 c3 = texelFetch(uMat, ivec2(i,6),0).rgb; int kd = int(y.z + .5); ro = a.a; me = b.a; bmp = e.yzw; gl = x.x; float we = gW.x, to = gW.y, cv = max(we, 0.), ho = max(-we, 0.);
- float kante = cv; if (gCu > 5. && gPx < .06 && kd != 8) kante = max(kante, smoothstep(9., 26., gCu) * weg(gPx, .02, .06) * (kd == 2 || kd == 13 ? .55 : 1.));
+ float kante = cv;
+#ifndef FELL
+ if (gCu > 5. && gPx < .06 && kd != 8) kante = max(kante, smoothstep(9., 26., gCu) * weg(gPx, .02, .06) * (kd == 2 || kd == 13 ? .55 : 1.)); // die Biberskulptur bringt ihren Abrieb selber mit
+#endif
  if (kd < 0) {
 #if !defined(TERRAIN) && !defined(COIN) && !defined(BODEN)
  } else if (kd == 1) { // Holz: Jahrringe um eine Achse nahe der Faser. Jedes Brett sitzt woanders im Stamm, darum läuft die Maserung überall anders und das Stirnholz zeigt Bögen.

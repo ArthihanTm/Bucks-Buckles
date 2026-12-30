@@ -208,47 +208,43 @@ def geraete():
     fertigteil(A)
 
     # Je Biber ein Erkennungsteil, auf den Leib geschneidert ----------------------------------------------------
-    r0, k0, l0 = koerper(ART[0])
-    we = weste(r0, l0, ART[0], 0)
+    f0 = form(0)
     clear()
-    A = Asset("krawatte")   # Prokurist: zu lang, sauber gebunden, mit Nadel
-    voll = we.off(.034)
-    def kr(P):
-        z = P[:, 2]
-        w = np.interp(z, [.352, .386, .43, .56, .632, .645], [.0, .062, .066, .040, .026, .026])
-        return w
-    vs, ps, n = [], [], 15
-    Z = np.linspace(.640, .345, n)
-    B = np.interp(-Z, [-.645, -.632, -.56, -.43, -.386, -.345], [.026, .026, .040, .066, .060, .002])
+    A = Asset("krawatte")   # Prokurist: sauber gebunden, mit Nadel, hängt über den Westenrand
+    n = 17
+    Z = np.linspace(.652, .418, n)
+    B = np.interp(-Z, [-.652, -.62, -.53, -.465, -.440, -.418], [.019, .023, .036, .052, .050, .002])
+    Y = np.array([max(f0.auf((x, .8, z), (0, -1, 0))[0][1] for x in np.linspace(-w - .004, w + .004, 9)) for z, w in zip(Z, B)]) + .004
+    for _ in range(3):   # Stoff spannt über Kanten, statt ihnen zu folgen
+        Y = np.maximum(Y, np.r_[Y[0], (Y[:-2] + Y[2:]) / 2, Y[-1]])
+    am = lambda x, z, h=0.: np.array((x, float(np.interp(-z, -Z, Y)) + h, z))
+    vs, ps = [], []
     for z, w in zip(Z, B):
-        for x, e in ((-1, .004), (-.62, .010), (0, .013 + .004 * math.sin(z * 40)), (.62, .010), (1, .004)):
-            p = auf(voll, (x * w, .8, z), (0, -1, 0), .002)
-            vs.append(p + np.array((0, e, 0)))
+        for x, e in ((-1, .001), (-.62, .007), (0, .010 + .003 * math.sin(z * 60)), (.62, .007), (1, .001)):
+            vs.append(am(x * w, z, e))
     for r in range(n - 1):
         for c in range(4):
             a = r * 5 + c
             ps.append((a, a + 1, a + 6, a + 5))
     for r in range(n):   # Rückseite schliesst die Kante
         for x in (-1, 1):
-            p = auf(voll, (x * B[r] * .9, .8, Z[r]), (0, -1, 0), -.006)
-            vs.append(p)
+            vs.append(am(x * B[r] * .9, Z[r], -.007))
     o = n * 5
     for r in range(n - 1):
         ps += [(r * 5, r * 5 + 5, o + r * 2 + 2, o + r * 2), (r * 5 + 4, o + r * 2 + 1, o + r * 2 + 3, r * 5 + 9), (o + r * 2, o + r * 2 + 2, o + r * 2 + 3, o + r * 2 + 1)]
     fertig(vs, ps, "stoffnavy", crease=70, ton=.5)
-    p = auf(voll, (0, .8, .652), (0, -1, 0), .006)
-    kn = quader(p + np.array((0, .012, 0)), (.066, .044, .052), .014).disp(lambda P: (P[:, 2] - p[2]) * F(.22) + np.sin(P[:, 0] * 90 + P[:, 2] * 60) * F(.0014))
-    plastik(kn, "stoffnavy", .006, 260)
+    p = am(0, .652, .006)
+    kn = quader(p + np.array((0, .008, 0)), (.050, .034, .042), .011).disp(lambda P: (P[:, 2] - p[2]) * F(.22) + np.sin(P[:, 0] * 90 + P[:, 2] * 60) * F(.0011))
+    plastik(kn, "stoffnavy", .005, 260)
     for k in range(4):   # Regimentsstreifen
-        z = .600 - k * .056
-        a, b = [auf(voll, (s * float(np.interp(-(z + s * .016), -Z, B)) * .97, .8, z + s * .016), (0, -1, 0), .0075) for s in (-1, 1)]
-        c = auf(voll, (0, .8, z), (0, -1, 0), .0178)
-        strang([a, c, b], 1, "hatrot", flach=(.013, .003), up=(0, 1, 0), sm=3, ende="plan")
-    z = .505
-    strang([auf(voll, (x, .8, z), (0, -1, 0), .017) for x in (-.050, 0, .044)], .0042, "gold", 6), eikorp(auf(voll, (0, .8, z), (0, -1, 0), .021), (.012, .006, .012), "gold", 10, 6)
+        z = .606 - k * .042
+        a, b = [am(s * float(np.interp(-(z + s * .012), -Z, B)) * .97, z + s * .012, .0045) for s in (-1, 1)]
+        strang([a, am(0, z, .0138), b], 1, "hatrot", flach=(.010, .003), up=(0, 1, 0), sm=3, ende="plan")
+    z = .500
+    strang([am(x, z, .013) for x in (-.040, 0, .036)], .0036, "gold", 6), eikorp(am(0, z, .0165), (.010, .005, .010), "gold", 10, 6)
     fertigteil(A, .25)
     A = Asset("bleistift")   # hinter dem Ohr, angespitzt mit den Zähnen
-    a, b = np.array((.268, -.115, 1.002)), np.array((.292, .150, 1.040))
+    a, b = np.array((.212, -.215, .992)), np.array((.246, .050, 1.018))
     q = (b - a) / np.linalg.norm(b - a)
     strang([a, a + q * .27], .0165, "hatrot", 6, ende="plan", ton=.5), strang([a + q * .27, a + q * .285, a + q * .322], [.0168, .013, .0045], "bite", 7, ende="plan", ton=.4), strang([a + q * .318, a + q * .336], [.0052, .001], "dark", 6, ende="plan")
     strang([a - q * .012, a + q * .016], .0178, "chrome", 9, ende="plan"), strang([a - q * .036, a - q * .010], [.0145, .0165], "skin", 9)
@@ -267,9 +263,13 @@ def geraete():
         strang([(s * .306, -.02, 1.045), (s * .322, -.02, 1.005), (s * .330, -.02, .965)], .0085, "steel", 7, sm=2)
         for q in (-1, 1):
             klotz((s * .3705, -.02 + q * .0085, .905), (.006, .0145, .030), "tooth", fase=.002)
+    for d in CUR:   # auf Helm und Ohren der Skulptur angepasst
+        d["V"][:] = (d["V"] - (0, -.02, .93)) * (.805, .80, .735) + (0, -.108, .966)
+        d["N"][:] = d["N"] / (.805, .80, .735)
+        d["N"] /= np.linalg.norm(d["N"], axis=1)[:, None]
     fertigteil(A)
     A = Asset("becher")   # Gleichmut: angeschlagener Emailbecher am Gurt, noch halb voll
-    c = (.432, -.055, .235)
+    c = (.392, -.150, .232)
     drehteil([(0, .0), (.052, .0), (.060, .006), (.066, .05), (.074, .12), (.079, .148), (.084, .152), (.084, .158), (.076, .158), (.070, .12), (.060, .05), (0, .045)], "mint", 20, c, ton=.5, crease=44)
     drehteil([(.0775, .147), (.0865, .149), (.0865, .1595), (.0765, .1595)], "blue", 20, c, ton=.5, zu=True)
     drehteil([(.071, .121), (0, .121)], "trunk", 16, c)
@@ -277,7 +277,7 @@ def geraete():
     strang([(c[0] - .06, c[1], c[2] + .20), (c[0] - .058, c[1] + .02, c[2] + .12), (c[0] - .07, c[1], c[2] + .06)], 1, "belt", flach=(.030, .008), up=(1, 0, 0), sm=3)
     fertigteil(A)
     A = Asset("rolle")   # Pfropf: Klebebandrolle am Gurt, ein Streifen hängt lose
-    c = np.array((.455, .02, .265))
+    c = np.array((.372, -.105, .262))
     A3 = (1, 0, 0)
     drehteil([(.052, -.034), (.100, -.034), (.103, -.030), (.103, .030), (.100, .034), (.052, .034)], "sack", 26, c, A3, ton=.55, zu=True, crease=50)
     drehteil([(.044, -.036), (.054, -.036), (.054, .036), (.044, .036)], "stiel", 18, c, A3, ton=.4, zu=True)
@@ -444,5 +444,12 @@ GELENKE = {f"biber{i}{f}": skin for i in range(4) for f in ("", "_fern")}
 
 
 def nachher():
-    """Gelenklagen für src/render/beaver.ts"""
-    (ROOT / "src/render/bones.json").write_text(json.dumps({n: [p, round(x, 4), round(z, 4), round(-y, 4)] for n, (p, x, y, z) in BONES.items()}))
+    """Gelenklagen für src/render/beaver.ts: Elternteil, Lage, bei Händen dazu die Ruhedrehung"""
+    from mathutils import Matrix
+    C = np.array(((1, 0, 0), (0, 0, 1), (0, -1, 0)))
+    def dreh(n):
+        q = Matrix((C @ DREH[n] ).tolist()).to_quaternion()
+        return [round(v, 5) for v in (q.x, q.y, q.z, q.w)]
+    (ROOT / "src/render/bones.json").write_text(json.dumps({n: [p, round(float(x), 4), round(float(z), 4), round(float(-y), 4), *(dreh(n) if n in DREH else [])] for n, (p, x, y, z) in BONES.items()}))
+    # Augen je Figur: Mitte (rechtes Auge) und Radius, darum drehen Pupille und Lid
+    (ROOT / "src/render/augen.json").write_text(json.dumps([[*(round(float(v), 4) for v in (lambda c: (c[0], c[2], -c[1]))(augmitte(q, 1))), round(AUGR * q["auge"], 4)] for q in ART]))

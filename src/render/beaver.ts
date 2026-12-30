@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../core/math';
 import type { Tool } from '../sim/types';
+import AUGEN from './augen.json';
 import bonesRaw from './bones.json';
 import { MODELS, make, type Inst } from './models';
 import { MAT, paint, uber } from './uber';
 
-const BONES = bonesRaw as unknown as Record<string, [string, number, number, number]>, NAMES = Object.keys(BONES);
+/** Elternteil, Lage, bei der Hand dazu ihre Ruhedrehung: x vom Unterarm weg, y zum Daumen, z zum Handrücken */
+const BONES = bonesRaw as unknown as Record<string, [string, number, number, number, number?, number?, number?, number?]>, NAMES = Object.keys(BONES);
 export type BeaverMode = 'foot' | 'surf' | 'slide' | 'drive' | 'ride' | 'hang';
 export interface BeaverState { stow?: boolean;
   p: THREE.Vector3; q?: THREE.Quaternion; yaw: number; v: THREE.Vector3; mode: BeaverMode; ground: boolean; dt: number;
@@ -14,7 +16,7 @@ export interface BeaverState { stow?: boolean;
   gx?: number; gz?: number; steer?: number; rev?: boolean; suck?: number; aim?: number; brace?: number; horn?: boolean; wide?: boolean; plan?: number; side?: -1 | 1; mark?: number;
 }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = V(1), Y = V(0, 1), Z = V(0, 0, 1);
-const t0 = V(), t1 = V(), t2 = V(), t3 = V(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), e0 = new THREE.Euler();
+const t0 = V(), t1 = V(), t2 = V(), t3 = V(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), e0 = new THREE.Euler(), MM = new THREE.Matrix4();
 const FUR = [[], ['fur', 'furl'], ['fur', 'furl'], ['fur', 'furl']];
 const geos: THREE.BufferGeometry[] = [], SCHATTEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), AUGE = new THREE.Vector3();
 /** Fellfarbe des Temperaments in seine Skulptur eintragen. temper + 4: Fernfassung, auch für den Schatten */
@@ -31,16 +33,22 @@ const DUR: Record<Emote, number> = { stamp: 1.5, crumple: 1.6, gloves: 1.5, clap
 /** Statur und Gang je Temperament: Breite, Höhe, Kopf, Hüpfen, Wanken, Rückenlage, Schrittfolge */
 const BUILD = [{ w: 0.93, h: 1.09, head: 0.96, bob: 0.6, sway: 0.65, back: 0.08, step: 1.05 }, { w: 1.06, h: 0.93, head: 1.07, bob: 1.8, sway: 1.1, back: 0, step: 1.12 }, { w: 1.12, h: 0.97, head: 1.0, bob: 0.75, sway: 1.7, back: 0.03, step: 0.86 }, { w: 0.98, h: 0.98, head: 1.04, bob: 1.1, sway: 0.95, back: -0.13, step: 1.0 }];
 const IDLE: Emote[] = ['gloves', 'clap', 'sip', 'tape'];
-/** Mitte des Handschuhs im Raum des Handknochens: durch diesen Punkt läuft jeder Stiel */
-const PALM = new THREE.Vector3(0.076, -0.05, -0.015);
+/** Mitte der Faust im Raum des Handknochens: durch diesen Punkt läuft jeder Stiel, längs der Achse y */
+const PALM = { L: V(-0.106, 0, -0.024), R: V(0.106, 0, -0.024) };
+/** Gegenstände (aim) sind um diesen Punkt ausgerichtet. Er kommt in die Faust zu liegen, wie auch immer die Hand steht */
+const HALT = { L: V(-0.076, -0.05, -0.015), R: V(0.076, -0.05, -0.015) };
+/** Armrichtung, von der aus Gegenstände ohne eigene Stielachse in der Hand liegen: Arm waagrecht zur Seite */
+const SEITLICH = { L: V(-0.2408, -0.0057, -0.06).normalize(), R: V(0.2408, -0.0057, -0.06).normalize() };
+/** Finger im Ruhestand: Prokurist halb gerundet, Klatscher gespreizt, Gleichmut lose, Pfropf klamm */
+const FINGER = [0.34, 0.06, 0.48, 0.62];
 type Held = 'back' | 'hand' | 'board' | 'away';
 /** Ein grosses Werkzeug hat immer einen Platz: Schlaufe am Rücken, Hand, unter den Füssen oder am Fahrzeug. Dazwischen wandert es in einem Bogen. */
 interface Tooling { o: THREE.Object3D; at: Held; t: number; p0: THREE.Vector3; q0: THREE.Quaternion; s0: number; p: THREE.Vector3; q: THREE.Quaternion; s: number; back: THREE.Vector3; backQ: THREE.Quaternion; mid: number }
 const SWAP = 0.2;
 
-/** Biber: eine Haut, 23 Knochen, Schwanz, Backen, Zähne und Helm laufen als Federn nach. */
+/** Biber: eine Haut, 31 Knochen bis in Finger und Daumen. Schwanz, Backen, Zähne und Helm laufen als Federn nach. */
 export class Beaver {
-  root = new THREE.Group(); b: Record<string, THREE.Bone> = {}; mesh: THREE.SkinnedMesh; rest: Record<string, THREE.Vector3> = {};
+  root = new THREE.Group(); b: Record<string, THREE.Bone> = {}; mesh: THREE.SkinnedMesh; rest: Record<string, THREE.Vector3> = {}; restQ: Record<string, THREE.Quaternion> = {}; faust = { L: 0, R: 0 }; halt = { L: new THREE.Group(), R: new THREE.Group() };
   items: Record<string, THREE.Object3D> = {};
   ph = 0; t = Math.random() * 9; blink = 2; tip = V(); tipV = V(); hv = V(); hp = V(); first = true; vy = 0;
   sq = new Spring(260, 13); lean = new Spring(90, 13); roll = new Spring(90, 11); teethX = new Spring(210, 5.5); cheek = new Spring(260, 7); helm = new Spring(150, 7); spin = 0; yaw = 0; idle = 0; swat = 0; fly = 0;
@@ -48,41 +56,51 @@ export class Beaver {
   emo: { n: Emote; t: number } | null = null; pop = 0; planY = 0; handGoal = { L: V(), R: V() }; flap = 0;
   constructor(public temper = 0, shadow = true) {
     const bones = NAMES.map((n) => { const b = new THREE.Bone(); b.name = n; this.b[n] = b; return b; });
-    for (const n of NAMES) { const [up, x, y, z] = BONES[n], p = V(x, y, z); this.rest[n] = p.clone(); if (up) { p.sub(V(...(BONES[up].slice(1) as [number, number, number]))); this.b[up].add(this.b[n]); } this.b[n].position.copy(p); }
+    for (const n of NAMES) {
+      const [up, x, y, z, qx = 0, qy = 0, qz = 0, qw = 1] = BONES[n], a = AUGEN[temper], p = /^(pup|lid)/.test(n) ? V(Math.sign(x) * a[0], a[1], a[2]) : V(x, y, z), q = new THREE.Quaternion(qx, qy, qz, qw); this.rest[n] = p.clone(); this.restQ[n] = q.clone();
+      if (up) { const inv = this.restQ[up].clone().invert(); p.sub(this.rest[up]).applyQuaternion(inv); q.premultiply(inv); this.b[up].add(this.b[n]); } this.b[n].position.copy(p); this.b[n].quaternion.copy(q);
+    }
     this.mesh = new THREE.SkinnedMesh(geoFor(temper), uber({ fine: true, fell: true })); this.mesh.add(this.b.hips); this.mesh.bind(new THREE.Skeleton(bones));
     const nah = geoFor(temper), weit = geoFor(temper + 4); this.mesh.onBeforeRender = (_r, _s, cam) => { this.mesh.geometry = AUGE.setFromMatrixPosition(cam.matrixWorld).distanceToSquared(this.root.position) < 64 ? nah : weit; };
     if (shadow) { const s = new THREE.SkinnedMesh(weit, SCHATTEN); s.bind(this.mesh.skeleton, this.mesh.bindMatrix); s.castShadow = true; s.frustumCulled = false; this.mesh.add(s); }
     this.mesh.receiveShadow = shadow; this.mesh.frustumCulled = false; this.root.add(this.mesh); this.root.rotation.order = 'YXZ';
-    for (const [n, x, lean, z, mid] of [['schaufel', 0.0, -0.62, 0.405, 0.02], ['kelle', 0.0, 0.74, 0.465, 0.06]] as const) { const o = make(n); this.root.add(o); this.big[n] = { o, at: 'back', t: 9, p0: V(), q0: new THREE.Quaternion(), s0: 1, p: V(), q: new THREE.Quaternion(), s: 1, back: V(x, 0.10 + (n === 'kelle' ? [0.06, 0, -0.08, 0][temper] : 0), z), backQ: new THREE.Quaternion().setFromAxisAngle(Z, lean * (n === 'kelle' ? [0.55, -1, 1.5, -1.2][temper] : temper % 2 ? -1 : 1)), mid }; }
-    this.belt();
+    for (const [n, x, lean, z, mid] of [['schaufel', 0.0, -0.62, 0.335, 0.02], ['kelle', 0.0, 0.74, 0.395, 0.13]] as const) { const o = make(n); this.root.add(o); this.big[n] = { o, at: 'back', t: 9, p0: V(), q0: new THREE.Quaternion(), s0: 1, p: V(), q: new THREE.Quaternion(), s: 1, back: V(x, 0.10 + (n === 'kelle' ? [0.06, 0, -0.08, 0][temper] : 0), z), backQ: new THREE.Quaternion().setFromAxisAngle(Z, lean * (n === 'kelle' ? [0.95, -1, 1.5, -1.2][temper] : temper % 2 ? -1 : 1)), mid }; }
+    this.belt(); this.b.handL.add(this.halt.L); this.b.handR.add(this.halt.R);
     { const o = make('erde'); o.visible = false; this.big.schaufel.o.add(o); o.position.set(0, 0.7, 0.03); this.soil = o as unknown as THREE.Mesh; }
     for (const [n, bone] of ([['krawatte', 'spine'], ['gehoer', 'head'], ['becher', 'hips'], ['rolle', 'hips']] as const).filter((_, i) => i === temper)) { const o = make(n); this.b[bone].add(o); const R = this.rest[bone]; o.position.set(-R.x, -R.y, -R.z); }
     if (temper === 0) { const o = make('bleistift'); this.b.head.add(o); o.position.copy(this.rest.head).negate(); }
     this.item('klemmbrett', 'handL'); this.item('plan', 'handL'); this.item('stempel', 'handR'); this.item('tasse', 'handR'); this.item('sauger', 'handR'); this.item('sauger_breit', 'handR'); this.item('pfeil', 'handR');
-    if (temper === 1) for (const s of ['pupL', 'pupR']) this.b[s].scale.setScalar(1.55);
   }
   /** Sicherheitsgurt mit viel zu grosser Schnalle: vom Bügel über die Schulter, quer über die Weste */
   private strap: { up: THREE.Mesh; across: THREE.Mesh; lock: THREE.Object3D } | null = null; private clicked = 0;
   private belt() {
-    if (!MODELS.schnalle) return; const c = new THREE.CatmullRomCurve3([V(-0.23, 0.34, 0.10), V(-0.24, 0.35, -0.12), V(-0.15, 0.22, -0.34), V(0.03, 0.04, -0.45), V(0.22, -0.10, -0.40), V(0.36, -0.16, -0.18)]), g = paint(new THREE.TubeGeometry(c, 22, 0.052, 6, false), 'belt');
+    if (!MODELS.schnalle) return; const c = new THREE.CatmullRomCurve3([V(-0.19, 0.29, 0.10), V(-0.195, 0.30, -0.07), V(-0.14, 0.20, -0.215), V(0.02, 0.04, -0.325), V(0.17, -0.07, -0.285), V(0.275, -0.115, -0.17), V(0.318, -0.13, 0.02)]), g = paint(new THREE.TubeGeometry(c, 26, 0.034, 6, false), 'belt');
     const across = new THREE.Mesh(g, uber()), up = new THREE.Mesh(paint(new THREE.BoxGeometry(0.105, 1, 0.03).translate(0, 0.5, 0) as unknown as THREE.BufferGeometry, 'belt'), uber()), lock = make('schnalle', { fine: true }); for (const m of [across, up]) { m.castShadow = true; m.visible = false; } lock.visible = false; this.b.spine.add(across, up, lock); this.strap = { up, across, lock };
   }
-  private item(n: string, bone: string) { if (!MODELS[n]) return; const o = make(n); o.visible = false; this.items[n] = o; this.b[bone].add(o); }
+  private item(n: string, bone: string) { if (!MODELS[n]) return; const o = make(n); o.visible = false; this.items[n] = o; this.halt[bone === 'handL' ? 'L' : 'R'].add(o); }
   play(n: Emote, force = false) { if (this.emo && !force && this.emo.t < DUR[this.emo.n] * 0.6) return; this.emo = { n, t: 0 }; }
   squash(v: number) { this.sq.v -= v; }
-  /** Hand an einen Punkt im Körperraum führen. Der Arm dehnt sich wie Gummi. */
-  private hand(s: 'L' | 'R', goal: THREE.Vector3, tool?: THREE.Quaternion, short = 0) {
-    const sp = this.b.spine, arm = this.b['arm' + s], h = this.b['hand' + s], r = this.rest['hand' + s], a = this.rest['arm' + s];
-    t0.copy(goal).applyMatrix4(this.root.matrixWorld); sp.worldToLocal(t0).sub(arm.position); const L = clamp(t0.length() - short, 0.1, 0.66); t0.normalize();
-    t1.copy(r).sub(a); t1.normalize(); arm.quaternion.setFromUnitVectors(t1, t0); h.position.copy(t1).multiplyScalar(L);
-    if (tool) { sp.getWorldQuaternion(q0).invert(); this.root.getWorldQuaternion(q1); q0.multiply(q1).multiply(tool); h.quaternion.copy(arm.quaternion).invert().multiply(q0); } else h.quaternion.set(0, 0, 0, 1).slerp(q0.copy(arm.quaternion).invert(), 0.35);
+  /** Hand an einen Punkt im Körperraum führen. Der Arm dehnt sich wie Gummi, der Unterarm nimmt die Länge auf, das Handgelenk die Drehung.
+   *  tool: Lage des Gegenstands. Die Faust legt sich um dessen Achse y, und zwar aus der Richtung des Unterarms. stoff: Gegenstand ohne eigene Lage, er liegt wie am ausgestreckten Arm.
+   *  faust: 1 führt die Faustmitte statt des Handgelenks an den Punkt, mit Gegenstand gilt der Punkt für dessen Halter. dreh: Handfläche um den Unterarm drehen (+ nach innen). */
+  private hand(s: 'L' | 'R', goal: THREE.Vector3, o: { tool?: THREE.Quaternion; stoff?: boolean; faust?: number; dreh?: number } = {}) {
+    const sp = this.b.spine, arm = this.b['arm' + s], h = this.b['hand' + s], sg = s === 'L' ? -1 : 1, ziel = sp.worldToLocal(t0.copy(goal).applyMatrix4(this.root.matrixWorld)).sub(arm.position).clone(), ruhe = V().copy(this.rest['hand' + s]).sub(this.rest['arm' + s]).normalize(), dir = V(), W = new THREE.Quaternion(), lage = new THREE.Quaternion();
+    const ding = !!(o.tool || o.stoff), f = o.faust ?? (ding ? 1 : 0); let L = 0; for (let i = 0; i < (f ? 3 : 1); i++) {
+      dir.copy(ziel); if (i && f) { dir.addScaledVector(t1.copy(PALM[s]).applyQuaternion(lage), -f); if (o.faust === undefined) dir.add(t1.copy(HALT[s]).applyQuaternion(W)); }
+      L = clamp(dir.length(), 0.1, 0.66); dir.normalize(); arm.quaternion.setFromUnitVectors(ruhe, dir); lage.copy(arm.quaternion).multiply(this.restQ['hand' + s]);
+      if (o.tool) W.copy(sp.getWorldQuaternion(q0)).invert().multiply(this.root.getWorldQuaternion(q1)).multiply(o.tool); else if (o.stoff) { q0.setFromUnitVectors(SEITLICH[s], dir); W.copy(q0).multiply(q1.set(0, 0, 0, 1).slerp(q0.clone().invert(), 0.35)); }
+      if (ding) { const y = V(0, 1, 0).applyQuaternion(W), x = V().copy(dir); if (y.dot(t1.set(0, 1, 0).applyQuaternion(lage)) < 0) y.negate(); x.addScaledVector(y, -x.dot(y)); if (x.lengthSq() < 0.09) { x.set(sg, 0, 0).applyQuaternion(lage); x.addScaledVector(y, -x.dot(y)); } x.normalize().multiplyScalar(sg); lage.setFromRotationMatrix(MM.makeBasis(x, y, V().crossVectors(x, y))); }
+      else if (o.dreh) lage.premultiply(q0.setFromAxisAngle(dir, sg * o.dreh));
+    }
+    h.position.copy(ruhe).multiplyScalar(L); this.b['fore' + s].position.copy(h.position); h.quaternion.copy(arm.quaternion).invert().multiply(lage);
+    if (ding) { const H = this.halt[s]; H.quaternion.copy(lage).invert().multiply(W); H.position.copy(PALM[s]).sub(t1.copy(HALT[s]).applyQuaternion(H.quaternion)); }
   }
   /** Alle grossen Werkzeuge an ihren Platz bringen, nach den Armen, im Raum der Figur */
   private stow(dt: number, want: Record<string, Held>, toolQ: THREE.Quaternion | undefined, grip: number) {
     const inv = this.root.matrixWorld.clone().invert(), m = new THREE.Matrix4(), sc = V();
     for (const [n, g] of Object.entries(this.big)) {
       const at = want[n]; if (at !== g.at) { g.at = at; g.t = this.first ? 9 : 0; g.p0.copy(g.p); g.q0.copy(g.q); g.s0 = g.s; } g.t += dt; let s = 1;
-      if (at === 'hand') { this.b.handR.updateWorldMatrix(true, false); g.q.copy(toolQ ?? q1.identity()); g.p.copy(PALM).applyMatrix4(this.b.handR.matrixWorld).applyMatrix4(inv).sub(t1.set(0, grip, 0).applyQuaternion(g.q)); }
+      if (at === 'hand') { this.b.handR.updateWorldMatrix(true, false); g.q.copy(toolQ ?? q1.identity()); g.p.copy(PALM.R).applyMatrix4(this.b.handR.matrixWorld).applyMatrix4(inv).sub(t1.set(0, grip, 0).applyQuaternion(g.q)); }
       else if (at === 'board') { g.q.setFromEuler(e0.set(Math.PI / 2, 0, -Math.PI / 2, 'XYZ')).premultiply(q1.setFromAxisAngle(Z, -0.16)); g.p.set(-0.68, 0.2, 0.0); }
       else { this.b.spine.updateWorldMatrix(true, false); m.multiplyMatrices(inv, this.b.spine.matrixWorld); m.decompose(t0, q0, sc); g.q.copy(q0).multiply(g.backQ); g.p.copy(g.back).applyMatrix4(m).sub(t1.set(0, g.mid, 0).applyQuaternion(g.q)); if (at === 'away') s = 0.001; }
       const k = Math.min(1, g.t / SWAP), e = k * k * (3 - 2 * k); g.s = s; if (e < 1) { const p = t2.copy(g.p0).lerp(g.p, e); p.x += Math.sin(e * Math.PI) * 0.16; p.y += Math.sin(e * Math.PI) * 0.14; g.o.position.copy(p); g.o.quaternion.slerpQuaternions(g.q0, g.q, e); g.s = lerp(g.s0, s, e); g.p.copy(p); g.q.copy(g.o.quaternion); } else { g.o.position.copy(g.p); g.o.quaternion.copy(g.q); }
@@ -122,7 +140,7 @@ export class Beaver {
     // Armhaltung je Temperament: stramm, flatternd, schlenkernd, besorgt vor der Brust
     if (s.mode === 'foot') { const T0 = this.temper; if (T0 === 0) { hl.set(-0.43, 0.33, 0.02 + S * 0.1 * amp); hr.set(0.43, 0.33, 0.02 - S * 0.1 * amp); } else if (T0 === 1) { const f = Math.sin(T * 13) * 0.05 * (0.3 + amp); hl.set(-0.47, 0.50 + f, -0.14 + S * 0.12 * amp); hr.set(0.47, 0.50 - f, -0.14 - S * 0.12 * amp); } else if (T0 === 2) { hl.set(-0.48, 0.31 + Math.abs(S) * 0.03, S * 0.2 * amp); hr.set(0.48, 0.31 + Math.abs(S) * 0.03, -S * 0.2 * amp); } else { hl.set(-0.22, 0.47 + S * 0.03 * amp, -0.36); hr.set(0.22, 0.47 - S * 0.03 * amp, -0.36); } }
     if (!s.ground && !seat) { hl.set(-0.5, 0.86, -0.02); hr.set(0.5, 0.86, -0.02); }
-    let lid = [0.1, 0, 0.5, 0.18][this.temper], browY = 0, browR = 0, lookX = 0, lookY = 0, dizzy = 0;
+    let lid = [0.26, 0, 0.46, 0.22][this.temper], browY = 0, browR = 0, lookX = 0, lookY = 0, dizzy = 0;
     const mood = s.mood ?? 0; browR += mood < 0 ? 0.35 * -mood : 0; browY += mood > 0 ? 0.03 * mood : -0.012 * -mood;
     // Werkzeug
     const use = s.use ?? 0, work = s.mode === 'foot' && !em; const tool = s.tool;
@@ -189,13 +207,13 @@ export class Beaver {
     w = E('mirror', 0.2); if (w && drive) { hr.lerp(t2.set(0.30, 0.92 + smooth(0.5, 0.9, et) * 0.08, -0.52), w); b.head.rotation.y = -0.45 * w; b.head.rotation.x += 0.16 * w; lookY = 0.6; if (et > 1) lid = 0.5; }
     w = E('shrug', 0.2); if (w) { hl.lerp(t2.set(-0.52, 0.62, -0.12), w); hr.lerp(t2.set(0.52, 0.62, -0.12), w); b.head.rotation.z = 0.25 * w; lid = 0.4; browY += 0.03; }
     w = E('salute', 0.12); if (w) { hr.lerp(t2.set(0.2, 1.02, -0.22), w); lid = 0.4; }
-    w = E('sip', 0.25, 0.4); if (w && !seat) { this.show('tasse', true); const u = smooth(0.4, 0.8, et) * (1 - smooth(1.4, 1.7, et)); hr.lerp(t2.set(0.20 - u * 0.07, 0.52 + u * 0.27, -0.42 - u * 0.05), w); toolQ = Q(-u * 0.75, 0.3, 0); this.aim('tasse', 0, 0, 0, 0.09, -0.02, -0.05); b.head.rotation.x += u * 0.28; lid = lerp(lid, 1, u); browY += 0.02 * u; }
+    w = E('sip', 0.25, 0.4); if (w && !seat) { this.show('tasse', true); const u = smooth(0.4, 0.8, et) * (1 - smooth(1.4, 1.7, et)); hr.lerp(t2.set(0.20 - u * 0.21, 0.52 + u * 0.27, -0.42 + u * 0.02), w); toolQ = Q(u * 0.6, 0.3, 0); this.aim('tasse', 0, 0, 0, 0.09, -0.02, -0.05); b.head.rotation.x += u * 0.28; lid = lerp(lid, 1, u); browY += 0.02 * u; }
     w = E('tape', 0.2, 0.3); if (w && !seat) { b.spine.rotation.y += 0.85 * w; b.head.rotation.y = 0.75 * w; hr.lerp(t2.set(0.34, 0.44 + Math.abs(Math.sin(et * 11)) * 0.1, 0.34), w); lookX = 1; browR = 0.35 * w; lid = 0.2; }
-    w = E('inspect', 0.2, 0.3); if (w && !seat) { this.show('klemmbrett', true); hl.lerp(t2.set(-0.18, 0.56, -0.44), w); toolQL = Q(0.45, Math.PI, 0); this.aim('klemmbrett', 0, 0, 0, 0.02, 0.05, 0.02); hr.lerp(t2.set(0.10 + Math.sin(et * 15) * 0.05, 0.64 - (et % 0.8) * 0.06, -0.50), w); b.head.rotation.x -= 0.22 * w; const n = Math.max(0, Math.sin(et * 5)); b.head.rotation.x += n * 0.12; lid = 0.42; browR = 0.22; }
+    w = E('inspect', 0.2, 0.3); if (w && !seat) { this.show('klemmbrett', true); hl.lerp(t2.set(-0.18, 0.56, -0.44), w); toolQL = Q(0.45, Math.PI, 0); this.aim('klemmbrett', 0, 0, 0, -0.235, 0.03, -0.02); hr.lerp(t2.set(0.10 + Math.sin(et * 15) * 0.05, 0.64 - (et % 0.8) * 0.06, -0.50), w); b.head.rotation.x -= 0.22 * w; const n = Math.max(0, Math.sin(et * 5)); b.head.rotation.x += n * 0.12; lid = 0.42; browR = 0.22; }
     // Anschnallen: beide Pfoten ziehen die Schnalle vom Bügel über den Kopf, Klick, zweimal prüfend zerren, nicken
     w = E('buckle', 0.12, 0.35); if (w && (drive || ride)) { const k = smooth(0.42, 0.72, et), z = et > 0.85 && et < 1.4 ? Math.abs(Math.sin((et - 0.85) * 11.4)) : 0; t2.set(-0.11, lerp(1.18, 0.50, k) + z * 0.05, lerp(-0.02, -0.52, Math.sin(k * Math.PI * 0.5)) - z * 0.07); if (et < 1.45) { hl.lerp(t2, w); hr.lerp(t2.setX(0.13), w); } else hr.lerp(t2.set(0.30, 0.98 + Math.abs(Math.sin((et - 1.45) * 14)) * 0.07, -0.05), w); b.head.rotation.x += (0.30 * (1 - k) - 0.24 * k * (1 - smooth(1.35, 1.5, et))) * w; lid = lerp(lid, 0.45, w); browR = 0.3 * w; }
     // Prüfer: hakt mit dem Rücken zum Schaden ab, dreht den Kopf, hakt noch einmal ab
-    w = E('haken', 0.15, 0.35); if (w && !seat) { this.show('klemmbrett', true); const turn = smooth(1.7, 2.1, et) * (1 - smooth(2.9, 3.2, et)), tick = (a: number) => Math.sin(clamp((et - a) / 0.32, 0, 1) * Math.PI); hl.lerp(t2.set(-0.18, 0.56, -0.44), w); toolQL = Q(0.45, Math.PI, 0); this.aim('klemmbrett', 0, 0, 0, 0.02, 0.05, 0.02); const h = Math.max(tick(0.75), tick(3.3)); hr.lerp(t2.set(0.06 + h * 0.16, 0.60 + h * 0.16 + Math.sin(et * 15) * 0.012, -0.50), w); b.head.rotation.x -= 0.22 * w * (1 - turn); b.head.rotation.y = 1.25 * turn; b.spine.rotation.y += 0.35 * turn; lookX = -turn; lid = lerp(0.42, -0.1, turn); browY += 0.035 * turn; browR = 0.24 * (1 - turn); }
+    w = E('haken', 0.15, 0.35); if (w && !seat) { this.show('klemmbrett', true); const turn = smooth(1.7, 2.1, et) * (1 - smooth(2.9, 3.2, et)), tick = (a: number) => Math.sin(clamp((et - a) / 0.32, 0, 1) * Math.PI); hl.lerp(t2.set(-0.18, 0.56, -0.44), w); toolQL = Q(0.45, Math.PI, 0); this.aim('klemmbrett', 0, 0, 0, -0.235, 0.03, -0.02); const h = Math.max(tick(0.75), tick(3.3)); hr.lerp(t2.set(0.06 + h * 0.16, 0.60 + h * 0.16 + Math.sin(et * 15) * 0.012, -0.50), w); b.head.rotation.x -= 0.22 * w * (1 - turn); b.head.rotation.y = 1.25 * turn; b.spine.rotation.y += 0.35 * turn; lookX = -turn; lid = lerp(0.42, -0.1, turn); browY += 0.035 * turn; browR = 0.24 * (1 - turn); }
     w = E('hop', 0.05); if (w) { lid = -0.1; browY += 0.03; }
     w = E('calm', 0.1); if (w) lid = 0.62;
     // Prokurist steht zu aufrecht, Klatscher federt
@@ -208,7 +226,15 @@ export class Beaver {
     if (this.first) { M.L.copy(hl); M.R.copy(hr); } M.L.lerp(hl, kh); M.R.lerp(hr, kh); hl.copy(M.L); hr.copy(M.R);
     this.root.rotation.set(rx, ryaw, rz); if (s.q) { q0.setFromEuler(e0.set(rx, ryaw - s.yaw, rz, 'YXZ')); this.root.quaternion.copy(s.q).multiply(q0); }
     this.root.updateMatrixWorld(true);
-    this.hand('R', hr, toolQ); if (both > 0.02 && toolQ) { this.b.handR.updateWorldMatrix(true, false); t2.copy(PALM).applyMatrix4(this.b.handR.matrixWorld); this.root.worldToLocal(t2); const on = V(0, 0.5, 0).applyQuaternion(toolQ).add(t2); hl.lerp(on, both); this.hand('L', hl, undefined, 0.075 * both); } else this.hand('L', hl, toolQL);
+    const I = this.items, an = (...n: string[]) => n.some((k) => I[k]?.visible), lose = em && ['cheer', 'shock', 'clap', 'nervous', 'shrug', 'salute', 'hop'].includes(em.n) ? 0.05 : -1, greif = !!s.board || (work && !!s.gnaw && use > 0) || (hang && this.fly < 0.6);
+    const stoffR = an('tasse', 'stempel') || !!s.board, dreh = em && (em.n === 'clap' || em.n === 'nervous') ? 1.25 : em && (em.n === 'shock' || em.n === 'nose') ? 0.7 : 0;
+    this.hand('R', hr, { tool: toolQ, stoff: stoffR, dreh });
+    if (both > 0.02 && toolQ) { this.b.handR.updateWorldMatrix(true, false); t2.copy(PALM.R).applyMatrix4(this.b.handR.matrixWorld); this.root.worldToLocal(t2); hl.lerp(V(0, 0.5, 0).applyQuaternion(toolQ).add(t2), both); this.hand('L', hl, { tool: both > 0.5 ? toolQ : undefined, faust: both }); } else this.hand('L', hl, { tool: toolQL, stoff: !!s.board, dreh });
+    // Finger: greifen, was gehalten wird, sonst die Handhaltung des Temperaments
+    for (const f of ['L', 'R'] as const) {
+      const halt = f === 'R' ? !!toolQ || stoffR || drive || greif || an('plan') : both > 0.5 || !!toolQL || drive || greif, ziel = halt ? 1 : lose >= 0 ? lose : FINGER[this.temper] + (seat ? 0.2 : 0), c = (this.faust[f] = this.first ? ziel : lerp(this.faust[f], ziel, 1 - Math.exp(-dt * 16))), sg = f === 'L' ? -1 : 1;
+      b['grip' + f].rotation.y = sg * c * 1.30; b['tip' + f].rotation.y = sg * c * 1.45; b['thumb' + f].rotation.set(-c * 0.75, sg * c * 0.35, 0);
+    }
     if (hang) { // Zähne (gestreckt) oder Pfoten bleiben am Griff
       const side = s.side ?? -1, out = clamp((gx * side - 0.14) / 0.5, 0, 1); this.fly = out; this.root.updateMatrixWorld(true); b.teeth.getWorldPosition(t2); t2.y -= 0; t2.sub(s.p); // s.p ist hier der Griff
       this.root.position.sub(t2.multiplyScalar(out)); if (out < 1) { const g = t1.set(0, -1.36, 0.12).applyQuaternion(s.q ?? this.root.quaternion).multiplyScalar(1 - out); this.root.position.add(g); }
@@ -217,12 +243,12 @@ export class Beaver {
     this.stow(dt, held, toolQ, grip);
     if (this.strap) { // Gurtband spannt sich vom Bügel bis zur Schnalle, danach bis zur Schulter
       const st = this.strap, on = drive || ride, et2 = em && em.n === 'buckle' ? em.t : 9; this.clicked = on ? this.clicked || et2 < 9 ? (et2 > 0.72 ? 1 : 0.5) : 1 : 0; const pull = this.clicked === 0.5, vis = this.clicked > 0; st.up.visible = st.lock.visible = vis; st.across.visible = vis && !pull;
-      if (vis) { const k = pull ? smooth(0.42, 0.72, et2) : 1, z = et2 > 0.85 && et2 < 1.4 ? Math.abs(Math.sin((et2 - 0.85) * 11.4)) : 0, big = 1 + 0.5 * (1 - k); b.spine.updateWorldMatrix(true, false); t2.set(0.0, lerp(0.86, 0.09, k) + z * 0.04, lerp(0.02, -0.50, Math.sin(k * Math.PI * 0.5)) - z * 0.05); st.lock.position.copy(t2); st.lock.scale.setScalar(big * smooth(0, 0.12, et2)); st.lock.rotation.set(lerp(0.5, -0.1, k), 0, -0.22);
-        const from = b.spine.worldToLocal(this.root.localToWorld(t1.set(-0.26, 0.74, 0.40))), to = pull ? t2 : t0.set(-0.235, 0.36, 0.06), d = t3.copy(to).sub(from); st.up.position.copy(from); st.up.scale.set(1, d.length(), 1); st.up.quaternion.setFromUnitVectors(Y, d.normalize()); if (et2 > 0.72 && et2 - dt <= 0.72) this.squash(1.4); }
+      if (vis) { const k = pull ? smooth(0.42, 0.72, et2) : 1, z = et2 > 0.85 && et2 < 1.4 ? Math.abs(Math.sin((et2 - 0.85) * 11.4)) : 0, big = 1 + 0.5 * (1 - k); b.spine.updateWorldMatrix(true, false); t2.set(0.0, lerp(0.86, 0.09, k) + z * 0.04, lerp(0.02, -0.385, Math.sin(k * Math.PI * 0.5)) - z * 0.05); st.lock.position.copy(t2); st.lock.scale.setScalar(big * smooth(0, 0.12, et2)); st.lock.rotation.set(lerp(0.5, -0.1, k), 0, -0.22);
+        const from = b.spine.worldToLocal(this.root.localToWorld(t1.set(-0.26, 0.74, 0.40))), to = pull ? t2 : t0.set(-0.203, 0.31, 0.06), d = t3.copy(to).sub(from); st.up.position.copy(from); st.up.scale.set(1, d.length(), 1); st.up.quaternion.setFromUnitVectors(Y, d.normalize()); if (et2 > 0.72 && et2 - dt <= 0.72) this.squash(1.4); }
     }
     // Schwanz als Pendel im Raum
     b.tail1.rotation.set(0, 0, 0); b.tail2.rotation.set(0, 0, 0); b.hips.updateMatrixWorld(true);
-    const base = b.tail1.getWorldPosition(t0), want = (hang ? t1.set(-(s.side ?? -1) * 0.5 * (1 - this.fly), -0.12 - this.fly * 0.2, 0.30 + this.fly * 0.34) : drive || ride ? t1.set(0, -0.30, 0.16) : t1.set(0, 0.44, 0.44)).applyMatrix4(b.tail1.matrixWorld);
+    const base = b.tail1.getWorldPosition(t0), want = (hang ? t1.set(-(s.side ?? -1) * 0.5 * (1 - this.fly), -0.12 - this.fly * 0.2, 0.30 + this.fly * 0.34) : drive || ride ? t1.set(0, -0.30, 0.16) : t1.set(0, 0.10, 0.60)).applyMatrix4(b.tail1.matrixWorld);
     const wag = this.idle > 2.5 ? Math.sin(T * 2.4) * 0.09 : 0; want.x += Math.cos(s.yaw) * wag; want.z -= Math.sin(s.yaw) * wag;
     if (this.first || this.tip.distanceTo(want) > 2.2) { this.tip.copy(want); this.tipV.copy(s.v); }
     for (let i = 0; i < 2; i++) { const h = dt / 2; t2.copy(want).sub(this.tip).multiplyScalar(190).addScaledVector(this.tipV, -9.5).addScaledVector(s.v, 9.5 * (seat ? 1 : 0.55)); this.tipV.addScaledVector(t2, h); this.tip.addScaledVector(this.tipV, h); }
@@ -236,7 +262,7 @@ export class Beaver {
     this.blink -= dt; if (this.blink < 0) this.blink = 1.6 + Math.random() * 3.6; const bl = this.blink < 0.13 ? Math.sin((this.blink / 0.13) * Math.PI) : 0;
     if (s.look && !em) { b.head.updateMatrixWorld(true); const l = b.head.worldToLocal(t2.copy(s.look)); const yy = Math.atan2(-l.x, -l.z), pp = Math.atan2(l.y - 0.25, Math.hypot(l.x, l.z)); if (Math.abs(yy) < 2.1) { const g = clamp(yy, -0.75, 0.75); b.head.rotation.y += g * 0.6; b.head.rotation.x += clamp(pp, -0.5, 0.5) * 0.5; lookX = clamp(-yy, -1, 1); lookY = clamp(pp * 1.4, -1, 1); } }
     else if (Math.abs(lookX) < 0.01) { lookX = Math.sin(T * 0.7) > 0.6 ? 0.5 : Math.sin(T * 0.53) < -0.7 ? -0.5 : 0; }
-    for (const f of ['L', 'R']) { const sg = f === 'L' ? -1 : 1, pu = b['pup' + f], [up, x, y, z] = BONES['pup' + f]; pu.position.set(x - R[up].x + lookX * 0.045 + dizzy, y - R[up].y + lookY * 0.05, z - R[up].z + (Math.abs(lookX) + Math.abs(lookY)) * 0.012); const l = clamp(Math.max(lid, bl), -0.2, 1); pu.scale.setScalar((this.temper === 1 ? 1.55 : 1) * (lid < 0 ? 1 + Math.max(lid, -0.2) * 2.1 : em && (em.n === 'cheer' || em.n === 'clap') ? 1.14 : 1)); b['lid' + f].rotation.set(-l * 1.35 + 0.42, 0, 0); const br = b['brow' + f], o = BONES['brow' + f]; br.position.set(o[1] - R[up].x, o[2] - R[up].y + browY - l * 0.022, o[3] - R[up].z); br.rotation.set(0, 0, sg * browR - sg * (browY > 0.02 ? 0.16 : 0)); }
+    for (const f of ['L', 'R']) { const sg = f === 'L' ? -1 : 1, pu = b['pup' + f], up = 'head'; pu.rotation.set(0.10 + clamp(lookY, -1, 1) * 0.36, -lookX * 0.44 - dizzy * 9, 0); const l = clamp(Math.max(lid, bl), -0.2, 1), k = lid < 0 ? 1 + Math.max(lid, -0.2) * 2.1 : em && (em.n === 'cheer' || em.n === 'clap') ? 1.14 : 1; pu.scale.set(k, k, k * k); pu.position.copy(R['pup' + f]).sub(R.head).add(t2.set(0, 0, -AUGEN[this.temper][3] * (1 - k * k)).applyEuler(pu.rotation)); /* die Pupille wächst auf dem Augapfel, nicht durch ihn hindurch */ b['lid' + f].rotation.set(1.28 - l * 2.02, 0, 0); const br = b['brow' + f], o = BONES['brow' + f]; br.position.set(o[1] - R[up].x, o[2] - R[up].y + clamp(browY, -0.03, 0.045) * (browY > 0 ? 0.3 : 0.8) - Math.max(l, 0) * 0.014, o[3] - R[up].z); br.rotation.set(0, 0, sg * browR - sg * (browY > 0.02 ? 0.16 : 0)); }
     this.first = false;
   }
 }
