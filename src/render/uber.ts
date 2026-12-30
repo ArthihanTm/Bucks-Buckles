@@ -124,7 +124,7 @@ float weg(float px, float a, float b){ return 1. - smoothstep(a, b, px); }
 void surf(int i, vec3 q, out vec3 col, out float ro, out float me, out vec3 bmp, out float gl){
  vec4 a = texelFetch(uMat, ivec2(i,0),0), b = texelFetch(uMat, ivec2(i,1),0), k = texelFetch(uMat, ivec2(i,2),0), e = texelFetch(uMat, ivec2(i,3),0), x = texelFetch(uMat, ivec2(i,4),0), y = texelFetch(uMat, ivec2(i,5),0);
  vec3 c3 = texelFetch(uMat, ivec2(i,6),0).rgb; int kd = int(y.z + .5); ro = a.a; me = b.a; bmp = e.yzw; gl = x.x; float we = gW.x, to = gW.y, cv = max(we, 0.), ho = max(-we, 0.);
- float kante = cv; if (gCu > 5. && gPx < .06) kante = max(kante, smoothstep(9., 26., gCu) * weg(gPx, .02, .06) * (kd == 2 || kd == 13 ? .55 : 1.));
+ float kante = cv; if (gCu > 5. && gPx < .06 && kd != 8) kante = max(kante, smoothstep(9., 26., gCu) * weg(gPx, .02, .06) * (kd == 2 || kd == 13 ? .55 : 1.));
  if (kd < 0) {
 #if !defined(TERRAIN) && !defined(COIN) && !defined(BODEN)
  } else if (kd == 1) { // Holz: Jahrringe um eine Achse nahe der Faser. Jedes Brett sitzt woanders im Stamm, darum läuft die Maserung überall anders und das Stirnholz zeigt Bögen.

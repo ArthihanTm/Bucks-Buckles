@@ -143,13 +143,18 @@ def krone(blobs, m, n, gr=.17, kern=360, seed=0, flach=.86, streu=.55, hoehe=Non
         V = np.stack([b - t * g * .30, b + t * g * .35 - w * g * .46 + u * g * .10, b + t * g * 1.05 - u * g * .16, b + t * g * .35 + w * g * .46 + u * g * .10], 1)
         Nn = np.stack([N, N - w * .4, N + t * .4, N + w * .4], 1).reshape(-1, 3)
         T = np.concatenate([np.arange(q)[:, None] * 4 + (0, 3, 2), np.arange(q)[:, None] * 4 + (0, 2, 1)])
-    else:   # rundliches Blatt mit Spitze: sechs Punkte, am Nerv geknickt
-        V = np.stack([b - t * g * .32, b + t * g * .02 - w * g * .42 + u * g * .09, b + t * g * .58 - w * g * .40 + u * g * .03, b + t * g * 1.08 - u * g * .20, b + t * g * .58 + w * g * .40 + u * g * .03, b + t * g * .02 + w * g * .42 + u * g * .09], 1)
-        Nn = np.stack([N * .85 + u * .3, N * .85 + u * .3 - w * .45, N * .85 + u * .2 - w * .38, N * .85 + t * .4, N * .85 + u * .2 + w * .38, N * .85 + u * .3 + w * .45], 1).reshape(-1, 3)
-        T = np.concatenate([np.arange(q)[:, None] * 6 + x for x in ((0, 3, 2), (0, 2, 1), (0, 5, 4), (0, 4, 3))])
+    else:   # eiförmiges Blatt mit Träufelspitze: acht Punkte, am Nerv geknickt, Rand leicht gewellt
+        rand = [(-.14, .27, .05), (.24, .47, .11), (.70, .33, .04)]
+        L = [b + t * g * a - w * g * c + u * g * e for a, c, e in rand]
+        E = [b + t * g * (a + .05) + w * g * c + u * g * (e + .03) for a, c, e in rand[::-1]]
+        V = np.stack([b - t * g * .34, *L, b + t * g * 1.12 - u * g * .22, *E], 1)
+        nl = [N * .85 + u * .3 - w * k for k in (.30, .46, .36)]
+        nr = [N * .85 + u * .3 + w * k for k in (.36, .46, .30)]
+        Nn = np.stack([N * .85 + u * .3, *nl, N * .85 + t * .4, *nr], 1).reshape(-1, 3)
+        T = np.concatenate([np.arange(q)[:, None] * 8 + x for x in ((0, 4, 3), (0, 3, 2), (0, 2, 1), (0, 7, 6), (0, 6, 5), (0, 5, 4))])
     Nn /= np.linalg.norm(Nn, axis=1)[:, None]
     kk = np.clip(.22 + .42 * licht(P) + .20 * np.clip(N[:, 2], -.6, 1) + R.normal(0, .12, q), .02, 1)
-    K = (np.stack([kk - .16, kk, kk + .14, kk], 1) if fernf else np.stack([kk - .20, kk - .04, kk + .06, kk + .18, kk + .06, kk - .04], 1)).reshape(-1)
+    K = (np.stack([kk - .16, kk, kk + .14, kk], 1) if fernf else np.stack([kk - .20, kk - .08, kk + .02, kk + .10, kk + .20, kk + .10, kk + .02, kk - .08], 1)).reshape(-1)
     teil(V.reshape(-1, 3), Nn, T, m, K=np.clip(K, 0, 1))
     return s
 

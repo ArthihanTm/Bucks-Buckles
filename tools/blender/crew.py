@@ -90,9 +90,12 @@ def biberdollar(name):
     perl = S(lambda P: np.sqrt((np.hypot(P[:, 0], P[:, 1]) - R * .665) ** 2 + ((np.mod(np.arctan2(P[:, 1], P[:, 0]) / 6.283185 * 40 + .5, 1) - .5) * 6.283185 * R * .665 / 40) ** 2 + (P[:, 2] - z) ** 2).astype(F) - F(.0068), (-R, -R, z - .01), (R, R, z + .01))
     m = m.u(kopf, .004).u(perl, .002).u(kopf.rot(0, math.pi, 0), .004).u(perl.rot(0, math.pi, 0), .002)
     plastik(m, "gold", .0036, 5200, ton=.5, ab=.0065, glatt=.0022)
+    # Vertiefung und Abrieb folgen der Prägung selbst: Grund bernstein, Relief nach oben heller, Rand und Stege blank
     d0 = CUR[-1]
-    inn = (np.hypot(d0["V"][:, 0], d0["V"][:, 1]) < R * .735) & (np.abs(d0["V"][:, 2]) < d * .72)
-    d0["W"] = np.where(inn, np.minimum(d0["W"], .30), d0["W"])
+    r, h = np.hypot(d0["V"][:, 0], d0["V"][:, 1]), np.abs(d0["V"][:, 2])
+    relief = .20 + .50 * np.clip((h - d * .70) / (d * .30), 0, 1)
+    kranz = .36 + .16 * np.clip((r - (R - .0125)) / .0125, 0, 1) + .20 * np.clip((h - d * .62) / (d * .38), 0, 1)
+    d0["W"] = np.where(r < R * .735, relief, kranz).astype(F)
     A.part()
     return ao(A, .10, ground=False)
 
