@@ -62,7 +62,9 @@ Ein Lauf: Vorbereiten, Probemünze, Überfall, freiwilliger zweiter Tresor, Bela
 
 ## Evidence on Hand
 
-Es gibt noch keine Spielversion, keine Messwerte, keine Spielerstimmen und keine Assets. Recherchebelege stehen in `design/RESEARCH.md`. Wirkung des Humors, Bildraten und Balancing sind bis zum Test unbestätigt.
+Beide Karten sind solo und im Koop spielbar. Szenen, Clips, Messwerte und offene Punkte stehen in `README.md`, bestätigte Gestaltungsentscheide in `DESIGN.md`, Recherchebelege in `design/RESEARCH.md`. Alle Modelle und Geräusche sind eigene.
+
+Unbestätigt sind die Wirkung des Humors, das Fahrgefühl und der Schwierigkeitsgrad bei Menschen, Bildraten auf echten Grafikkarten und Koop über das Internet. Es gibt keine Spielerstimmen, und es werden keine erfunden.
 
 ## Product Principles
 

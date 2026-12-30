@@ -152,7 +152,7 @@ export class Game {
     if (this.revehicle && !this.ui.open) { this.revehicle = false; this.goHome(null); }
     const q = v.truck.q, upY = 1 - 2 * (q[0] * q[0] + q[2] * q[2]); this.stuck = v.phase === 'drive' && Math.abs(v.truck.speed) < 1.2 && v.pt > 3 && (upY < 0.55 || c.is('vor') || c.is('zurueck') || this.stuck > 1.6) ? this.stuck + dt : 0;
     this.stage.frame(v, this.s.paused ? Math.min(dt, 0.05) * 0.4 : dt, this.view()); const pr = v.phase === 'drive' ? (seat === 0 && this.stuck > 1.6 ? { id: 'upright', text: 'Aufrichten, Ladung bleibt wie sie ist' } : null) : (me?.prompt ?? null);
-    this.hud.update(v, this.s.me, this.hint(v), this.stage, c, dt, { title: this.title && !this.ui.open, place: this.place && !this.ui.open, busy: !!this.ui.open, home: v.phase === 'home' && seat < 0 ? { balance: this.career.balance } : undefined, online: this.s.online, prompt: pr }); this.touch.update(v, this.s.me, !!this.ui.open); this.hud.on('menuk', !this.ui.open && v.phase !== 'end');
+    this.hud.update(v, this.s.me, this.hint(v), this.stage, c, dt, { title: this.title && !this.ui.open, place: this.place && !this.ui.open, busy: !!this.ui.open, home: v.phase === 'home' && seat < 0 ? { balance: this.career.balance } : undefined, online: this.s.online, room: this.net?.code, prompt: pr }); this.touch.update(v, this.s.me, !!this.ui.open); this.hud.on('menuk', !this.ui.open && v.phase !== 'end');
     this.pace(real * 1000); this.stage.draw(); const cam = this.stage.rig.cam, d = this.stage.rig.look.clone().sub(cam.position); this.audio.frame(v, dt, cam.position.toArray(), Math.atan2(-d.x, -d.z), c.is('vor') ? 1 : 0, this.s.paused); this.saveT -= dt; this.save(); this.end(v, dt);
   }
   private end(v: View, dt: number) {

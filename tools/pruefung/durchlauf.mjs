@@ -1,9 +1,9 @@
 // Spielt die ganze erste Karte über Tastaturereignisse. node tools/pruefung/durchlauf.mjs [bilderordner]
 import { createRequire } from 'node:module'; import { readFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
-const { chromium } = createRequire(import.meta.url)('playwright'), here = dirname(fileURLToPath(import.meta.url)), out = process.argv[2] ?? '.', url = process.env.URL ?? 'http://localhost:5173/';
+const { chromium } = createRequire(import.meta.url)('playwright'), here = dirname(fileURLToPath(import.meta.url)), out = process.argv[2] ?? '', url = process.env.URL ?? 'http://localhost:5173/';
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await (await b.newContext({ viewport: { width: 960, height: 540 } })).newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
 await p.goto(url + '?q=0'); await p.waitForFunction(() => document.documentElement.dataset.bereit === '1', null, { timeout: 60000 }); await p.evaluate(readFileSync(join(here, 'bot.js'), 'utf8'));
-const shot = async (n) => { await p.evaluate(() => Bot.paint()); await p.screenshot({ path: join(out, `lauf_${n}.png`) }); }, say = (k, x) => console.log(k.padEnd(28), JSON.stringify(x));
+const shot = async (n) => { await p.evaluate(() => Bot.paint()); if (out) await p.screenshot({ path: join(out, `lauf_${n}.png`) }); }, say = (k, x) => console.log(k.padEnd(28), JSON.stringify(x));
 const R = async (n, f, a) => { const r = await p.evaluate(f, a); say(n, r); return r; };
 await shot('1_beginn');
 await R('Erste Probe (offene Kurve)', () => { const B = Bot; B.tap('KeyT'); B.until(() => B.log.some((e) => e.k === 'coinmiss'), 14); return { sekunden: +B.t.toFixed(1), ereignisse: [...new Set(B.log.map((e) => e.k))], naechster: B.target()?.text }; });

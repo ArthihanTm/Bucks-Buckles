@@ -6,7 +6,7 @@
 
 Gewählte Ansicht: [design/concepts/d-soft-criminals.jpg](design/concepts/d-soft-criminals.jpg). Sie ist ein Konzept, kein Spielbild. Verworfene Vorschläge: [design/VORSCHLAEGE.md](design/VORSCHLAEGE.md). Belege: [design/RESEARCH.md](design/RESEARCH.md).
 
-Kennzeichnung: **fest** gilt ohne Rückfrage, *vorläufig* wird beim Spielen geprüft und hier nachgeführt.
+Kennzeichnung: **fest** gilt ohne Rückfrage. Was beim Spielen dazukam, steht mit Grund und Beleg unter *Bestätigte Änderungen*. Spielbilder: [README.md](README.md#bilder-aus-dem-spiel).
 
 ## In einem Satz
 
@@ -67,7 +67,7 @@ Goofy Stylized 3D Cartoon in der Richtung von RV There Yet?, Moon Sweepers und F
 - **Rusty Pickup:** türkiser Lack, cremefarbene Kante, Rostflecken, offener Überrollbügel statt Dach, damit der ruhige Fahrer mit seiner Teetasse sichtbar bleibt. Linke Bordwand ausgebeult. Haltegriff links am Bügel.
 - **Delivery Van:** Cremeweiss mit rotem Band, hoch und schmal wie ein Brotlaib, offenes Heck, damit die Ladung sichtbar bleibt.
 - **Streife:** dunkelblau und weiss, sehr kurz, mit einer Dienstmütze von halber Wagengrösse auf dem Dach.
-- Räder schauen unter Last breitbeinig nach aussen. Aufbau darf bis 14° wanken und 9° nicken *(vorläufig)*. Lenkrichtung, Radkontakt und Aufprallstelle werden nie übertrieben.
+- Räder schauen unter Last breitbeinig nach aussen. Aufbau darf bis 14° wanken und 9° nicken. Lenkrichtung, Radkontakt und Aufprallstelle werden nie übertrieben.
 - Beim Anschnallen rastet eine sichtbare Schnalle ein. Verzurrtes Geld liegt im Sack rechts, loses Geld als Schüttung.
 
 ## Farben (fest)
@@ -95,7 +95,7 @@ Warnung nie nur über Farbe: Gefahr hat zusätzlich Streifen, Bewegung oder Form
 - Jedes Material hat eine leise Farbvariation und eine feine Struktur: Fell samtig, Lack mit Rostinseln, Holz mit Längsmaserung, Fels mit Bänken. Keine einfarbige Standardfläche.
 - Nur Gold und Stahl spiegeln deutlich.
 
-## Kamera (Werte vorläufig)
+## Kamera
 
 | | Zu Fuss | Fahrt |
 |---|---|---|
@@ -104,7 +104,11 @@ Warnung nie nur über Farbe: Gefahr hat zusätzlich Streifen, Bewegung oder Form
 | Sichtfeld vertikal | 50° | 42° bis 48° |
 | Vorausschau | keine | bis 4 m in Kurvenrichtung |
 
-Horizont bleibt gerade, auch wenn das Fahrzeug wankt. Kein Schnitt beim Unfall. Beim Einsteigen gleitet die Kamera in 1,2 s um das stehende Fahrzeug. Der nächste Pfosten und der Kurvenausgang liegen beim Einlenken im oberen Bilddrittel. Im Hochformat rückt die Kamera zurück, statt die Seiten abzuschneiden.
+Die Werte gelten nach den Fahrten auf beiden Karten. Offen bleibt, wie sie sich für Menschen anfühlen.
+
+Horizont bleibt gerade, auch wenn das Fahrzeug wankt. Kein Schnitt beim Unfall. Beim Einsteigen gleitet die Kamera in 1,2 s um das stehende Fahrzeug. Der nächste Pfosten und der Kurvenausgang liegen beim Einlenken im oberen Bilddrittel. Im Hochformat rückt die Kamera zurück, statt die Seiten abzuschneiden. Was zwischen Linse und Wagen gerät, wird durchsichtig gerastert.
+
+Am Ziel sucht die Kamera vom Haltepunkt aus eine Seite, auf der weder Pfosten noch Baum noch Streife die Beute verdeckt. Im Querformat rückt sie zur Seite, im Hochformat nach oben, damit die Abrechnung neben oder unter dem Wagen steht.
 
 ## Spielanzeige (fest)
 
@@ -113,6 +117,10 @@ Horizont bleibt gerade, auch wenn das Fahrzeug wankt. Kein Schnitt beim Unfall. 
 - **Hierarchie auf der Fahrt:** Richtungspfeil oben, Tempo unten links, Beute unten rechts. Mehr nicht. Gefahr (Streife nah, Bordkante) erscheint dort, wo sie herkommt.
 - **Drei Geldzustände:** an Bord = Münze, geschützt = Schnalle, ausgezahlt = Tresor. Ein Zustand hat immer dasselbe Symbol.
 - **Zu Fuss** steht nur der nächste sinnvolle Handgriff da, mit der passenden Taste.
+- **Weiss auf Rot** nur auf dem dunkleren Knopfrot `#D53A27`, damit Text 4.5:1 erreicht. Gurtrot `#E8402F` bleibt für Gegenstände und Flächen ohne Schrift.
+- **Touch:** Gas, Bremse und Lenkung liegen gleichzeitig unter den Daumen, die Beute wandert nach links oben. Trefferflächen mindestens 44 px, die der Fahrt mindestens 64 px.
+- Geht eine Tafel unten weiter, zeigt es ein kleiner Pfeil.
+- Mehrere Verluste kurz hintereinander werden zu einer Summe, statt sich zu überlagern.
 - Zustände: Ruhe, Fokus (3 px Gurtrot mit Abstand), gedrückt (Schild sinkt 3 px ein), gesperrt (matt, Grund als Text).
 - **Reduzierte Bewegung:** kein Wackeln, keine Zooms, halbes Wanken, Schilder blenden statt zu springen.
 
@@ -128,13 +136,42 @@ Jeder Gag hat vier Teile: Absicht (0,2 s), Erwartung (0,3 s bis 0,6 s), Folge, N
 
 **Prüffrage:** Lacht jemand, der allein spielt, alles richtig macht und den Ton ausgeschaltet hat?
 
+## Karten (fest)
+
+**Small Town Savings** ist weich und offen: Hügel aus Altrosa und Grün, Nadelbäume, Maisfeld, Holzbrücke, Mühle. Die Bank steht oben, der Pickup unten, dazwischen sieht man die ganze Rinne auf einen Blick.
+
+**Downtown** ist eng und schräg: kissenrunde Häuser, die sich zur Strasse neigen, in Rot, Pflaume, Türkis und Creme, mit gestreiften Markisen und Läden, die ihren Beruf ebenso ernst nehmen («Uhren, ungefähr»). Das Gold kommt von einer Hochbank über die Parkhausrampen oder durch einen Waschsalon.
+
+**Das Versteck** ist ein Hof, der bewohnt aussieht: Wäscheleine mit Warnwesten, Feuerstelle, Sofa, Milchkannen. Der Tresor ist viel zu gross. Der Goldhaufen darin wächst mit dem Guthaben.
+
+## Bestätigte Änderungen
+
+Jede Zeile wurde bei gleicher Kamera, Ladung und Eingabe verglichen. «Beleg» nennt den Prüfzustand (`?test=…`) oder das Werkzeug.
+
+| Änderung | Grund | Beleg |
+|---|---|---|
+| **Ladeklappe** an Pickup mit Bordwänden und Van | Mit höheren Wänden prallte das Gold ab, und jede Probemünze verfehlte. Die Klappe senkt die Ladeseite und schliesst beim Einsteigen. | `wandhof`, `vanstrom`, `tests/laden.test.ts` |
+| **Biberschwanz** steht aufrecht und trägt ein Rautenmuster | Von hinten las er sich als Schatten. Jetzt ist die Silhouette auch klein als Biber erkennbar. | `hof`, Kleinansicht 160 × 100 |
+| **Hof** mit Wäsche, Feuer, Sofa und Gerümpel | Das Versteck wirkte steril, gegen die Vorgabe des Auftraggebers. | Start mit Spielstand |
+| **Beute oben links auf Touch** | Die Anzeige lag unter Gas und Bremse. | `flaechen.mjs 390 844 touch`, `844 390 touch` |
+| **Fernmodelle** ab der Distanz, auf der das Raster unter wenige Bildpunkte fällt | Weniger Dreiecke ohne sichtbaren Wechsel. Sparsame Qualität: Hof 1,05 statt 1,25 Millionen, Hauptstrasse 1,25 statt 1,54. | `landstrasse`, `mais`, `haupt` |
+| **Endkamera** mit freier Sicht | Ein Torpfosten verdeckte den Wagen beim wichtigsten Moment. | `ziel`, `stadtziel`, quer und hoch |
+| **Zwei Biber in jeder Versteck-Szene** | Requisiten allein sind kein Gag. Erwartung und Reaktion brauchen Figuren. | `docs/bilder/versteck-perfekt.jpg`, `versteck-dollar.jpg` |
+| **Durchsichtiges Glas** | Die letzte Münze verschwand in einer blauen Dose. | wie oben |
+| **Raumcode** dauerhaft im Crew-Schild, bis die Fahrt beginnt | Der Code blitzte nur kurz auf. Wer jemanden einladen wollte, fand ihn nicht. | Vier Fenster im selben Raum: 1000 × 600, 390 × 780, 844 × 390, 660 × 640 |
+| **Crew-Schild auf Touch** kompakt links unter der Beute, während der Fahrt nur bei Ausfällen | Rechts deckte es die Tasten für Münze und Bretter zu. | wie oben, 0 Überlappungen |
+| **Handbremse** wirkt beim Losfahren erst nach neuem Drücken | Eine beim Einsteigen gehaltene Taste zog sie an. | `tools/pruefung/eingabe.mjs` |
+
+**Farbsehschwäche und Graustufen:** `strom`, `bruecke30` und `sperre` wurden in simulierter Rot-, Grün- und Blaublindheit sowie in Grau angesehen. Gold bleibt über Glanz und Münzkanten lesbar, verzurrtes Geld über die Webung, freier Platz über Streifen und Helligkeit.
+
 ## Zwei Prüfszenen
 
 1. **Brückenkurve.** 30'000 $ an Bord, 6'000 $ am Gurt, 54 km/h, Geländer weg, Blick wie in der Konzeptansicht; dazu die halbe Sekunde nach dem seitlichen Kontakt mit dem Pfosten. Bleiben Kurvenausgang, Pfosten und Goldhaufen im Bild?
 2. **Generalprobe.** Die Probemünze fährt durch die Bretterkurve, der Biber hält das Klemmbrett hoch, das Tresortor wölbt sich. Danach drückt die Goldwelle gegen dieselbe Stelle. Sind Quelle, Engstelle und Ladefläche auf einen Blick erkennbar?
 
-## Noch offen (klärt erst das Spielen)
+## Noch offen (klärt erst das Spielen mit Menschen)
 
-- Kamerawerte, Wankwinkel und Blickhöhe im Hochformat
-- Wie viele Münzen auf mittlerer Distanz nötig sind, damit der Strom als Masse wirkt
-- Ob der Statist am Haltegriff nach der zehnten Kurve noch lustig ist
+- Ob der Kollege am Haltegriff nach der zehnten Kurve noch lustig ist
+- Ob die Gags ohne Ton bei Leuten zünden, die das Spiel nicht kennen
+- Wie sich Kamera, Wanken und Lenkung über eine halbe Stunde anfühlen
+- Bildrate und Wirkung der Fernmodelle auf echten Grafikkarten und Handys

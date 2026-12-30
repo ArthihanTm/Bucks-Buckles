@@ -1,0 +1,14 @@
+// Fahrwerte leer, normal beladen und überladen, dazu dieselbe Flucht mit demselben Autopiloten. npx tsx tools/fahrwerte.ts [pickup|van]
+import { initPhysics } from '../src/sim/phys'; import { World } from '../src/sim/world'; import { drive, run } from '../tests/bot'; import { onto } from '../src/game/states'; import type { UpgradeId } from '../src/sim/types';
+await initPhysics(); const which = process.argv[2] ? [process.argv[2] as 'pickup' | 'van'] : (['pickup', 'van'] as const);
+const cases = { pickup: [['leer', 0], ['normal', 18000], ['überladen', 30000]], van: [['leer', 0], ['normal', 30000], ['überladen', 46000]] } as const;
+const start = (v: 'pickup' | 'van', n: number) => { const w = new World({ map: 'smalltown', seed: 1, upgrades: (v === 'van' ? ['van'] : []) as UpgradeId[], vehicle: v, run: 'mass' }); w.addPlayer('a'); run(w, 0.3); w.led.release(Math.max(1, n)); w.led.move('flow', 'loose', Math.max(1, n)); w.phase = 'decide'; w.command('a', { t: 'flee' }); run(w, 1.9); return w; };
+const roll = (w: World) => { const r = w.truck.body.rotation(), up = 1 - 2 * (r.x * r.x + r.z * r.z); return Math.acos(Math.min(1, up)) * 57.3; }, f = (x: number, n = 1, l = 8) => x.toFixed(n).padStart(l);
+console.log('Fahrzeug Ladung      0–50 km/h s   Spitze km/h   Bremsweg 50–0 m   Drehung 1 s Grad   Neigung Grad   Verlust in der Kurve $   Flucht s   ausgezahlt $');
+for (const v of which) for (const [name, n] of cases[v]) {
+  let w = start(v, n); w.chasers = []; const i = w.players[0].input; onto(w, 'land1', 6, 0.1, 0); let t = 0, t50 = 0, top = 0; while (t < 14 && w.phase === 'drive') { drive(w, 40); i.gas = 1; i.brake = 0; w.step(); w.chasers = []; t += 1 / 60; const k = w.truck.speed * 3.6; if (!t50 && k >= 50) t50 = t; top = Math.max(top, k); }
+  w = start(v, n); w.chasers = []; onto(w, 'land1', 34, 50 / 3.6, 0); let b = w.players[0].input, a = [...w.truck.pos]; b.brake = 1; w.step(); for (let k = 0; k < 600 && w.truck.speed > 0.3; k++) { b.gas = 0; b.brake = 1; w.step(); } const stop = Math.hypot(w.truck.pos[0] - a[0], w.truck.pos[2] - a[2]);
+  w = start(v, n); w.chasers = []; onto(w, 'land1', 30, 13, 0); b = w.players[0].input; let y = w.truck.yaw, sum = 0, tilt = 0; const l0 = w.led.b.loose; for (let k = 0; k < 66; k++) { b.steer = k < 6 ? 0 : -0.8; b.gas = w.truck.speed < 13 ? 1 : 0; w.step(); if (k >= 6) { sum += Math.atan2(Math.sin(w.truck.yaw - y), Math.cos(w.truck.yaw - y)); tilt = Math.max(tilt, roll(w)); } y = w.truck.yaw; } const lost = l0 - w.led.b.loose;
+  w = start(v, n); t = 0; while (t < 180 && w.phase !== 'end') { if (w.phase === 'drive') drive(w, 13); w.step(); t += 1 / 60; } w.led.check();
+  console.log(v.padEnd(8), name.padEnd(10), f(t50, 1, 12), f(top, 0, 13), f(stop, 1, 17), f(Math.abs(sum) * 57.3, 0, 18), f(tilt, 1, 14), f(lost, 0, 24), f(t, 0, 10), f(w.result?.paid ?? 0, 0, 14));
+}
