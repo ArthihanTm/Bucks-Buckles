@@ -7,8 +7,8 @@ import { paint, uber } from './uber';
 
 /** Radstand, Spur, Radgrösse und Radmodell je Bild */
 const WHEELS: Record<string, { b: number; t: number; f: [string, number]; r: [string, number] }> = {
-  pickup: { b: 3.9, t: 2.3, f: ['rad', 0.52], r: ['rad', 0.52] }, van: { b: 3.1, t: 2.1, f: ['rad_van', 0.48], r: ['rad_van', 0.48] }, streife: { b: 2.3, t: 1.8, f: ['rad_klein', 0.42], r: ['rad_klein', 0.42] },
-  car: { b: 2.3, t: 1.8, f: ['rad_klein', 0.42], r: ['rad_klein', 0.42] }, tractor: { b: 2.0, t: 1.45, f: ['rad_klein', 0.42], r: ['rad_trak', 0.85] }, bus: { b: 3.9, t: 2.1, f: ['rad', 0.52], r: ['rad', 0.52] },
+  pickup: { b: 3.9, t: 2.3, f: ['rad', 0.52], r: ['rad', 0.52] }, van: { b: 3.1, t: 2.1, f: ['rad_van', 0.48], r: ['rad_van', 0.48] }, streife: { b: 2.3, t: 1.68, f: ['rad_klein', 0.42], r: ['rad_klein', 0.42] },
+  car: { b: 2.3, t: 1.68, f: ['rad_klein', 0.42], r: ['rad_klein', 0.42] }, tractor: { b: 2.0, t: 1.45, f: ['rad_klein', 0.42], r: ['rad_trak', 0.85] }, bus: { b: 3.9, t: 1.94, f: ['rad', 0.52], r: ['rad', 0.52] },
 };
 export class Car {
   root = new THREE.Group(); body = new THREE.Group(); m: Inst; wheels: { g: THREE.Group; r: number; front: boolean; i: number; x: number }[] = []; sx = 0; pitch = 0; roll = 0; pv = 0; rv = 0; cap = { x: 0, v: 0 }; t = 0; seen = 0; squash = 0; hz: number;

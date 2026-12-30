@@ -16,13 +16,14 @@ export interface BeaverState { stow?: boolean;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = V(1), Y = V(0, 1), Z = V(0, 0, 1);
 const t0 = V(), t1 = V(), t2 = V(), t3 = V(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), e0 = new THREE.Euler();
 const FUR = [[], ['fur', 'furl'], ['fur', 'furl'], ['fur', 'furl']];
-const geos: THREE.BufferGeometry[] = [];
-function geoFor(temper: number) {
-  if (geos[temper]) return geos[temper];
-  const g = MODELS.biber[0].geo.clone(), a = (g.getAttribute('am') as THREE.BufferAttribute).clone(), m = new Map<number, number>();
-  for (const n of FUR[temper]) m.set(MAT[n], MAT[n + temper]); if (temper === 0) m.set(MAT.glove, MAT.rubber);
+const geos: THREE.BufferGeometry[] = [], SCHATTEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), AUGE = new THREE.Vector3();
+/** Fellfarbe des Temperaments in seine Skulptur eintragen. temper + 4: Fernfassung, auch für den Schatten */
+function geoFor(k: number) {
+  if (geos[k]) return geos[k]; const temper = k % 4;
+  const g = MODELS[`biber${temper}${k > 3 ? '_fern' : ''}`][0].geo.clone(), a = (g.getAttribute('am') as THREE.BufferAttribute).clone(), m = new Map<number, number>();
+  for (const n of FUR[temper]) m.set(MAT[n], MAT[n + temper]);
   for (let i = 0; i < a.count; i++) { const r = m.get(a.getY(i)); if (r !== undefined) a.setY(i, r); }
-  g.setAttribute('am', a); return (geos[temper] = g);
+  g.setAttribute('am', a); return (geos[k] = g);
 }
 class Spring { x = 0; v = 0; constructor(public k: number, public c: number) {} step(to: number, dt: number) { this.v += ((to - this.x) * this.k - this.v * this.c) * dt; this.x += this.v * dt; return this.x; } }
 export type Emote = 'stamp' | 'crumple' | 'gloves' | 'clap' | 'nervous' | 'calm' | 'plug' | 'nose' | 'cheer' | 'shock' | 'hop' | 'mirror' | 'beep' | 'shrug' | 'salute' | 'spin' | 'hit' | 'flip' | 'sip' | 'tape' | 'inspect' | 'buckle' | 'haken';
@@ -48,8 +49,10 @@ export class Beaver {
   constructor(public temper = 0, shadow = true) {
     const bones = NAMES.map((n) => { const b = new THREE.Bone(); b.name = n; this.b[n] = b; return b; });
     for (const n of NAMES) { const [up, x, y, z] = BONES[n], p = V(x, y, z); this.rest[n] = p.clone(); if (up) { p.sub(V(...(BONES[up].slice(1) as [number, number, number]))); this.b[up].add(this.b[n]); } this.b[n].position.copy(p); }
-    this.mesh = new THREE.SkinnedMesh(geoFor(temper), uber({ fine: true })); this.mesh.add(this.b.hips); this.mesh.bind(new THREE.Skeleton(bones));
-    this.mesh.castShadow = this.mesh.receiveShadow = shadow; this.mesh.frustumCulled = false; this.root.add(this.mesh); this.root.rotation.order = 'YXZ';
+    this.mesh = new THREE.SkinnedMesh(geoFor(temper), uber({ fine: true, fell: true })); this.mesh.add(this.b.hips); this.mesh.bind(new THREE.Skeleton(bones));
+    const nah = geoFor(temper), weit = geoFor(temper + 4); this.mesh.onBeforeRender = (_r, _s, cam) => { this.mesh.geometry = AUGE.setFromMatrixPosition(cam.matrixWorld).distanceToSquared(this.root.position) < 170 ? nah : weit; };
+    if (shadow) { const s = new THREE.SkinnedMesh(weit, SCHATTEN); s.bind(this.mesh.skeleton, this.mesh.bindMatrix); s.castShadow = true; s.frustumCulled = false; this.mesh.add(s); }
+    this.mesh.receiveShadow = shadow; this.mesh.frustumCulled = false; this.root.add(this.mesh); this.root.rotation.order = 'YXZ';
     for (const [n, x, lean, z, mid] of [['schaufel', 0.0, -0.62, 0.405, 0.02], ['kelle', 0.0, 0.74, 0.465, 0.06]] as const) { const o = make(n); this.root.add(o); this.big[n] = { o, at: 'back', t: 9, p0: V(), q0: new THREE.Quaternion(), s0: 1, p: V(), q: new THREE.Quaternion(), s: 1, back: V(x, 0.10 + (n === 'kelle' ? [0.06, 0, -0.08, 0][temper] : 0), z), backQ: new THREE.Quaternion().setFromAxisAngle(Z, lean * (n === 'kelle' ? [0.55, -1, 1.5, -1.2][temper] : temper % 2 ? -1 : 1)), mid }; }
     this.belt();
     { const o = make('erde'); o.visible = false; this.big.schaufel.o.add(o); o.position.set(0, 0.7, 0.03); this.soil = o as unknown as THREE.Mesh; }
@@ -57,9 +60,7 @@ export class Beaver {
     if (temper === 0) { const o = make('bleistift'); this.b.head.add(o); o.position.copy(this.rest.head).negate(); }
     this.item('klemmbrett', 'handL'); this.item('plan', 'handL'); this.item('stempel', 'handR'); this.item('tasse', 'handR'); this.item('sauger', 'handR'); this.item('sauger_breit', 'handR'); this.item('pfeil', 'handR');
     if (temper === 1) for (const s of ['pupL', 'pupR']) this.b[s].scale.setScalar(1.55);
-    this.setTape();
   }
-  private setTape() { if (this.temper !== 3) return; const g = new THREE.TorusGeometry(0.17, 0.035, 8, 20); const n = g.getAttribute('position').count, a = new Uint8Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = 230; a[i * 2 + 1] = MAT.sack; } g.setAttribute('am', new THREE.BufferAttribute(a, 2)); const m = new THREE.Mesh(g, uber()); m.scale.set(1.25, 0.5, 1.6); m.position.set(0, -0.01, 0.1); this.b.tail2.add(m); }
   /** Sicherheitsgurt mit viel zu grosser Schnalle: vom Bügel über die Schulter, quer über die Weste */
   private strap: { up: THREE.Mesh; across: THREE.Mesh; lock: THREE.Object3D } | null = null; private clicked = 0;
   private belt() {

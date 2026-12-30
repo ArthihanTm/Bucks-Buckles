@@ -1,18 +1,20 @@
 import * as THREE from 'three';
 import raw from './materials.json';
 
-interface Def { c1: string; c2?: string; scale?: number; stretch?: number[]; lo?: number; hi?: number; rough: number; metal?: number; bump?: number[]; sheen?: number; glow?: number;
+/** Jede Werkstoffart hat ihre eigene Zeichnung im Shader. Ohne Art bleibt es beim ruhigen Grundton. */
+const KIND = { holz: 1, lack: 2, metall: 3, fell: 4, stoff: 5, band: 6, stein: 7, gold: 8, laub: 9, gummi: 10, stroh: 11, rinde: 12, email: 13 } as const;
+interface Def { kind?: keyof typeof KIND; /** Farbe unter der Oberfläche: Grundierung, frisches Holz, helles Bauchfell, Bruchkante */ c3?: string; c1: string; c2?: string; scale?: number; stretch?: number[]; lo?: number; hi?: number; rough: number; metal?: number; bump?: number[]; sheen?: number; glow?: number;
   /** Maserung: Stärke und Dichte je Meter, folgt der Streckung */ grain?: [number, number]; /** Abrieb an runden Kanten, 0 bis 1 */ wear?: number;
   /** Mauer: Anteil abgeplatzter Putz (1 = ganz Ziegel) und Regenspuren, nur mit `wall` */ brick?: number; streak?: number }
 const base = raw as unknown as Record<string, Def>;
 /** Fellfarben der vier Temperamente, dazu die Handschuhe des Prokuristen */
 const extra: Record<string, Def> = {
-  fur1: { ...base.fur, c1: '#B9774A', c2: '#A3643B' }, furl1: { ...base.furl, c1: '#F1CDA9', c2: '#E6BA92' },
-  fur2: { ...base.fur, c1: '#7C7472', c2: '#69615F' }, furl2: { ...base.furl, c1: '#CFC4BA', c2: '#BFB2A6' },
-  fur3: { ...base.fur, c1: '#5A3A34', c2: '#4A2E2A' }, furl3: { ...base.furl, c1: '#CFA283', c2: '#BF9072' },
+  fur1: { ...base.fur, c1: '#BE7C4D', c2: '#A9683D', c3: '#F6DCBC' }, furl1: { ...base.furl, c1: '#F1CDA9', c2: '#E6BA92' },
+  fur2: { ...base.fur, c1: '#827A77', c2: '#6E6663', c3: '#DAD0C6' }, furl2: { ...base.furl, c1: '#CFC4BA', c2: '#BFB2A6' },
+  fur3: { ...base.fur, c1: '#5F3E37', c2: '#4C302B', c3: '#D3A888' }, furl3: { ...base.furl, c1: '#CFA283', c2: '#BF9072' },
   dust: { c1: '#E9D9C8', c2: '#D6C0AE', scale: 2, rough: 1 }, spray: { c1: '#DFF3F0', c2: '#B7DFDC', scale: 2, rough: 0.4 },
   grass: { c1: '#548F47', c2: '#86B259', scale: 0.12, lo: 0.3, hi: 0.72, rough: 0.95 }, flower: { c1: '#F6E3DA', c2: '#E98A78', scale: 0.6, lo: 0.5, hi: 0.55, rough: 0.9 },
-  gold: { ...base.gold, c1: '#FFC02A', c2: '#FFAA14', metal: 0.78, rough: 0.2, glow: 0.13 }, goldfill: { ...base.goldfill, c1: '#EE970E', c2: '#DE8408', metal: 0.6, rough: 0.34, glow: 0.07 },
+  gold: { ...base.gold, c1: '#FFC02A', c2: '#FFAE18', c3: '#D07708', metal: 0.78, rough: 0.2, glow: 0.12 }, goldfill: { ...base.goldfill, c1: '#EE970E', c2: '#DE8408', c3: '#A75606', metal: 0.6, rough: 0.34, glow: 0.06 },
   track: { c1: '#C79B82', c2: '#AD8069', scale: 1.1, rough: 0.96, bump: [7, 0.7], grain: [0.3, 14] },
   ghost: { c1: '#FFF6E2', rough: 0.6, glow: 0.35 }, ghostred: { c1: '#F0533F', rough: 0.6, glow: 0.3 },
 };
@@ -22,13 +24,13 @@ export const BASE_COUNT = Object.keys(base).length;
 
 const c = new THREE.Color();
 function table() {
-  const names = Object.keys(all), w = names.length, h = 6, d = new Float32Array(w * h * 4);
+  const names = Object.keys(all), w = names.length, h = 7, d = new Float32Array(w * h * 4);
   names.forEach((n, i) => {
     const m = all[n], s = m.scale ?? 3, st = m.stretch ?? [1, 1, 1];
     const put = (row: number, v: number[]) => d.set(v, (row * w + i) * 4);
     c.set(m.c1); put(0, [c.r, c.g, c.b, m.rough]); c.set(m.c2 ?? m.c1); put(1, [c.r, c.g, c.b, m.metal ?? 0]);
     put(2, [s * st[0], s * st[2], s * st[1], m.lo ?? 0.36]); // Blender: z hoch, hier: y hoch
-    put(3, [m.hi ?? 0.66, m.bump?.[0] ?? 0, m.bump?.[1] ?? 0, m.sheen ?? 0]); put(4, [m.glow ?? 0, m.grain?.[0] ?? 0, m.grain?.[1] ?? 0, m.wear ?? 0]); put(5, [m.brick ?? 0, m.streak ?? 0, 0, 0]);
+    put(3, [m.hi ?? 0.66, m.bump?.[0] ?? 0, m.bump?.[1] ?? 0, m.sheen ?? 0]); put(4, [m.glow ?? 0, m.grain?.[0] ?? 0, m.grain?.[1] ?? 0, m.wear ?? 0]); put(5, [m.brick ?? 0, m.streak ?? 0, m.kind ? KIND[m.kind] : 0, 0]); c.set(m.c3 ?? m.c2 ?? m.c1); put(6, [c.r, c.g, c.b, 0]);
   });
   const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
 }
@@ -50,28 +52,36 @@ float fbmN(vec3 p, float px){ float a = vn(p)*.55 + oct(p*2.03+7.1, px*2.03)*.28
  return a*1.2;
 #endif
 }`;
-export interface UberOpts { terrain?: boolean; sway?: boolean; /** wird durchsichtig, sobald es zwischen Kamera und Wagen steht (gilt für alles mit sway). «ende»: nur im ruhenden Schlussbild */ see?: boolean | 'ende'; vary?: boolean; fine?: boolean; ghost?: boolean; double?: boolean; coin?: boolean; wall?: boolean }
+export interface UberOpts { terrain?: boolean; sway?: boolean; /** wird durchsichtig, sobald es zwischen Kamera und Wagen steht (gilt für alles mit sway). «ende»: nur im ruhenden Schlussbild */ see?: boolean | 'ende'; vary?: boolean; fine?: boolean; /** Haarrichtung für die Biber */ fell?: boolean; ghost?: boolean; double?: boolean; coin?: boolean; wall?: boolean }
 const cache = new Map<string, THREE.MeshStandardMaterial>();
 /** Ein Material für alles: Farbe, Struktur und Glanz kommen je Eckpunkt aus der Materialtabelle. */
 export function uber(o: UberOpts = {}): THREE.MeshStandardMaterial {
   const key = JSON.stringify(o), hit = cache.get(key); if (hit) return hit;
   U.uMat.value ??= table();
   const m = new THREE.MeshStandardMaterial({ side: o.double ? THREE.DoubleSide : THREE.FrontSide, transparent: !!o.ghost, opacity: o.ghost ? 0.62 : 1, depthWrite: !o.ghost });
-  m.defines = { ...m.defines, ...(o.fine ? { FINE: '' } : {}), ...(o.terrain ? { TERRAIN: '' } : {}), ...(o.sway ? { SWAY: '' } : {}), ...(o.sway || o.see ? { SEE: o.see === 'ende' ? '1.' : '0.' } : {}), ...(o.vary ? { VARY: '' } : {}), ...(o.coin ? { COIN: '' } : {}), ...(o.wall ? { WALL: '' } : {}) };
+  m.defines = { ...m.defines, ...(o.fine ? { FINE: '' } : {}), ...(o.fell ? { FELL: '' } : {}), ...(o.terrain ? { TERRAIN: '' } : {}), ...(o.sway ? { SWAY: '' } : {}), ...(o.sway || o.see ? { SEE: o.see === 'ende' ? '1.' : '0.' } : {}), ...(o.vary ? { VARY: '' } : {}), ...(o.coin ? { COIN: '' } : {}), ...(o.wall ? { WALL: '' } : {}) };
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     // streifendes Licht am Hang: mehr Abstand zur Schattenkarte, sonst grieselt die Böschung
     if (o.terrain) s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex.replace('shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias', 'shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias * (1. + 9. * (1. - clamp(dot(shadowWorldNormal, uSun), 0., 1.)))'));
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute vec2 am; varying float vAo; flat varying int vMi; varying vec3 vOp; varying vec3 vWp; varying float vTint; uniform float uTime; uniform vec3 uSun;
+attribute vec4 am; attribute vec4 tq; varying float vAo; varying vec2 vWt; flat varying int vMi; varying vec3 vOp; varying vec3 vWp; varying float vTint; uniform float uTime; uniform vec3 uSun;
 #ifdef COIN
 attribute vec2 inst;
+#endif
+#ifdef FELL
+varying vec3 vFl;
 #endif
 #ifdef TERRAIN
 attribute vec4 tw; varying vec4 vTw; varying vec3 vWn;
 #endif`).replace('#include <begin_vertex>', `#include <begin_vertex>
-vTint = .5; vAo = am.x / 255.; vMi = int(am.y + .5); vOp = position;
+vTint = .5; vAo = am.x / 255.; vMi = int(am.y + .5);
+vWt = am.z < .5 ? vec2(0., .5) : vec2(am.z / 127.5 - 1., am.w / 255.); // x Abrieb (+) oder Vertiefung (-), y Ton je Bauteil
+vOp = tq.w > .5 ? position : tq.xyz / 1024.; // ohne eigene Faserkoordinaten gilt die Lage im Teil
+#ifdef FELL
+{ vec3 fd = mix(vec3(0., -1., .22), normalize(position - vec3(0., .84, -.50)), smoothstep(.56, .74, position.y)); fd = mix(fd, vec3(0., -.35, 1.), smoothstep(.26, .40, position.z)); fd = mix(fd, vec3(sign(position.x), -.2, 0.), smoothstep(.34, .44, abs(position.x))); fd -= normal * dot(fd, normal); vFl = normalize(fd + 1e-4); }
+#endif
 #ifdef COIN
 vAo *= inst.x; vOp += inst.y * 9.;
 #endif
@@ -93,26 +103,71 @@ vTw = tw; vWn = normal;
  vWp = (modelMatrix * wq).xyz; }`);
     if (o.double) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal); nonPerturbedNormal = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying float vAo; flat varying int vMi; varying vec3 vOp; varying vec3 vWp; varying float vTint; uniform sampler2D uMat; uniform float uTime; uniform vec3 uHaze, uHaze2, uHazeK, uSun; uniform vec4 uFocus;
+varying float vAo; varying vec2 vWt; flat varying int vMi; varying vec3 vOp; varying vec3 vWp; varying float vTint; uniform sampler2D uMat; uniform float uTime; uniform vec3 uHaze, uHaze2, uHazeK, uSun; uniform vec4 uFocus;
+#ifdef FELL
+varying vec3 vFl;
+#endif
 #ifdef TERRAIN
 varying vec4 vTw; varying vec3 vWn;
 #endif
 ${NOISE}
 vec3 bumpN(vec3 p, vec3 n, vec2 d, float fd){ vec3 sx = dFdx(p), sy = dFdy(p); vec3 r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * fd; vec3 g = sign(det) * (d.x*r1 + d.y*r2); return normalize(abs(det)*n - g); }
-float gPx, gCu;
+float gPx, gCu, gH, gTr; vec2 gW; // Bildpunkt in Metern, Krümmung, Höhe der Zeichnung in Metern, Durchlicht, Abrieb und Ton
+float weg(float px, float a, float b){ return 1. - smoothstep(a, b, px); }
 void surf(int i, vec3 q, out vec3 col, out float ro, out float me, out vec3 bmp, out float gl){
- vec4 a = texelFetch(uMat, ivec2(i,0),0), b = texelFetch(uMat, ivec2(i,1),0), k = texelFetch(uMat, ivec2(i,2),0), e = texelFetch(uMat, ivec2(i,3),0);
- float ks = gPx*max(k.x, max(k.y, k.z)), lf = smoothstep(.45, 1.5, ks), t = lf > .996 ? .5 : mix(smoothstep(k.w, e.x, fbmN(q*k.xyz, ks)), .5, lf); col = mix(a.rgb, b.rgb, t); ro = a.a; me = b.a; bmp = e.yzw; vec4 x = texelFetch(uMat, ivec2(i,4),0); gl = x.x;
- if (x.y > 0.) { float f = 1. - smoothstep(.12, .45, gPx*x.z); if (f > .01) { vec3 dq = q*k.xyz/max(k.x, max(k.y, k.z))*x.z; col *= 1. + (vn(dq)*.62 + vn(dq*2.1+5.)*.38 - .5) * 2. * x.y * f; } }
- if (x.w > 0. && gCu > 4.2 && gPx < .06) { float wn = vn(q*21.)*.6 + vn(q*47.)*.4, w = smoothstep(7., 20., gCu * (.35 + wn*1.3)) * x.w * (1. - smoothstep(.02, .06, gPx)); col = mix(col, col*.45 + vec3(.40,.36,.31), w); ro = mix(ro, .8, w); }
+ vec4 a = texelFetch(uMat, ivec2(i,0),0), b = texelFetch(uMat, ivec2(i,1),0), k = texelFetch(uMat, ivec2(i,2),0), e = texelFetch(uMat, ivec2(i,3),0), x = texelFetch(uMat, ivec2(i,4),0), y = texelFetch(uMat, ivec2(i,5),0);
+ vec3 c3 = texelFetch(uMat, ivec2(i,6),0).rgb; int kd = int(y.z + .5); ro = a.a; me = b.a; bmp = e.yzw; gl = x.x; float we = gW.x, to = gW.y, cv = max(we, 0.), ho = max(-we, 0.);
+ float kante = cv; if (gCu > 5. && gPx < .06) kante = max(kante, smoothstep(9., 26., gCu) * weg(gPx, .02, .06) * (kd == 2 || kd == 13 ? .55 : 1.));
+ if (kd == 1) { // Holz: Jahrringe um eine Achse nahe der Faser. Jedes Brett sitzt woanders im Stamm, darum läuft die Maserung überall anders und das Stirnholz zeigt Bögen.
+  float s1 = fract(to*37.7), s2 = fract(to*91.3), wo = vn(vec3(q.x*2.4, q.y*.6, q.z*2.4) + to*40.) - .5; vec2 d = vec2(q.x, q.z) - vec2((s1-.5)*.20, .05 + s2*.15) + vec2(wo*.06, (s2-.5)*.07*q.y);
+  float ky = q.y*1.1 + s1*7., ki = floor(ky), kr = h13(vec3(ki, to*50., 3.)), kn = 0.; if (kr > .52) { vec2 kp = vec2(q.x - (h13(vec3(ki, s2*50., 1.))-.5)*.16, (fract(ky)-.5 - (h13(vec3(ki, s1*50., 2.))-.5)*.5)*.45); float r0 = .012 + kr*.012; kn = exp(-dot(kp,kp)/(r0*r0)); }
+  float rg = (length(d) + wo*.05 + kn*.022) * 46., fr = weg(gPx*46., .22, .7), sw = fract(rg), li = smoothstep(0., .72, sw)*(1.-smoothstep(.80, 1., sw)), ff = weg(gPx*80., .3, .9), fi = ff > 0. ? mix(.5, vn(vec3(q.x*85., q.y*3.2, q.z*85.)), ff) : .5;
+  col = mix(a.rgb, b.rgb, mix(.42, li*.95, fr)); col *= 1. + (fi-.5)*.42; col = mix(col, b.rgb*.42, smoothstep(.45, .95, kn)*.85); col *= .80 + .40*fract(to*7.3);
+  float roh = smoothstep(.12, .55, kante*(.55 + fi*.9)); col = mix(col, c3, roh*.72); col = mix(col, col*vec3(.50,.42,.40), ho*.75); gH = (li*.0011*fr + (fi-.5)*.0013*weg(gPx*80., .10, .4)); ro += roh*.05;
+ } else if (kd == 2 || kd == 13) { // Lack und Email: ruhige Fläche, Schaden nur wo etwas anschlägt. Ton über der Mitte: Rost frisst sich durch, darunter: Staub und verblichener Lack.
+  float g1 = vn(q*1.1 + 3.), n = kante > .04 || abs(to-.5) > .02 ? fbmN(q*11., gPx*11.) : .5; col = a.rgb * (.95 + g1*.10); float r = (to-.5)*2.; float st = max(-r, 0.) * (.55 + g1*.6);
+  col = mix(col, vec3(.60,.44,.33), st*.52); ro += st*.35; float ru = r*1.05 + (n-.5)*1.15; float ran = smoothstep(.36, .41, ru), ros = smoothstep(.45, .49, ru); // erst Grundierung, dann Rost
+  float ab = smoothstep(.52, .62, kante*n*1.28) * x.w; ran = max(ran, ab); ros = max(ros, smoothstep(.72, .82, kante*n*1.28) * x.w * (kd == 2 ? 1. : 0.));
+  col = mix(col, c3, ran); if (ros > .01) { float rn = vn(q*34.); vec3 rc = mix(vec3(.26,.095,.045), vec3(.50,.20,.075), rn); rc = mix(rc, vec3(.13,.055,.035), smoothstep(.75, 1.3, ru)); col = mix(col, rc, ros); gH = (rn*.0016 - .0010)*ros; } gH -= ran*.0009; ro = mix(ro, .82, max(ros, ran*.6)); me *= 1. - ros;
+  float kr = weg(gPx, .004, .012); if (kr > 0. && kd == 2) { float sc = smoothstep(.93, .985, vn(vec3(q.x*6.+q.y*3., q.y*140., q.z*6.+9.))) * step(.55, vn(q*2.3+20.)); col = mix(col, c3, sc*.35*kr); }
+  col = mix(col, col*vec3(.50,.40,.36), ho*.85); ro += ho*.25;
+ } else if (kd == 3) { // Metall: gebürstet, in Ecken dunkel angelaufen, an Kanten blank
+  float br = weg(gPx*60., .25, .9), st = br > 0. ? mix(.5, vn(vec3(q.x*70., q.y*3.2, q.z*70.)), br) : .5, fl = vn(q*2.6 + to*9.); col = mix(a.rgb, b.rgb, fl) * (.86 + .28*to); col *= 1. + (st-.5)*.26; ro += (st-.5)*.24 + (fl-.5)*.18; col = mix(col, vec3(.95,.96,.94)*max(col.r, .5)*1.2, kante*.45); ro -= kante*.10; col = mix(col, col*vec3(.40,.34,.32), ho*.9); ro += ho*.3; me *= 1. - ho*.4;
+ } else if (kd == 4) { // Fell: Strähnen entlang der Haarrichtung, Bauch und Schnauze gehen mit Haarspitzen ineinander über
+#ifdef FELL
+  vec3 fd = normalize(vFl), p = q - fd*dot(q, fd)*.88; float pw = length(fwidth(p)), f1 = weg(pw*78., .3, 1.), f2 = weg(pw*29., .35, 1.1), n1 = f1 > 0. ? mix(.5, vn(p*78.), f1) : .5, n2 = f2 > 0. ? mix(.5, vn(p*29.+7.), f2) : .5, n3 = vn(q*5.+2.);
+#else
+  float f1 = 0., f2 = 0., n1 = .5, n2 = .5, n3 = .5;
+#endif
+  float hell = smoothstep(.40, .60, to + (n2-.5)*.22*f2 + (n1-.5)*.10*f1), str = (n1-.5)*.34*f1 + (n2-.5)*.34*f2; col = mix(mix(a.rgb, b.rgb, smoothstep(.3,.7,n3)), c3, hell); col *= 1. + str; col = mix(col, col*1.22 + .01, cv*.8); col = mix(col, col*vec3(.55,.46,.44), ho*.8);
+ } else if (kd == 5) { // Stoff: Gewebe, verblichene Kanten, dunkle Falten
+  float fd = weg(gPx, .0009, .0022), w = fd > 0. ? (sin(q.x*900.)*sin(q.y*900.) + sin(q.z*900.)*.5)*fd : 0., n = vn(q*7.), n2 = oct(q*38., gPx*38.); col = mix(a.rgb, b.rgb, n) * (.90 + .2*to); col *= 1. + w*.10 + (n2-.5)*.14; col = mix(col, c3, smoothstep(.25, .8, kante*(.5+n2))*.55); col = mix(col, col*vec3(.55,.45,.45), ho*.85); gH = w*.0004 + n2*.0007;
+ } else if (kd == 6) { // Gurtband: Rippen quer, Webkante längs
+  float fd = weg(gPx, .0018, .0050), w = sin(q.y*620.)*fd, n = oct(q*30., gPx*30.), ed = smoothstep(.72, .80, fract(abs(q.x)*26.)) * fd; col = mix(a.rgb, b.rgb, vn(vec3(q.x*9., q.y*2., q.z*9.))) * (.92 + .16*to); col *= 1. + w*.13 + (n-.5)*.16 - ed*.10; col = mix(col, c3, smoothstep(.3, .85, kante*(.5+n))*.45); col = mix(col, col*.55, ho*.7); gH = w*.0008;
+ } else if (kd == 7) { // Stein: Lagen im Bruch, helle Bruchkanten, dunkle Klüfte
+  float wo = vn(q*1.3)*.9 + vn(q*3.1+5.)*.35, la = q.y*3.4*max(k.y, .2) + wo*1.6, lf = weg(gPx*7., .3, 1.), bn = h13(vec3(floor(la), 7., 2.)), fu = smoothstep(.90, 1., abs(fract(la)-.5)*2.); col = mix(a.rgb, b.rgb, mix(.5, smoothstep(.15, .85, bn*.65 + vn(q*2.1+9.)*.45), .85)); float sp = oct(q*26., gPx*26.); col *= 1. + (sp-.5)*.30; col *= 1. - fu*.22*lf*e.y*4.*.25; col = mix(col, c3, smoothstep(.18, .70, kante*(.55+sp*.8))*.75); col = mix(col, col*vec3(.55,.50,.56), ho*.9); gH = (sp-.5)*.0042 - fu*.004*lf;
+ } else if (kd == 8) { // Gold: satt und warm, Vertiefungen fast bernstein, Kanten blank gerieben, feine Kratzer vom Geldzählen
+  float sc = weg(gPx, .003, .010), s1 = sc > 0. ? vn(vec3(q.x*210., q.y*26., q.z*18.))*sc : 0., n = vn(q*9.+to*30.); col = mix(a.rgb, b.rgb, n*.8); col = mix(col, c3, ho*.95); col = mix(col, vec3(1.,.83,.42), kante*.55); ro += (n-.5)*.16 + (s1-.5*sc)*.22 + ho*.25 - kante*.05; col *= .95 + .10*to;
+ } else if (kd == 9) { // Laub: Ton je Blatt, Spitzen heller, Licht scheint durch
+  float n = vn(q*1.7+3.); col = mix(a.rgb, b.rgb, smoothstep(.2,.8, 1.-to)); col = mix(col, c3, smoothstep(.62, 1., to)*.75); col *= .92 + n*.16; gTr = 1.;
+ } else if (kd == 10) { // Gummi: stumpf, Staub in den Rillen und auf der Lauffläche
+  float n = fbmN(q*14., gPx*14.); col = mix(a.rgb, b.rgb, n); col = mix(col, c3, clamp(smoothstep(.35, .8, n)*.35*(.4+to) + ho*.55, 0., .8)); ro += (n-.5)*.1; gH = (n-.5)*.0012;
+ } else if (kd == 11) { // Stroh: einzelne Halme
+  float f1 = weg(gPx*60., .3, 1.), h1 = mix(.5, vn(vec3(q.x*58., q.y*4.5, q.z*58.)), f1), h2 = mix(.5, vn(vec3(q.x*24., q.y*3., q.z*24.)+8.), weg(gPx*24., .4, 1.1)); col = mix(b.rgb, a.rgb, smoothstep(.2, .8, h1*.6+h2*.5)); col = mix(col, c3, smoothstep(.70, .85, h1)*.5); col = mix(col, col*vec3(.55,.42,.36), max(ho*.9, smoothstep(.36, .2, h2)*.6)); gH = h1*.004 + h2*.006;
+ } else if (kd == 12) { // Rinde: lange Platten mit dunklen Rissen
+  float f1 = weg(gPx*20., .35, 1.1), wo = vn(q*3.)*.5, n = mix(.5, vn(vec3(q.x*15., q.y*2.4, q.z*15.) + wo), f1), n2 = mix(.5, vn(vec3(q.x*38., q.y*7., q.z*38.)), weg(gPx*38., .3, 1.)), ri = 1. - smoothstep(.0, .26, abs(n-.5)*2.); ri *= f1; col = mix(a.rgb, b.rgb, n2) * (.86 + .28*to); col = mix(col, col*vec3(.36,.30,.31), ri*.8); col = mix(col, c3, smoothstep(.2, .8, kante*(.6+n2*.7))*.6); col = mix(col, col*.5, ho*.8); gH = (1.-ri)*.0085 + n2*.003;
+ } else { // Grundton mit ruhiger, grosser Färbung
+  float ks = gPx*max(k.x, max(k.y, k.z)), lf = smoothstep(.45, 1.5, ks), t = lf > .996 ? .5 : mix(smoothstep(k.w, e.x, fbmN(q*k.xyz, ks)), .5, lf); col = mix(a.rgb, b.rgb, t);
+  if (x.y > 0.) { float f = 1. - smoothstep(.12, .45, gPx*x.z); if (f > .01) { vec3 dq = q*k.xyz/max(k.x, max(k.y, k.z))*x.z; col *= 1. + (vn(dq)*.62 + vn(dq*2.1+5.)*.38 - .5) * 2. * x.y * f; } }
+  if (x.w > 0. && kante > .05) { float w = smoothstep(.35, .7, kante * (.3 + vn(q*21.)*1.1)) * x.w; col = mix(col, c3*.6+col*.4+.03, w); ro = mix(ro, .85, w*.7); } col = mix(col, col*vec3(.62,.55,.55), ho*.7);
+ }
 #ifdef WALL
- vec4 y = texelFetch(uMat, ivec2(i,5),0);
- if (y.x > 0.) { // abgeplatzter Putz: darunter Ziegel im Läuferverband
-  float n = 1., th = mix(.80, .30, y.x); if (y.x < .99) { n = fbmN(q*.36 + 17., gPx*.36); if (abs(n - th) < .1) n += (vn(q*3.1)-.5)*.10; } float ex = y.x > .99 ? 1. : smoothstep(th, th+.012, n), ff = 1. - smoothstep(.03, .14, gPx);
-  if (ex > .0) { vec2 bq = vec2((q.x+q.z)/.62, q.y/.27); bq.x += .5*mod(floor(bq.y), 2.); vec2 id = floor(bq), g = abs(fract(bq)-.5)*vec2(.62,.27); float j = max(smoothstep(.31-.034, .31-.016, g.x), smoothstep(.135-.034, .135-.016, g.y)); vec3 bc = y.x > .99 ? col : vec3(.50,.20,.145);
-   bc *= mix(1., mix(.74, 1.20, h13(vec3(id, 4.))), ff); bc = mix(bc, vec3(.60,.50,.43), j*.62*ff); col = mix(col, bc, ex); }
+ if (y.x > 0.) { // abgeplatzter Putz: darunter Ziegel im Läuferverband. Der Ton je Eckpunkt sagt, wo das Wetter angreift.
+  float n = 1., th = mix(.80, .30, y.x) - (to-.5)*.5; if (y.x < .99) { n = fbmN(q*.36 + 17., gPx*.36); if (abs(n - th) < .1) n += (vn(q*3.1)-.5)*.10; } float ex = y.x > .99 ? 1. : smoothstep(th, th+.012, n), ff = 1. - smoothstep(.03, .14, gPx);
+  if (ex > .0) { vec2 bq = vec2((q.x+q.z)/.62, q.y/.27); bq.x += .5*mod(floor(bq.y), 2.); vec2 id = floor(bq), g = abs(fract(bq)-.5)*vec2(.62,.27); float wi = (vn(vec3(q.x*9., q.y*9., q.z*9.))-.5)*.010, j = max(smoothstep(.31-.034, .31-.016, g.x+wi), smoothstep(.135-.034, .135-.016, g.y+wi)), bh = h13(vec3(id, 4.)); vec3 bc = y.x > .99 ? col : vec3(.50,.20,.145);
+   bc *= mix(1., mix(.70, 1.22, bh), ff); bc = mix(bc, bc*vec3(.62,.50,.56), step(.90, bh)*ff); bc = mix(bc, vec3(.60,.50,.43), j*.62*ff); col = mix(col, bc, ex); gH -= j*ex*ff*.010; }
   col *= 1. - .42 * smoothstep(th-.045, th, n) * (1. - ex) * step(y.x, .98); }
- if (y.y > 0.) { float s = vn(vec3(q.x*2.6, q.y*.22, q.z*2.6)+5.)*.62; s += s < .16 ? .19 : oct(vec3(q.x*7.5, q.y*.5, q.z*7.5), gPx*7.5)*.38; col *= 1. - y.y*.52*smoothstep(.54,.86,s); col *= mix(1., .80, y.y*smoothstep(1.5,.0,q.y)); }
+ if (y.y > 0.) { float s = vn(vec3(q.x*2.6, q.y*.22, q.z*2.6)+5.)*.62; s += s < .16 ? .19 : oct(vec3(q.x*7.5, q.y*.5, q.z*7.5), gPx*7.5)*.38; col *= 1. - y.y*.44*smoothstep(.54,.86,s); col = mix(col, col*vec3(.74,.70,.66), y.y*smoothstep(1.4,.0,q.y + (vn(q*2.)-.5)*.8)); }
 #endif
 }
 #ifdef TERRAIN
@@ -122,7 +177,7 @@ vec3 strata(vec3 p, vec3 n){ float y = p.y*.72 + (vn(p*.10+3.)-.5)*3.4 + (vn(p*.
 float gRock; vec3 gStr;
 #endif`)
       .replace('#include <color_fragment>', `
-vec3 sCol, sBmp; float sRo, sMe, sGl; gPx = length(fwidth(vWp)); gCu = length(fwidth(normalize(vNormal))) / max(gPx, 1e-4);
+vec3 sCol, sBmp; float sRo, sMe, sGl; gPx = length(fwidth(vWp)); gCu = length(fwidth(normalize(vNormal))) / max(gPx, 1e-4); gH = gTr = 0.; gW = vWt;
 #ifdef SEE
 if (uFocus.w > SEE) { vec3 ab = uFocus.xyz - cameraPosition, ap = vWp - cameraPosition; float tt = dot(ap, ab) / dot(ab, ab); float dd = length(ap - ab*tt); float keep = min(max(smoothstep(1.1, 2.5, dd), smoothstep(.80, .95, tt)), smoothstep(1.3, 2.6, length(ap))); keep = max(keep, SEE*(2. - uFocus.w)); ivec2 px = ivec2(gl_FragCoord.xy) & 3; float by = float((px.x*5 + px.y*11 + px.x*px.y*3) % 16) / 16. + .03; if (keep < by) discard; }
 #endif
@@ -152,7 +207,8 @@ sCol *= mix(vec3(.88,.94,1.02), vec3(1.12,1.06,.92), vTint);
 diffuseColor.rgb = sCol;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = sRo;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = sMe;')
       .replace('#include <normal_fragment_maps>', `
-if (sBmp.y > 0.) { vec3 q = vOp*sBmp.x; vec3 fw3 = fwidth(q); float fw = max(fw3.x, max(fw3.y, fw3.z)), fade = 1. - smoothstep(.05, .24, fw);
+if (gH != 0.) { vec2 d = vec2(dFdx(gH), dFdy(gH)); normal = bumpN(-vViewPosition, normal, d * min(1., .8 * gPx / max(length(d), 1e-7)), faceDirection); }
+else if (sBmp.y > 0.) { vec3 q = vOp*sBmp.x; vec3 fw3 = fwidth(q); float fw = max(fw3.x, max(fw3.y, fw3.z)), fade = 1. - smoothstep(.05, .24, fw);
  if (fade > .01) { float h = (vn(q)*.7 + vn(q*2.3+4.)*.3) * sBmp.y * .55 / sBmp.x * fade; normal = bumpN(-vViewPosition, normal, vec2(dFdx(h), dFdy(h)), faceDirection); } }
 #ifdef TERRAIN
 if (gRock > .02) { float h = gStr.x * .30 * gRock * (1. - smoothstep(.012,.06, gPx)); vec2 d = vec2(dFdx(h), dFdy(h)); float dl = length(d) / max(gPx, 1e-4); normal = bumpN(-vViewPosition, normal, d * min(1., 1.1/max(dl, 1e-4)), faceDirection); }
@@ -161,6 +217,7 @@ if (gRock > .02) { float h = gStr.x * .30 * gRock * (1. - smoothstep(.012,.06, g
       .replace('#include <aomap_fragment>', `
 { float ao = vAo; vec3 ac = mix(vec3(ao), vec3(1.), sCol*(1.-ao)*.55); reflectedLight.indirectDiffuse *= ac; reflectedLight.directDiffuse *= mix(vec3(1.), ac, .45);
  float so = clamp(pow(saturate(dot(geometryNormal, geometryViewDir)) + ao, exp2(-16.*sRo - 1.)) - 1. + ao, 0., 1.); reflectedLight.indirectSpecular *= so; reflectedLight.directSpecular *= mix(1., ao, .5);
+ if (gTr > 0.) { float sw = max(0., dot(normalize(vWp - cameraPosition), uSun)); reflectedLight.indirectDiffuse += sCol * vec3(1.15,1.02,.45) * (.16 + .75*sw*sw*sw) * ao * ao * gTr; }
  float rim = pow(1. - saturate(dot(geometryNormal, geometryViewDir)), 3.); reflectedLight.indirectDiffuse += rim * sBmp.z * (sCol*.6+.25) * ao * .8; }`)
       .replace('#include <tonemapping_fragment>', `
 { float dist = length(vViewPosition); float hz = (1. - exp(-max(0., dist - uHazeK.x) * uHazeK.y)) * uHazeK.z; vec3 vd = normalize(vWp - cameraPosition);
