@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:solo": "tsc --noEmit && vite build --mode solo --outDir dist-solo",
     "preview": "vite preview",
     "server": "tsx server/main.ts",
     "test": "vitest run",

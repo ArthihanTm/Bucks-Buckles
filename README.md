@@ -24,6 +24,7 @@ Danach <http://localhost:8787> öffnen. Das Spiel beginnt ohne Menü direkt im e
 |---|---|
 | `npm run dev` | Entwicklungsversion auf <http://localhost:5173>. Solo reicht das allein, für Koop zusätzlich `npm run server` starten. |
 | `npm run build` | Typen prüfen und fertige Fassung nach `dist/` schreiben |
+| `npm run build:solo` | Fassung ohne Koop nach `dist-solo/`, läuft auf jedem einfachen Webspace |
 | `npm run server` | Fertige Fassung und Koop-Server auf Anschluss 8787, nur auf diesem Computer erreichbar |
 | `npm run server -- --lan` | Dasselbe für alle im selben Netz. Die Adressen stehen in der Konsole. |
 | `npm test` | Alle automatischen Tests |
