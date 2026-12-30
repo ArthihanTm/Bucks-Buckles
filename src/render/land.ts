@@ -5,7 +5,7 @@ import { clamp, lerp, smooth, type V3 } from '../core/math';
 import { Rng, noise2 } from '../core/rng';
 import { pieceBoxes } from '../sim/chute';
 import { nearest, onRoad } from '../sim/maps/roads';
-import type { MapDef, ObstacleDef, PieceDef, Road } from '../sim/maps/types';
+import type { MapDef, ObstacleDef, PieceDef, PropDef, Road } from '../sim/maps/types';
 import { KERB, SHOULDER, knotSheets, knots, rag, span, stations, type Profile, type Sheet } from '../sim/roadmesh';
 import { terrainMesh, type TerrainMesh } from '../sim/terrain';
 import type { View } from '../sim/types';
@@ -78,7 +78,7 @@ export class Land {
     }
     // weiche Verdeckung in Mulden
     const nx = xs.length; for (let j = 1; j < zs.length - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = j * nx + i, y = pos[k * 3 + 1]; let up = 0; for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const q = clamp(j + b, 0, zs.length - 1) * nx + clamp(i + a, 0, nx - 1), d = Math.hypot(pos[q * 3] - pos[k * 3], pos[q * 3 + 2] - pos[k * 3 + 2]); up += clamp((pos[q * 3 + 1] - y) / d, 0, 1); } am[k * 2] = Math.round(255 * clamp(1 - up * 0.13, 0.35, 1)); }
-    g.setAttribute('am', new THREE.BufferAttribute(am, 2)); g.setAttribute('tw', new THREE.BufferAttribute(tw, 4)); const t = mesh(g, true, { terrain: true, fine: true }); this.root.add(t);
+    g.setAttribute('am', new THREE.BufferAttribute(am, 2)); g.setAttribute('tw', new THREE.BufferAttribute(tw, 4)); const t = mesh(g, true, { terrain: true, fine: true }); t.customDepthMaterial = new THREE.MeshDepthMaterial({ polygonOffset: true, polygonOffsetFactor: 5, polygonOffsetUnits: 4 }); this.root.add(t); // Hänge im Streiflicht würfen sonst Körnung auf sich selbst
   }
   private roads() {
     const flat: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = [], rnd = new Rng(3);
@@ -147,8 +147,14 @@ export class Land {
     if (this.m.id !== 'home') { const t = make('tor', { fine: true }), g = this.m.gate; t.position.set(...g.p); t.position.y = this.m.height(g.p[0], g.p[2]); t.rotation.y = g.yaw; this.root.add(t); for (const s of [-1, 1]) { const f = make('feder'); f.position.set(g.p[0] + Math.cos(g.yaw) * s * 6.4, g.p[1] - 0.1, g.p[2] - Math.sin(g.yaw) * s * 6.4); this.flags.push(f.parts.tuch); this.root.add(f); } }
   }
   private makeSign(o: ObstacleDef) { if (MODELS.schildblatt) { const g = make('schildblatt', { fine: true }); g.position.set(...o.p); this.sign = g; this.root.add(g); return; } const g = new THREE.Group(), p = mesh(plank(o.s[0] * 2, o.s[1] * 1.1, o.s[2] * 2, 'bank2', 1, 0.45)), f = mesh(plank(o.s[0] * 1.7, o.s[1] * 0.7, o.s[2] * 2 + 0.06, 'mail', 1, 0.4)); p.position.y = f.position.y = o.s[1] * 0.35; const post = rod(V(0, -o.s[1], 0), V(0, o.s[1], 0), 0.14, 'steel'), pm = mesh(post.g); pm.applyMatrix4(post.m); g.add(p, f, pm); g.position.set(...o.p); this.sign = g; this.root.add(g); }
+  /** Leitungen von Mast zu Mast, mit Durchhang. Am angenagten Mast hängen sie tiefer. */
+  private wires() {
+    const l = this.m.props.filter((p) => p.asset === 'pole' || p.asset === 'mast'), g: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = [], top = (p: PropDef, q: number): THREE.Vector3 => new THREE.Vector3(p.asset === 'mast' ? 0.3 + q : q, 6.06 - (p.asset === 'mast' ? q * 0.05 : 0), 0).applyMatrix4(mat4(p.p, Q(0, p.yaw), p.s));
+    for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i]; if (Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) > 60) continue; for (const q of [-0.85, 0.85]) { const s = top(a, q), e = top(b, top(a, 0.85).distanceTo(top(b, 0.85)) + top(a, -0.85).distanceTo(top(b, -0.85)) <= top(a, 0.85).distanceTo(top(b, -0.85)) + top(a, -0.85).distanceTo(top(b, 0.85)) ? q : -q), sag = 1.15 + (i % 3) * 0.35 + (q > 0 ? 0.25 : 0), pts = Array.from({ length: 11 }, (_, k) => { const f = k / 10, v = s.clone().lerp(e, f); v.y -= sag * 4 * f * (1 - f); return v; }); g.push({ g: paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, 0.028, 4, false), 'dark') }); } }
+    if (g.length) { const w = mesh(merge(g)); w.receiveShadow = false; this.root.add(w); }
+  }
   private props() {
-    const T = 42, by = new Map<string, { m: THREE.Matrix4; n: number }[]>();
+    this.wires(); const T = 42, by = new Map<string, { m: THREE.Matrix4; n: number }[]>();
     for (const [n, p] of this.m.props.entries()) {
       if (p.asset === 'mascot' || p.asset === 'scarecrow') { const g = make(p.asset, { fine: true }); g.position.set(...p.p); g.rotation.y = p.yaw + Math.PI; g.scale.setScalar(p.s); this.root.add(g); if (p.asset === 'mascot') this.mascot = g; else this.crow = g; continue; }
       const k = `${p.asset}|${Math.floor(p.p[0] / T)}|${Math.floor(p.p[2] / T)}`; (by.get(k) ?? by.set(k, []).get(k)!).push({ m: mat4(p.p, Q(0, p.yaw), p.s), n });
@@ -271,6 +277,7 @@ class Grass {
     const T = this.T, rnd = new Rng(((i * 73856093) ^ (j * 19349663)) >>> 0), n = Math.round(T * T * this.dens), a: THREE.Matrix4[] = [], b: THREE.Matrix4[] = [], f: THREE.Matrix4[] = [];
     for (let k = 0; k < n; k++) {
       const x = (i + rnd.next()) * T, z = (j + rnd.next()) * T, s = this.g.at(x, z), r = rnd.next(), c = noise2(x * 0.16, z * 0.16) * 0.7 + noise2(x * 0.5, z * 0.5) * 0.3; if (s.g < 0.2 + r * 0.5 || c < -0.55 + r * 0.25) continue; // lichte Stellen
+      if (this.g.m.id === 'home' && Math.abs(x) < 3.3 && Math.abs(z + 13) < 2.7) continue; // im Tresor wächst nichts
       if (r > 0.975 && c > 0) { f.push(mat4([x, s.y - 0.02, z], Q(0, r * 50, 0), rnd.range(0.8, 1.5))); continue; } const y = Q(rnd.range(-0.12, 0.12), rnd.range(0, 6.28), rnd.range(-0.12, 0.12)), sc = rnd.range(0.7, 1.25) * (1 + c * 0.55);
       if (k % 6 === 0) b.push(mat4([x, s.y - 0.03, z], y, sc * 1.1)); else a.push(mat4([x, s.y - 0.03, z], y, sc));
     }

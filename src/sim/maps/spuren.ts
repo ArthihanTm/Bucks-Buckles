@@ -6,19 +6,26 @@ import type { ObstacleDef, PropDef, Road, SkidDef } from './types';
 /** Welcher Baum hier steht. Nahe am Weg ist fast jeder zweite angenagt und wieder verbunden: Die Biber waren schon da. */
 export const treeKind = (roads: Road[], x: number, z: number, base: 'pine' | 'puff', k: number) => { const h = Math.abs(Math.sin(x * 12.7 + z * 7.9) * 4375.5) % 1; return h < 0.45 && roads.some((r) => project(r, x, z).d < r.w + 9) ? `${base}2` : `${base}${k}`; };
 
+/** Prüft über ein Raster, ob ein Punkt Abstand zu allem hält, was schon steht. Jedes gegen jedes zu messen, kostete beim Laden eine halbe Sekunde. */
+export function apart(list: { p: V3; asset?: string }[], gap: (x: { asset?: string }) => number, cell = 8) {
+  const m = new Map<number, [number, number, number][]>(), key = (i: number, j: number) => i * 4096 + j, id = (v: number) => Math.floor(v / cell) + 2048;
+  for (const x of list) { const k = key(id(x.p[0]), id(x.p[2])); (m.get(k) ?? m.set(k, []).get(k)!).push([x.p[0], x.p[2], gap(x)]); }
+  return (x: number, z: number) => { const a = id(x), b = id(z); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (const q of m.get(key(i, j)) ?? []) if (Math.hypot(q[0] - x, q[1] - z) <= q[2]) return false; return true; };
+}
+
 /**
  * Felskissen an steilen Böschungen: liegen waagrecht in Lagen von einem Meter, der lange Durchmesser folgt der Höhenlinie.
  * Nur dort, wo die Strecke sie zeigt. Weiter weg übernimmt die Zeichnung des Bodens.
  */
 export function cushions(o: { roads: Road[]; bounds: [number, number, number, number]; height: (x: number, z: number) => number; keep: (x: number, z: number) => boolean; seed: number; reach?: number; steep?: number; max?: number }): PropDef[] {
   const out: PropDef[] = [], rnd = new Rng(o.seed), G = 1.7, reach = o.reach ?? 30, near = new Map<string, { p: V3; t: [number, number]; s: number }[]>(), key = (x: number, z: number) => `${Math.floor(x / 5)}|${Math.floor(z / 5)}`;
-  const cand: { x: number; z: number; d: number }[] = [];
+  const cand: { x: number; z: number; d: number }[] = [], steep = o.steep ?? 0.62, slope = (x: number, z: number): [number, number] => [(o.height(x + 0.9, z) - o.height(x - 0.9, z)) / 1.8, (o.height(x, z + 0.9) - o.height(x, z - 0.9)) / 1.8];
   for (let z = o.bounds[2] + 4; z < o.bounds[3] - 4; z += G) for (let x = o.bounds[0] + 4; x < o.bounds[1] - 4; x += G) {
-    const px = x + rnd.range(-0.7, 0.7), pz = z + rnd.range(-0.7, 0.7); if (!o.keep(px, pz)) continue; let d = 1e9, ok = true; for (const r of o.roads) { const q = project(r, px, pz).d - r.w; if (q < 2.6) { ok = false; break; } d = Math.min(d, q); } if (ok && d < reach) cand.push({ x: px, z: pz, d });
+    const px = x + rnd.range(-0.7, 0.7), pz = z + rnd.range(-0.7, 0.7); if (Math.hypot(...slope(px, pz)) < steep || !o.keep(px, pz)) continue; let d = 1e9, ok = true; for (const r of o.roads) { const q = project(r, px, pz).d - r.w; if (q < 2.6) { ok = false; break; } d = Math.min(d, q); } if (ok && d < reach) cand.push({ x: px, z: pz, d });
   }
   cand.sort((a, b) => a.d - b.d);
   for (const c of cand) {
-    if (out.length >= (o.max ?? 260)) break; const e = 0.9, h = o.height(c.x, c.z), gx = (o.height(c.x + e, c.z) - o.height(c.x - e, c.z)) / (2 * e), gz = (o.height(c.x, c.z + e) - o.height(c.x, c.z - e)) / (2 * e), g = Math.hypot(gx, gz); if (g < (o.steep ?? 0.62)) continue;
+    if (out.length >= (o.max ?? 260)) break; const h = o.height(c.x, c.z), [gx, gz] = slope(c.x, c.z), g = Math.hypot(gx, gz);
     const t: [number, number] = [-gz / g, gx / g], n = 1 / Math.hypot(1, g), k = rnd.int(3), s = rnd.range(0.95, 1.4), deep = 0.42 * s, layer = Math.round(h / 1.0) * 1.0, y = layer + rnd.range(-0.08, 0.08), sh = (y - h) / g; if (Math.abs(sh) > 1.2) continue; // auf die Höhe der Lage schieben
     const p: V3 = [c.x + (gx / g) * sh + gx * n * deep, y - n * deep, c.z + (gz / g) * sh + gz * n * deep]; let hit = false;
     for (let j = -1; j <= 1 && !hit; j++) for (let i = -1; i <= 1 && !hit; i++) for (const q of near.get(key(p[0] + i * 5, p[2] + j * 5)) ?? []) { const dx = p[0] - q.p[0], dz = p[2] - q.p[2], along = Math.abs(dx * t[0] + dz * t[1]), dy = Math.abs(p[1] - q.p[1]); if (dy < 0.62 && along < 1.25 * (s + q.s) && Math.hypot(dx, dz) < 1.6 * (s + q.s)) { hit = true; break; } }

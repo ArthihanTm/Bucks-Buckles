@@ -37,7 +37,7 @@ export class Coin {
 /** Haufen auf der Strasse: so viele Münzen, wie der Betrag hergibt. Ein Ring zeigt die Restzeit. */
 const SLOTS = (() => { const r = new Rng(9), l: { x: number; y: number; z: number; q: THREE.Quaternion; s: number }[] = []; let k = 0; for (let lay = 0; k < 90; lay++) for (let i = 0; i < Math.max(3, 34 - lay * 9); i++, k++) { const a = i * 2.4 + lay, d = Math.sqrt((i + 0.5) / 34) * 0.98; l.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: 0.05 + lay * 0.085 + r.range(0, 0.02), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(r.range(-1, 1) * (lay ? 0.28 : 0.1), r.range(0, 6.3), r.range(-1, 1) * (lay ? 0.28 : 0.1))), s: r.next() }); } return l.sort((p, q) => Math.hypot(p.x, p.z) + p.y * 2.3 - Math.hypot(q.x, q.z) - q.y * 2.3); })();
 export class Piles {
-  root = new THREE.Group(); mesh = coinMesh('muenze', 420); m = new Map<number, { ring: THREE.Mesh; s: number; y: number; q: THREE.Quaternion }>(); ringMat = new THREE.MeshBasicMaterial({ color: '#E8402F', transparent: true, opacity: 0.9, depthWrite: false });
+  root = new THREE.Group(); mesh = coinMesh('muenze_mittel', 420); m = new Map<number, { ring: THREE.Mesh; s: number; y: number; q: THREE.Quaternion }>(); ringMat = new THREE.MeshBasicMaterial({ color: '#E8402F', transparent: true, opacity: 0.9, depthWrite: false });
   constructor() { this.root.add(this.mesh); }
   /** per: so viele Dollar ist eine Münze im Bild wert */
   update(l: PileView[], dt: number, per: number) {

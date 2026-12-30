@@ -7,7 +7,7 @@ import { MAT, paint, uber } from './uber';
 
 const BONES = bonesRaw as unknown as Record<string, [string, number, number, number]>, NAMES = Object.keys(BONES);
 export type BeaverMode = 'foot' | 'surf' | 'slide' | 'drive' | 'ride' | 'hang';
-export interface BeaverState {
+export interface BeaverState { stow?: boolean;
   p: THREE.Vector3; q?: THREE.Quaternion; yaw: number; v: THREE.Vector3; mode: BeaverMode; ground: boolean; dt: number;
   tool?: Tool; board?: boolean; use?: number; gnaw?: boolean; kelle?: boolean; seal?: boolean; look?: THREE.Vector3 | null; mood?: number;
   /** Fahrt: Querkraft und Längskraft in g, Lenkung */
@@ -129,7 +129,7 @@ export class Beaver {
     const seal = !!s.seal, kUp = s.mode === 'foot' && (s.kelle || seal || this.swat > 0);
     for (const n of Object.keys(this.items)) this.items[n].visible = false;
     const Q = (x: number, y: number, z: number) => new THREE.Quaternion().setFromEuler(e0.set(x, y, z, 'YXZ')), Dir = (x: number, y: number, z: number, roll = 0) => { const d = V(x, y, z).normalize(), q = new THREE.Quaternion().setFromUnitVectors(Y, d); return q.multiply(new THREE.Quaternion().setFromAxisAngle(Y, roll)); };
-    let grip = -0.05, both = 0; const held: Record<string, Held> = { kelle: 'back', schaufel: 'back' }; if (kUp || s.mode === 'surf' || E('plug') > 0 || (ride && !!s.brace)) held.kelle = 'hand'; else if (seat) held.kelle = 'away'; if (seat) held.schaufel = 'away'; if (s.mode === 'surf') held.schaufel = 'board';
+    let grip = -0.05, both = 0; const held: Record<string, Held> = { kelle: 'back', schaufel: 'back' }; if (kUp || s.mode === 'surf' || E('plug') > 0 || (ride && !!s.brace)) held.kelle = 'hand'; else if (seat || s.stow) held.kelle = 'away'; if (seat || s.stow) held.schaufel = 'away'; if (s.mode === 'surf') held.schaufel = 'board';
     this.dig += dt; if (use > this.useWas + 0.3 && tool === 'schaufel') this.dig = 0; this.useWas = use; if (this.soil) this.soil.visible = this.dig > 0.1 && this.dig < 0.27;
     if (work && kUp) {
       if (this.swat > 0) { const w = 1 - this.swat, a = lerp(1.5, -1.5, smooth(0, 0.7, w)); hr.set(Math.sin(a) * 0.45, 0.45, -Math.cos(a) * 0.42 - 0.05); toolQ = Q(-1.35, -a, 0); hl.set(-0.3, 0.55, -0.2); b.spine.rotation.y = -a * 0.35; }

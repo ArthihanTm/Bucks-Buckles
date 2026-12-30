@@ -1,5 +1,5 @@
 import type { Result } from '../sim/types';
-export const money = (n: number) => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'")} $`;
+export const money = (n: number) => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'")}\u00a0$`; // geschütztes Leerzeichen: das $ bleibt bei der Zahl
 export const secs = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 /** Ursache eines Verlusts: Name für die Anzeige und trockener Kommentar für die Abrechnung */
 const CAUSE: [RegExp, string, string[]][] = [

@@ -3,7 +3,7 @@ import { lerp, smooth, type V3 } from '../../core/math';
 import { Rng, fbm } from '../../core/rng';
 import { bodies } from './koerper';
 import { blendRoads, buildRoad, nearest, onRoad } from './roads';
-import { cushions, filed, traces, treeKind } from './spuren';
+import { apart, cushions, filed, traces, treeKind } from './spuren';
 import type { MapDef, ObstacleDef, PropDef } from './types';
 
 /** Versteck: Hof am trockenen Bach, darum herum eine kurze Runde mit zwei Brücken, Kuppe und enger Kurve */
@@ -49,7 +49,8 @@ props.push({ asset: 'leine', p: at(-15.6, -6.6), yaw: 0.42, s: 1 }, { asset: 'lo
 props.push({ asset: 'boat', p: at(17, -25.6, 0.1), yaw: 0.5, s: 1 }, { asset: 'tor', p: at(-31, 7.2), yaw: 2.2, s: 1 });
 
 props.push(...filed(props, roads, [['kuppe', 20]], at), ...traces([['tafel5', 'runde1', 26, 1.8, -0.1], ['felsgurt', 'kuppe', 34, 3.4, 0.2], ['spule', 'runde2', 30, -2.8, 0.8]], roads, at), { asset: 'pause', p: at(10.8, 2.6), yaw: 0.5, s: 1 }, { asset: 'stativ', p: at(-4.6, -7.4), yaw: 0.7, s: 1 }, { asset: 'spule', p: at(18.2, -5.2), yaw: 0.6, s: 1 });
-props.push(...cushions({ roads, bounds: [-88, 88, -88, 62], height, seed: 613, keep: (x, z) => !(Math.abs(x) < 25 && z > -22 && z < 24) && creekAt(x, z).d > creekAt(x, z).w * 0.5 && props.every((p) => Math.hypot(p.p[0] - x, p.p[2] - z) > 2.4) }));
+const platz = apart(props, () => 2.4);
+props.push(...cushions({ roads, bounds: [-88, 88, -88, 62], height, seed: 613, keep: (x, z) => !(Math.abs(x) < 25 && z > -22 && z < 24) && creekAt(x, z).d > creekAt(x, z).w * 0.5 && platz(x, z) }));
 obstacles.push(...bodies(props, 'h'));
 
 export const home: MapDef = {

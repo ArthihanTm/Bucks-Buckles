@@ -3,7 +3,7 @@ import { add, clamp, lerp, mul, smooth, yawTo, type V3 } from '../../core/math';
 import { Rng, fbm } from '../../core/rng';
 import { bodies, cornfield } from './koerper';
 import { blendRoads, blockades, buildRoad, fitPieces, nearest, onRoad } from './roads';
-import { closed, cushions, filed, slips, traces, treeKind, type Trace } from './spuren';
+import { closed, apart, cushions, filed, slips, traces, treeKind, type Trace } from './spuren';
 import type { MapDef, ObstacleDef, PieceDef, PropDef, SourceDef } from './types';
 
 const roads = [
@@ -159,7 +159,8 @@ props.push(...filed(props, roads, [['land1', 46], ['land2', 70], ['land2', 200]]
 ] satisfies Trace[], roads, at));
 put('pause', -10.4, 9.4, 2.5); put('spule', 9.6, 6.4, 0.5); put('stativ', 8.4, 0.6, 2.4);
 const slip = slips([['hof', 53, 1], ['land1', 86, 1], ['land2', 116, 1], ['land2', 232, -1]], roads, at); props.push(...slip.props);
-props.push(...cushions({ roads, bounds: [-160, 172, -138, 116], height, seed: 611, keep: (x, z) => !(x > -20 && x < 24 && z > -40 && z < 14) && Math.hypot(x - 47.5, z + 17) > 7 && channelAt(x, z).d > channelAt(x, z).w * 0.55 && props.every((p) => Math.hypot(p.p[0] - x, p.p[2] - z) > (p.asset === 'corn' ? 0.8 : 2.4)) }));
+const platz = apart(props, (p) => (p.asset === 'corn' ? 0.8 : 2.4));
+props.push(...cushions({ roads, bounds: [-160, 172, -138, 116], height, seed: 611, keep: (x, z) => !(x > -20 && x < 24 && z > -40 && z < 14) && Math.hypot(x - 47.5, z + 17) > 7 && channelAt(x, z).d > channelAt(x, z).w * 0.55 && platz(x, z) }));
 obstacles.push(...closed(roads.find((r) => r.id === 'muehle1')!, 10, 'mill', height, 1, 'tafel4'), ...closed(roads.find((r) => r.id === 'muehle2')!, 71, 'mill', height, -1, 'tafel4'));
 
 const corn = cornfield({ road: maize, roads, from: 44, to: maize.length - 16, deep: 11.5, keep: (x, z) => { const c = channelAt(x, z); return c.d > c.w + 0.8 && Math.hypot(x - 71, z - 44) > 1.4; }, at: (x, z) => at(x, z), id: 'maisfeld', seed: 5150 });

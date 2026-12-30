@@ -33,7 +33,7 @@ export class Load {
       // Über der Bordkante eine schräge Führung: was nur obenauf liegt, fällt nach innen zurück. Hinaus geht es allein über take().
       box(s * (b.x + 0.36), this.rim + 0.52, zc, 0.2, 0.7, L / 2 + 0.6, new THREE.Euler(0, 0, s * 0.42)); box(0, this.rim + 0.7, zc + s * (L / 2 + 0.36), b.x + 0.6, 0.7, 0.2, new THREE.Euler(-s * 0.42, 0, 0)); }
     if (kind === 'pickup') for (const s of [-1, 1]) this.w.createCollider(RAPIER.ColliderDesc.ball(0.6).setTranslation(s * 1.46, b.floor - 0.1, 1.95).setFriction(0.5)); // Radkästen
-    const m = coinMesh('muenze', this.max + 40); this.mesh = m; this.attr = m.geometry.getAttribute('inst') as THREE.InstancedBufferAttribute; this.low = coinMesh('muenze_grob', CELLS * 5); this.low.castShadow = false;
+    const m = coinMesh('muenze_mittel', this.max + 40, true, quality ? 'muenze' : '', quality > 1 ? 14 : 7); this.mesh = m; this.attr = m.geometry.getAttribute('inst') as THREE.InstancedBufferAttribute; this.low = coinMesh('muenze_grob', CELLS * 5, false);
     const r = new Rng(31); for (let i = 0; i < CELLS * 5; i++) this.slot.push({ x: ((i % NX) + 0.5 + r.range(-0.42, 0.42)) * (W / NX) - b.x, z: (Math.floor((i % CELLS) / NX) + 0.5 + r.range(-0.42, 0.42)) * (L / NZ) + b.z0, y: Math.floor(i / CELLS) * 0.045 - 0.13, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(r.range(-0.3, 0.3), r.range(0, 6.3), r.range(-0.3, 0.3))) });
     this.root.add(this.mesh, this.low);
   }

@@ -2,11 +2,16 @@ import * as THREE from 'three';
 import { solid } from './models';
 import { uber } from './uber';
 
+const DISC = new THREE.CylinderGeometry(0.168, 0.168, 0.1, 10), DARK = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), AT = new THREE.Vector3(), EYE = new THREE.Vector3();
 /** Münzen als Instanzen. inst: Verschattung durch Nachbarn und eine feste Zufallszahl je Münze, damit die Färbung beim Rutschen nicht wandert. */
-export function coinMesh(model: string, n: number, shadow = true) {
-  const src = solid(model), g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'am']) g.setAttribute(k, src.getAttribute(k)); g.setIndex(src.index); g.boundingSphere = src.boundingSphere;
-  const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 2).fill(1), 2); a.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) a.setY(i, (i * 0.618) % 1); g.setAttribute('inst', a);
-  const m = new THREE.InstancedMesh(g, uber({ coin: true, fine: true }), n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = m.receiveShadow = shadow; m.frustumCulled = false; m.count = 0; return m;
+export function coinMesh(model: string, n: number, shadow = true, close = '', reach = 5.5) {
+  const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 2).fill(1), 2); a.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) a.setY(i, (i * 0.618) % 1);
+  const shape = (name: string) => { const src = solid(name), g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'am']) g.setAttribute(k, src.getAttribute(k)); g.setIndex(src.index); g.boundingSphere = src.boundingSphere; g.setAttribute('inst', a); return g; }, g = shape(model);
+  const m = new THREE.InstancedMesh(g, uber({ coin: true, fine: true }), n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.receiveShadow = true; m.frustumCulled = false; m.count = 0;
+  if (close) { const fine = shape(close); m.onBeforeRender = (_r, _s, cam) => { m.geometry = AT.setFromMatrixPosition(m.matrixWorld).distanceTo(EYE.setFromMatrixPosition(cam.matrixWorld)) < reach ? fine : g; }; } // Prägung bis ins Letzte nur aus der Nähe
+  // Schatten wirft eine schlichte Scheibe: gleiche Lage, ein Fünfzigstel der Dreiecke
+  if (shadow) { const s = new THREE.InstancedMesh(DISC, DARK, n); s.instanceMatrix = m.instanceMatrix; s.castShadow = true; s.frustumCulled = false; Object.defineProperty(s, 'count', { get: () => m.count }); m.add(s); }
+  return m;
 }
 
 interface F { p: THREE.Vector3; v: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3; t: number; life: number; s: number; g: number; floor: number; mode: 'air' | 'roll' | 'spin' | 'rest'; hop: number; turn: number; k: number; seed: number; up: THREE.Vector3 }
@@ -14,7 +19,7 @@ const D = new THREE.Object3D(), Q = new THREE.Quaternion(), A = new THREE.Vector
 /** Freie Münzen auf der Strasse: fallen, prallen ab, laufen auf der Kante aus und kreiseln sich flach. Reine Zierde, der Betrag liegt in den Haufen der Simulation. */
 export class FreeCoins {
   l: F[] = []; mesh: THREE.InstancedMesh; attr: THREE.InstancedBufferAttribute;
-  constructor(readonly max: number) { this.mesh = coinMesh('muenze', max); this.attr = this.mesh.geometry.getAttribute('inst') as THREE.InstancedBufferAttribute; }
+  constructor(readonly max: number) { this.mesh = coinMesh('muenze_mittel', max); this.attr = this.mesh.geometry.getAttribute('inst') as THREE.InstancedBufferAttribute; }
   add(p: THREE.Vector3, v: THREE.Vector3, o: Partial<F> = {}) { if (this.l.length >= this.max) this.l.shift(); this.l.push({ p: p.clone(), v: v.clone(), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(0, 6), rnd(0, 6), rnd(0, 6))), w: new THREE.Vector3(rnd(-9, 9), rnd(-4, 4), rnd(-9, 9)), t: 0, life: 8, s: 1, g: 14, floor: -99, mode: 'air', hop: 0, turn: rnd(-1.6, 1.6), k: 0, seed: Math.random(), up: Y.clone(), ...o }); }
   step(dt: number, ground: (x: number, z: number, y: number) => number) {
     this.l = this.l.filter((c) => (c.t += dt) < c.life); let i = 0; for (const c of this.l) {

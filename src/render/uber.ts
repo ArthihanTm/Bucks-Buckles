@@ -100,7 +100,7 @@ float gPx, gCu;
 void surf(int i, vec3 q, out vec3 col, out float ro, out float me, out vec3 bmp, out float gl){
  vec4 a = texelFetch(uMat, ivec2(i,0),0), b = texelFetch(uMat, ivec2(i,1),0), k = texelFetch(uMat, ivec2(i,2),0), e = texelFetch(uMat, ivec2(i,3),0);
  float t = mix(smoothstep(k.w, e.x, fbmN(q*k.xyz)), .5, smoothstep(.45, 1.5, gPx*max(k.x, max(k.y, k.z)))); col = mix(a.rgb, b.rgb, t); ro = a.a; me = b.a; bmp = e.yzw; vec4 x = texelFetch(uMat, ivec2(i,4),0); gl = x.x;
- if (x.y > 0.) { float f = 1. - smoothstep(.25, .9, gPx*x.z); if (f > .01) { vec3 dq = q*k.xyz/max(k.x, max(k.y, k.z))*x.z; col *= 1. + (vn(dq)*.62 + vn(dq*2.1+5.)*.38 - .5) * 2. * x.y * f; } }
+ if (x.y > 0.) { float f = 1. - smoothstep(.12, .45, gPx*x.z); if (f > .01) { vec3 dq = q*k.xyz/max(k.x, max(k.y, k.z))*x.z; col *= 1. + (vn(dq)*.62 + vn(dq*2.1+5.)*.38 - .5) * 2. * x.y * f; } }
  if (x.w > 0.) { float wn = vn(q*21.)*.6 + vn(q*47.)*.4, w = smoothstep(7., 20., gCu * (.35 + wn*1.3)) * x.w * (1. - smoothstep(.02, .06, gPx)); col = mix(col, col*.45 + vec3(.40,.36,.31), w); ro = mix(ro, .8, w); }
 #ifdef WALL
  vec4 y = texelFetch(uMat, ivec2(i,5),0);
@@ -137,7 +137,7 @@ surf(vMi, vOp, sCol, sRo, sMe, sBmp, sGl);
   float big = vn(vWp*.055+11.), clo = smoothstep(.52,.66, vn(vWp*.33+4.) + n2*.25); sCol = mix(sCol, sCol*vec3(1.17,1.08,.80), smoothstep(.45,.72,big)*.55*gw); sCol = mix(sCol, sCol*vec3(.74,.90,.86), clo*.5*gw);
   float ff = 1. - smoothstep(.035,.16, gPx); if (ff > .01) { vec3 w = vWp + (vn(vWp*1.7)-.5)*.4; float bl = vn(w*7.5)*.42 + vn(w*19.+3.)*.58*(1. - smoothstep(.02,.07, gPx)) + .29*smoothstep(.02,.07, gPx); sCol *= mix(vec3(1.), mix(vec3(.72,.80,.86), vec3(1.22,1.17,.96), smoothstep(.22,.78, bl)), .85*ff*gw); } }
  LAYER(M_CLIFF, wc)
- gRock = wc; if (wc > .003) { gStr = strata(vWp, vWn); float far = smoothstep(.10,.55, gPx); sCol *= mix(1., mix(mix(.56, 1., gStr.y) * mix(.84, 1.14, gStr.z) * mix(.93, 1.07, vn(vWp*vec3(.6,9.,.6))), .93, far), wc); }
+ gRock = wc; if (wc > .003) { gStr = strata(vWp, vWn); float far = smoothstep(.10,.55, gPx); sCol *= mix(1., mix(mix(.56, 1., gStr.y) * mix(.84, 1.14, gStr.z) * mix(1., mix(.93, 1.07, vn(vWp*vec3(.6,9.,.6))), 1. - smoothstep(.015,.05, gPx)), .93, far), wc); }
  sCol *= 1. + n2*.10; }
 #endif
 #ifdef VARY
@@ -146,7 +146,7 @@ sCol *= mix(vec3(.88,.94,1.02), vec3(1.12,1.06,.92), vTint);
 diffuseColor.rgb = sCol;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = sRo;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = sMe;')
       .replace('#include <normal_fragment_maps>', `
-if (sBmp.y > 0.) { vec3 q = vOp*sBmp.x; vec3 fw3 = fwidth(q); float fw = max(fw3.x, max(fw3.y, fw3.z)), fade = 1. - smoothstep(.35, 1.1, fw);
+if (sBmp.y > 0.) { vec3 q = vOp*sBmp.x; vec3 fw3 = fwidth(q); float fw = max(fw3.x, max(fw3.y, fw3.z)), fade = 1. - smoothstep(.05, .24, fw);
  if (fade > .01) { float h = (vn(q)*.7 + vn(q*2.3+4.)*.3) * sBmp.y * .55 / sBmp.x * fade; normal = bumpN(-vViewPosition, normal, vec2(dFdx(h), dFdy(h)), faceDirection); } }
 #ifdef TERRAIN
 if (gRock > .02) { float h = gStr.x * .30 * gRock * (1. - smoothstep(.012,.06, gPx)); vec2 d = vec2(dFdx(h), dFdy(h)); float dl = length(d) / max(gPx, 1e-4); normal = bumpN(-vViewPosition, normal, d * min(1., 1.1/max(dl, 1e-4)), faceDirection); }

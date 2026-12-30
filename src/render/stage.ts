@@ -21,6 +21,8 @@ export const SEATS = {
   pickup: [{ p: V(-0.44, 1.06, -0.5) }, { p: V(0.44, 1.06, -0.5) }, { p: V(-1.2, 2.74, -0.02), side: -1 }, { p: V(1.2, 2.74, -0.02), side: 1 }],
   van: [{ p: V(-0.45, 1.16, -1.22) }, { p: V(0.45, 1.16, -1.22) }, { p: V(-1.22, 2.9, 0.4), side: -1 }, { p: V(1.22, 2.9, 0.4), side: 1 }],
 } as Record<string, { p: THREE.Vector3; side?: -1 | 1 }[]>;
+/** Anteil des Sprungs ins Auto, nach dem die Werkzeuge vom Rücken im Halter stecken */
+const STOW = 0.72;
 interface Actor { b: Beaver; mode: string; hop: number; from: THREE.Vector3; pos: THREE.Vector3; moved: boolean; still: number; label?: string; /** Blick vom Schaden weg, solange der Prüfer abhakt */ away?: number; awayT?: number }
 export interface StageOpts { quality: 0 | 1 | 2; calm: boolean }
 
@@ -32,7 +34,7 @@ export class Stage {
   gl: THREE.WebGLRenderer; scene = new THREE.Scene(); sky: Sky; rig = new Rig(); land!: Land; flow: Flow; coin: Coin; piles = new Piles(); fx!: Fx; heap: Load | null = null; eff = V(0, -9.81, 0); truck!: Car; police = new Map<string, Car>(); cars = new Map<string, Car>(); crew = new Map<string, Actor>(); statist: Actor | null = null; home: HomeScene | null = null;
   world = new THREE.Group(); g = V(); gx = 0; gz = 0; pv = V(); t = 0; ghost: { key: string; o: THREE.Object3D } | null = null; cool = new Map<string, number>(); lastGold: number[] = []; overload = false; slow = 0; scale = 1; ms = 16; px = 1; me = ''; mapId = ''; spawnV = V(); honk = 0;
   constructor(readonly canvas: HTMLCanvasElement, readonly o: StageOpts) {
-    this.gl = new THREE.WebGLRenderer({ canvas, antialias: o.quality > 0, powerPreference: 'high-performance' }); this.gl.toneMapping = THREE.CustomToneMapping; this.gl.toneMappingExposure = 1.02; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.info.autoReset = false;
+    this.gl = new THREE.WebGLRenderer({ canvas, antialias: o.quality > 0, powerPreference: 'high-performance' }); this.gl.debug.checkShaderErrors = !!import.meta.env?.DEV; this.gl.toneMapping = THREE.CustomToneMapping; this.gl.toneMappingExposure = 1.02; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.info.autoReset = false;
     this.sky = new Sky(this.scene, this.gl, o.quality > 1 ? 3072 : o.quality > 0 ? 2048 : 1024); this.flow = new Flow(o.quality); this.coin = new Coin(); this.scene.add(this.world); this.resize();
   }
   resize() { const w = innerWidth, h = innerHeight; this.px = Math.min(devicePixelRatio || 1, this.o.quality > 1 ? 2 : this.o.quality > 0 ? 1.5 : 1) * this.scale; this.gl.setPixelRatio(this.px); this.gl.setSize(w, h, false); this.canvas.style.width = '100%'; this.canvas.style.height = '100%'; this.rig.cam.aspect = w / h; this.rig.cam.updateProjectionMatrix(); }
@@ -119,7 +121,7 @@ export class Stage {
     const vn = T3(v.truck.v), acc = vn.clone().sub(this.pv).multiplyScalar(1 / Math.max(dt, 0.004)).applyQuaternion(iq); if (dt > 0) this.pv.copy(vn); const drive = v.phase === 'drive' || v.phase === 'home', k = 1 - Math.exp(-dt * 9); this.gx += ((drive ? clamp(-acc.x / 9.81, -1.3, 1.3) : 0) - this.gx) * k; this.gz += ((drive ? clamp(acc.z / 9.81, -1.3, 1.3) : 0) - this.gz) * k;
     this.truck.update(v.truck, dt, amt, this.gx * 9.81, this.gz * 9.81); this.truck.root.updateMatrixWorld(true);
     this.truck.flap(v.phase === 'prep' || v.phase === 'flow' || v.phase === 'decide', dt, this.t < 0.2);
-    this.truck.tools(v.phase === 'drive' || v.phase === 'end' || (v.phase === 'board' && v.pt > 0.5) || (v.phase === 'home' && v.players.some((p) => p.mode === 'seat')));
+    this.truck.tools(v.phase === 'drive' || v.phase === 'end' || [...this.crew.values()].some((a) => a.mode === 'seat' && a.hop >= STOW)); // derselbe Moment, in dem sie vom Rücken verschwinden
     // Am Ziel ist das Gold schon verbucht, liegt aber noch hinten drauf
     const got = v.phase === 'end' && v.result?.kind === 'paid' ? v.result.paid : 0, held = got ? Math.min(got, v.cap.strap) : v.money.strapped, free = got ? got - held : v.money.loose;
     this.truck.straps(held, v.cargo.sx, v.cargo.sz, dt); { // wirksame Schwerkraft im Fahrzeugraum: was die Münzen spüren
@@ -153,7 +155,7 @@ export class Stage {
     const seats = SEATS[v.vehicle] ?? SEATS.pickup, keep = new Set<string>(), up = (a: Actor, p: PlayerView | null, i: number) => {
       const s = seats[i] ?? seats[1], w = this.truck.body.localToWorld(s.p.clone()), tq = this.truck.body.getWorldQuaternion(new THREE.Quaternion()), yaw = Math.atan2(...(([x, , z]) => [-x, -z] as [number, number])(V(0, 0, -1).applyQuaternion(tq).toArray()));
       if (a.mode !== 'seat') { a.mode = 'seat'; a.hop = 0; a.from.copy(a.pos); a.b.play('hop'); } const was = a.hop; a.hop = Math.min(1, a.hop + dt / 0.6); if (was < 1 && a.hop >= 1 && !s.side) a.b.play('buckle', true); const h = smooth(0, 1, a.hop), pos = a.hop < 1 ? a.from.clone().lerp(w, h).add(V(0, Math.sin(h * Math.PI) * 1.7, 0)) : w; a.pos.copy(pos);
-      const suck = p?.suck ?? 0, st: BeaverState = { p: pos, q: a.hop < 1 ? undefined : tq, yaw, v: T3(v.truck.v), mode: a.hop < 1 ? 'foot' : s.side ? 'hang' : i === 0 ? 'drive' : 'ride', ground: a.hop >= 1, dt, gx: this.gx * (this.o.calm ? 0.7 : 1), gz: this.gz, steer: v.truck.steer, rev: v.truck.rev, suck, aim: p?.aim ?? 0, brace: p?.brace ?? 0, wide: v.upgrades.includes('sucker'), side: s.side, horn: v.truck.horn, mark: v.mark && i > 0 ? (v.nav && v.nav.turn > 0 ? -1 : 1) : 0 }; a.b.update(st);
+      const suck = p?.suck ?? 0, st: BeaverState = { p: pos, q: a.hop < 1 ? undefined : tq, yaw, v: T3(v.truck.v), stow: a.hop >= STOW, mode: a.hop < 1 ? 'foot' : s.side ? 'hang' : i === 0 ? 'drive' : 'ride', ground: a.hop >= 1, dt, gx: this.gx * (this.o.calm ? 0.7 : 1), gz: this.gz, steer: v.truck.steer, rev: v.truck.rev, suck, aim: p?.aim ?? 0, brace: p?.brace ?? 0, wide: v.upgrades.includes('sucker'), side: s.side, horn: v.truck.horn, mark: v.mark && i > 0 ? (v.nav && v.nav.turn > 0 ? -1 : 1) : 0 }; a.b.update(st);
     };
     const mk = (temper: number, p: V3): Actor => { const b = new Beaver(temper); this.world.add(b.root); return { b, mode: '', hop: 1, from: T3(p), pos: T3(p), moved: false, still: 0 }; };
     for (const p of v.players) {

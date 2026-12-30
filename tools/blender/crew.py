@@ -149,12 +149,14 @@ def biber():
     return ao(A, .30)
 
 
-def muenze(name, kerben, d, R=.17, fein=False, grob=False):
+def muenze(name, kerben, d, R=.17, fein=False, grob=False, mittel=False):
     """Eine Münze liegt in der Ebene, d ist die halbe Dicke. kerben: Rillen im Rand, jede ist echte Geometrie."""
     A = Asset(name)
     # Rand: je Rille zwei Punkte aussen und zwei innen, damit die Rillen auch aus dem Fahrerblick lesbar bleiben
     if grob:
         W = [(6.2832 * i / kerben, 1.0) for i in range(kerben)]
+    elif mittel:   # Zickzack statt Zahnflanken, gleiche Rillenzahl
+        W = [(6.2832 * (i + o) / kerben, f) for i in range(kerben) for o, f in ((0, 1.0), (.5, .90))]
     else:
         W = [(6.2832 * (i + o) / kerben, f) for i in range(kerben) for o, f in ((-.29, 1.0), (.29, 1.0), (.41, .928), (.59, .928))]
     n = len(W)
@@ -173,6 +175,24 @@ def muenze(name, kerben, d, R=.17, fein=False, grob=False):
         for s in (1, -1):
             q = [(f * 1.06 * math.cos(a), f * 1.06 * math.sin(a), s * (d + .001)) for a, _ in W]
             raw(q, [tuple(range(n)) if s > 0 else tuple(range(n - 1, -1, -1))], "goldfill")
+    elif mittel:
+        # Aussen volle Rillenzahl, innen ein Achtzehneck: dazwischen ein Fächerring
+        k2 = kerben; I = lambda r, z: [(r * math.cos(6.2832 * i / k2), r * math.sin(6.2832 * i / k2), z) for i in range(k2)]
+        # Jede Flanke hat eigene Punkte, damit die Kante der Rille hart bleibt und nicht glattgebügelt wird
+        r, vs, fs = [reihe(R * .90, d), reihe(R, d * .66, 1), reihe(R, -d * .66, 1), reihe(R * .90, -d)], [], []
+        for i in range(n):
+            o = len(vs); vs += [q[(i + e) % n] for q in r for e in (0, 1)]
+            fs += [(o + 2 * k, o + 2 * k + 2, o + 2 * k + 3, o + 2 * k + 1) for k in range(3)]
+        raw(vs, fs, "gold")
+        for s in (1, -1):
+            u = lambda q: q if s > 0 else q[::-1]
+            vs, fs = I(f * 1.06, s * d * .97) + reihe(R * .90, s * d), []
+            for i in range(k2):
+                j, a0, a1, a2 = (i + 1) % k2, k2 + 2 * i, k2 + 2 * i + 1, k2 + (2 * i + 2) % n
+                fs += [u((i, a0, a1)), u((i, a1, j)), u((j, a1, a2))]
+            raw(vs, fs, "gold")
+            raw(I(f * 1.06, s * d * .97) + I(f, s * d * .54), [u((k2 + i, i, (i + 1) % k2, k2 + (i + 1) % k2)) for i in range(k2)], "gold")
+            raw(I(f * 1.02, s * d * .54), [u(tuple(range(k2)))], "goldfill")
     else:
         for s in (1, -1):
             r = [reihe(f, s * d * .52), reihe(f * 1.03, s * d * .60), reihe(f * 1.06, s * d * .96), reihe(R * .88, s * d), reihe(R * .955, s * d * .93, .55), reihe(R, s * d * .70, 1), reihe(R, 0, 1)]
@@ -309,7 +329,7 @@ def geraete():
     loft([(0, -.15, .02), (0, .02, 0), (0, .24, .0), (0, .44, 0)], [.08, .11, .17, .36], "steel", seg=24, flat=(1.35, .8)), ring((0, .45, 0), .36, .04, "red", (0, 1, 0), 28, 8), ell((0, .45, 0), (.42, .02, .28), "black")
     out.append(ao(A.part()))
     # Biberdollar: dicke Scheibe mit gefrästem Rand, erhabenem Kranz und zwei Schneidezähnen als Prägung
-    out += [muenze("muenze", 18, .052), muenze("muenze_fein", 30, .052, fein=True), muenze("muenze_grob", 9, .052, grob=True), muenze("muenze_mini", 14, .052, grob=True)]
+    out += [muenze("muenze", 18, .052), muenze("muenze_mittel", 18, .052, mittel=True), muenze("muenze_fein", 30, .052, fein=True), muenze("muenze_grob", 9, .052, grob=True), muenze("muenze_mini", 14, .052, grob=True)]
     A = Asset("tasse")
     loft([(0, 0, 0), (0, 0, .01), (0, 0, .11), (0, 0, .15)], [.055, .062, .085, .09], "post", seg=18), ring((0, 0, .15), .083, .012, "post", (0, 0, 1), 18, 6), ell((0, 0, .143), (.076, .076, .012), "trunk", nu=16, nv=6), ring((.10, 0, .08), .042, .013, "post", (0, 1, 0), 14, 6)
     out.append(ao(A.part()))

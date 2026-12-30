@@ -91,7 +91,7 @@ def kissen(k):
 def tafel(name, zeilen, w, h, size, lean=.04, pfosten=2, pfeil=0, hoch=1.35):
     """Handgemalte Tafel aus ungleichen Latten, am Rand angebissen"""
     A = Asset(name)
-    n = max(2, round(h / .30))
+    n, size = max(2, round(h / .30)), min(size, (w - .26) / (.70 * max(map(len, zeilen))))   # Schrift bleibt auf dem Brett
     for i in range(n):
         z = hoch - h / 2 + (i + .5) * h / n
         box((rnd.uniform(-.05, .05), -.06, z), (w + rnd.uniform(-.10, .10), .07, h / n * .96), "post", rot=(0, lean + rnd.uniform(-.012, .012), 0), r=.4, seg=2)
@@ -202,6 +202,6 @@ def spuren():
     zurr((-1.5, 0, .72), .13, .16, .05, .014), zurr((1.5, 0, .72), .13, .16, .05, .014), schnalle((1.5, -.19, .72), .2), ell((0, 0, 1.14), (.11, .09, .12), "rlamp"), box((0, 0, 1.04), (.2, .14, .06), "dark")
     fin(A)
 
-    for t in (("tafel0", ["FLUCHTWEG", "FREIHALTEN"], 2.0, .80, .27), ("tafel1", ["BITTE LANGSAM", "FLIEHEN"], 2.1, .82, .23), ("tafel2", ["LADUNG", "SICHERN.", "WIRKLICH."], 1.55, 1.05, .25), ("tafel3", ["BAUM", "ANGEMELDET"], 1.25, .62, .16), ("tafel4", ["BRÜCKE", "MACHT PAUSE"], 1.8, .80, .23), ("tafel5", ["UMWEG.", "GEWOLLT."], 1.5, .78, .25), ("tafel6", ["BRÜCKE TRÄGT.", "MEISTENS."], 1.9, .80, .21)):
+    for t in (("tafel0", ["FLUCHTWEG", "FREIHALTEN"], 2.0, .80, .27), ("tafel1", ["BITTE LANGSAM", "FLIEHEN"], 2.35, .82, .23), ("tafel2", ["LADUNG", "SICHERN.", "WIRKLICH."], 1.55, 1.05, .25), ("tafel3", ["BAUM", "ANGEMELDET"], 1.25, .62, .16), ("tafel4", ["BRÜCKE", "MACHT PAUSE"], 1.8, .80, .23), ("tafel5", ["UMWEG.", "GEWOLLT."], 1.5, .78, .25), ("tafel6", ["BRÜCKE TRÄGT.", "MEISTENS."], 1.9, .80, .21)):
         out.append(tafel(*t, lean=rnd.choice((-1, 1)) * rnd.uniform(.025, .06), pfosten=1 if t[0] == "tafel3" else 2, hoch=1.0 if t[0] == "tafel3" else 1.4))
     return out

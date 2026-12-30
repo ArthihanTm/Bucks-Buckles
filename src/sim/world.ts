@@ -661,23 +661,25 @@ export class World {
     if (!go && b[0]?.road === here.road) go = true;
     let path = [{ road: here.road, rev: !go }, ...(go ? a : b)];
     if (this.mark) { const k = path.findIndex((x) => x.road.id !== here.road.id), m = this.map.roads.find((r) => r.id === this.mark), node = go ? here.road.to : here.road.from; if (m && (m.from === node || m.to === node) && this.open(m)) { const rev = m.to === node; path = [...path.slice(0, Math.max(1, k)), { road: m, rev }, ...(findPath(roads, rev ? m.from : m.to, this.map.goalNode, () => true) ?? [])]; } }
-    let left = ahead, s = here.s, q = onRoad(here.road, s), rev = false, onr = here.road, turn = 0, turnD = 999, acc = 0, block = 999, road = here.road.id; const y0 = go ? on.yaw : on.yaw + Math.PI; let found = false;
+    let left = ahead, s = here.s, q = onRoad(here.road, s), rev = false, onr = here.road, turn = 0, turnD = 999, acc = 0, block = 999, pace = 99, road = here.road.id; const hold = 5.5 - 2.2 * clamp(this.led.b.loose / this.cap.max, 0, 1); // Querbeschleunigung, bei der diese Ladung noch nicht über die Bordkante geht
+    const y0 = go ? on.yaw : on.yaw + Math.PI; let found = false;
     for (const e of path) {
       const st = e.road === here.road ? here.s : e.rev ? e.road.length : 0, room = e.rev ? st : e.road.length - st;
       if (!found && left <= room) { s = e.rev ? st - left : st + left; q = onRoad(e.road, s); road = e.road.id; onr = e.road; rev = e.rev; found = true; }
       if (!found) left -= room;
       for (let u = 6; u < room && turnD > 900 && acc + u < 70; u += 6) { const y = onRoad(e.road, e.rev ? st - u : st + u).yaw + (e.rev ? Math.PI : 0), df = angDiff(y, y0); if (Math.abs(df) > 0.5) { turnD = acc + u; turn = Math.sign(df) * Math.min(1.6, Math.abs(angDiff(onRoad(e.road, e.rev ? Math.max(0, st - u - 16) : Math.min(e.road.length, st + u + 16)).yaw + (e.rev ? Math.PI : 0), y0))); } }
+      for (let u = 2; u < room && acc + u < 44; u += 4) { const y = (k: number) => onRoad(e.road, clamp(e.rev ? st - k : st + k, 0, e.road.length)).yaw, bend = Math.abs(angDiff(y(u + 4), y(u - 4))) / 8; if (bend > 0.008) pace = Math.min(pace, Math.sqrt(hold / bend + 2 * 4.2 * Math.max(0, acc + u - 5))); }
       for (const b of this.map.roadblocks) if (b.road === e.road.id) { const d = (e.rev ? st - b.at : b.at - st) + acc; if (d > 0) block = Math.min(block, d); }
       acc += room;
     }
-    return { block, p: q.p, d: turnD, turn, road, s, rev, onr, goal: path.reduce((x, e) => x + (e.road === here.road ? (e.rev ? here.s : e.road.length - here.s) : e.road.length), 0) };
+    return { block, pace, p: q.p, d: turnD, turn, road, s, rev, onr, goal: path.reduce((x, e) => x + (e.road === here.road ? (e.rev ? here.s : e.road.length - here.s) : e.road.length), 0) };
   }
 
   // ---------------------------------------------------------------- Ansicht
   carView(v: Vehicle, id: string, inp?: DriveInput, extra: Partial<CarView> = {}): CarView {
     return { id, kind: v.kind, p: v.pos.map(r3) as V3, q: v.quat.map((x) => Math.round(x * 1e4) / 1e4) as Q4, v: v.vel.map(r2) as V3, speed: r2(v.speed), steer: r3(v.steer), comp: v.wheels.map((w) => r3(w.comp)), spin: v.wheels.map((w) => r2(w.spin)), slip: v.wheels.map((w) => r2(w.slip)), brake: !!inp && (inp.brake > 0.1 && !v.reverse), rev: v.reverse && v.speed < -0.3, horn: false, ...extra };
   }
-  private navView(): View['nav'] { const n = this.navigate(this.truck.pos, this.truck.yaw); return n && { block: n.block, p: n.p.map(r2) as V3, d: r2(n.d), turn: r2(n.turn), road: n.road, goal: Math.round(n.goal) }; }
+  private navView(): View['nav'] { const n = this.navigate(this.truck.pos, this.truck.yaw); return n && { block: n.block, pace: r2(n.pace), p: n.p.map(r2) as V3, d: r2(n.d), turn: r2(n.turn), road: n.road, goal: Math.round(n.goal) }; }
   view(): View {
     const tr = this.truck, gold: number[] = []; for (const g of this.groups) { const p = g.body.translation(); gold.push(g.id, r2(p.x), r2(p.y), r2(p.z)); }
     const c = this.coin, m = this.map.mouths[this.route].p; let coin: V3 | null = null;

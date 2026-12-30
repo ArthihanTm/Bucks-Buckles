@@ -3,7 +3,7 @@ import { add, clamp, lerp, mul, smooth, yawTo, type V3 } from '../../core/math';
 import { Rng, fbm } from '../../core/rng';
 import { bodies } from './koerper';
 import { blendRoads, blockades, buildRoad, fitPieces, nearest, onRoad, project } from './roads';
-import { cushions, filed, slips, traces, treeKind, type Trace } from './spuren';
+import { apart, cushions, filed, slips, traces, treeKind, type Trace } from './spuren';
 import type { MapDef, ObstacleDef, PieceDef, PropDef, SourceDef } from './types';
 
 const roads = [
@@ -152,7 +152,8 @@ props.push(...filed(props, roads, [['ring', 60], ['nord', 30]], at), ...traces([
   ['felsgurt', 'ring', 26, 3.4, 0.2], ['tafel1', 'ring', 45, 1.8, -0.1], ['pause', 'ring', 82, 3.4, 0.4], ['tafel2', 'ring', 110, 1.8, -0.1], ['spule', 'ring', 141, -2.6, 1.8],
 ] satisfies Trace[], roads, at));
 const slip = slips([['ring', 74, -1], ['ring', 156, 1]], roads, at); props.push(...slip.props);
-props.push(...cushions({ roads, bounds: [-186, 82, -152, 90], height, seed: 612, keep: (x, z) => inner(x, z) < 0.25 && !(x > -22 && x < 26 && z > -42 && z < 14) && solid.every((o) => Math.hypot(o.p[0] - x, o.p[2] - z) > 8) && props.every((p) => Math.hypot(p.p[0] - x, p.p[2] - z) > 2.4) }));
+const platz = apart(props, () => 2.4), wide = apart(solid, () => 8);
+props.push(...cushions({ roads, bounds: [-186, 82, -152, 90], height, seed: 612, keep: (x, z) => inner(x, z) < 0.25 && !(x > -22 && x < 26 && z > -42 && z < 14) && wide(x, z) && platz(x, z) }));
 obstacles.push(...bodies(props));
 
 const ring = road('ring'), end = onRoad(ring, ring.length - 6), nx = end.t[2], nz = -end.t[0];
