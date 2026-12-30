@@ -155,7 +155,7 @@ def loft(pts, rad, m, seg=14, flat=(1, 1), ref=None, closed=False, tag="", caps=
 _font = None
 
 
-def text(t, c, size, m="ink", depth=.03, back=False, rot=0.0):
+def text(t, c, size, m="ink", depth=.03, back=False, rot=0.0, side=0):
     """Schildermalerei: Buchstaben aus der Titelschrift, lesbar von vorn (Blick nach +y), oder mit back von hinten."""
     global _font
     if _font is None:
@@ -167,13 +167,16 @@ def text(t, c, size, m="ink", depth=.03, back=False, rot=0.0):
         f.save(q)
         _font = bpy.data.fonts.load(str(q))
     cu = bpy.data.curves.new("t", "FONT")
-    cu.body, cu.font, cu.size, cu.align_x, cu.align_y, cu.extrude, cu.resolution_u = t, _font, size, "CENTER", "CENTER", depth / 2, 3
+    cu.body, cu.font, cu.size, cu.align_x, cu.align_y, cu.extrude, cu.resolution_u = t, _font, size, "CENTER", "CENTER", depth / 2, 2
     o = bpy.data.objects.new("t", cu)
     col.objects.link(o)
     me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     k = -1 if back else 1
     cs, sn = math.cos(rot), math.sin(rot)
-    vs = [(c[0] + k * (v.co.x * cs - v.co.y * sn), c[1] - k * v.co.z, c[2] + v.co.x * sn + v.co.y * cs) for v in me.vertices]
+    if side:   # auf der Seitenwand: 1 rechts, -1 links, lesbar von aussen
+        vs = [(c[0] + side * v.co.z, c[1] + side * (v.co.x * cs - v.co.y * sn), c[2] + v.co.x * sn + v.co.y * cs) for v in me.vertices]
+    else:
+        vs = [(c[0] + k * (v.co.x * cs - v.co.y * sn), c[1] - k * v.co.z, c[2] + v.co.x * sn + v.co.y * cs) for v in me.vertices]
     fs = [tuple(p.vertices) for p in me.polygons]
     bpy.data.objects.remove(o)
     r = raw(vs, fs, m)

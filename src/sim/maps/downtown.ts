@@ -2,7 +2,8 @@ import type { SurfaceId } from '../../config';
 import { add, clamp, lerp, mul, smooth, yawTo, type V3 } from '../../core/math';
 import { Rng, fbm } from '../../core/rng';
 import { bodies } from './koerper';
-import { blendRoads, blockades, buildRoad, fitPieces, nearest, onRoad } from './roads';
+import { blendRoads, blockades, buildRoad, fitPieces, nearest, onRoad, project } from './roads';
+import { cushions, filed, slips, traces, treeKind, type Trace } from './spuren';
 import type { MapDef, ObstacleDef, PieceDef, PropDef, SourceDef } from './types';
 
 const roads = [
@@ -131,7 +132,7 @@ let trees = 0;
 for (let i = 0; i < 2600 && trees < 240; i++) {
   const x = rnd.range(-178, 74), z = rnd.range(-144, 80), wild = 1 - inner(x, z); if (!free(x, z, 3.4) || (wild < 0.6 && park(x, z) < 0.5) || (wild > 0.6 && fbm(x * 0.03 + 9, z * 0.03) < -0.05)) continue;
   const s = rnd.range(1.5, 2.8), puff = wild < 0.6 || fbm(x * 0.02 - 5, z * 0.02) > 0;
-  props.push({ asset: puff ? `puff${rnd.int(2)}` : `pine${rnd.int(2)}`, p: at(x, z, -0.1), yaw: rnd.range(0, 6.28), s }); trees++;
+  props.push({ asset: treeKind(roads, x, z, puff ? 'puff' : 'pine', rnd.int(2)), p: at(x, z, -0.1), yaw: rnd.range(0, 6.28), s }); trees++;
 }
 for (let i = 0, n = 0; i < 500 && n < 70; i++) { const x = rnd.range(-176, 70), z = rnd.range(-140, 76); if (!free(x, z, 2.1) || inner(x, z) > 0.4) continue; props.push({ asset: rnd.next() < 0.4 ? `rock${rnd.int(3)}` : 'bush', p: at(x, z, -0.05), yaw: rnd.range(0, 6.28), s: rnd.range(1.05, 1.8) }); n++; }
 const deco = (asset: string, x: number, z: number, yaw: number, s = 1) => props.push({ asset, p: at(x, z), yaw, s });
@@ -139,8 +140,19 @@ for (const [x, z] of [[-26.4, 11.9], [-48.6, 11.8], [7.4, 12.6], [22.6, 11.9], [
 for (const [x, z, y] of [[-36.8, 11.9, Math.PI], [4.2, 13.2, Math.PI], [-9.8, -80.6, Math.PI], [-75.2, -23, -Math.PI / 2]] as const) deco('sitzbank', x, z, y);
 for (const [x, z, y] of [[-13.4, 11.4, Math.PI], [-28.2, -0.9, 0], [11.6, -0.6, 0]] as const) deco('parkuhr', x, z, y);
 deco('kran', -70, -98, 0.7); deco('geruestwand', -56.4, -84.6, Math.PI / 2 - 0.15); deco('schlauch', -88.5, -108.4, 0); deco('ordner', -63.4, -97.2, -2.6);
-for (let i = 0; i < 5; i++) { const q = onRoad(road('ring'), 20 + i * 34, -6.2); deco('pole', q.p[0], q.p[2], q.yaw); }
+for (let i = 0; i < 5; i++) { const q = onRoad(road('ring'), 20 + i * 34, -6.2); deco(i % 3 === 1 ? 'mast' : 'pole', q.p[0], q.p[2], q.yaw); }
 
+// Spuren der Crew: Häuser fachgerecht abgestützt, Umwege angeschrieben, alte Ausrutscher am Ring geflickt
+H.forEach(([, x, z, , hw, hd], i) => {
+  if (i % 3 !== 1) return; const o = obstacles.find((q) => q.id === `haus-${i}`)!, y = o.yaw!, c = Math.cos(y), s = Math.sin(y);
+  for (const sd of i % 2 ? [1, -1] : [-1, 1]) { const u = sd * hw * 0.62, v = hd + 1.86, px = x + u * c + v * s, pz = z - u * s + v * c; if (roads.some((r) => project(r, px, pz).d < r.w + 1.0) || obstacles.some((q) => q !== o && Math.hypot(q.p[0] - px, q.p[2] - pz) < 1.6 + (q.kind === 'house' ? 3.2 : 0)) || props.some((q) => Math.hypot(q.p[0] - px, q.p[2] - pz) < 1.9)) continue; deco('stuetze', px, pz, y); break; }
+});
+props.push(...filed(props, roads, [['ring', 60], ['nord', 30]], at), ...traces([
+  ['tafel0', 'haupt', 10, -1.6, 0.1], ['tafel5', 'nord', 24, 1.9, -0.1], ['spule', 'nord', 49, -2.6, 0.8], ['stativ', 'nord', 79, 2.4, 1.4],
+  ['felsgurt', 'ring', 26, 3.4, 0.2], ['tafel1', 'ring', 45, 1.8, -0.1], ['pause', 'ring', 82, 3.4, 0.4], ['tafel2', 'ring', 110, 1.8, -0.1], ['spule', 'ring', 141, -2.6, 1.8],
+] satisfies Trace[], roads, at));
+const slip = slips([['ring', 74, -1], ['ring', 156, 1]], roads, at); props.push(...slip.props);
+props.push(...cushions({ roads, bounds: [-186, 82, -152, 90], height, seed: 612, keep: (x, z) => inner(x, z) < 0.25 && !(x > -22 && x < 26 && z > -42 && z < 14) && solid.every((o) => Math.hypot(o.p[0] - x, o.p[2] - z) > 8) && props.every((p) => Math.hypot(p.p[0] - x, p.p[2] - z) > 2.4) }));
 obstacles.push(...bodies(props));
 
 const ring = road('ring'), end = onRoad(ring, ring.length - 6), nx = end.t[2], nz = -end.t[0];
@@ -160,7 +172,7 @@ export const downtown: MapDef = {
   vault: { p: [6, 10.65, -24.1], yaw: Math.PI }, vault2: { p: [9.1, 10.65, -24.1], yaw: Math.PI },
   lever: { p: [0.9, 0, 3.4] }, diverter: { p: [3.4, 0, 4.4] },
   barrel: [18.6, 5.2, -15.4],
-  pieces, sources, obstacles, props,
+  pieces, sources, obstacles, props, skids: slip.skids,
   gate: { p: end.p, yaw: end.yaw, half: 4.6 },
   startNode: 'start', goalNode: 'ziel',
   police: [{ p: [46, 0.6, 7.6], yaw: Math.PI / 2 }, { p: [34, 0.6, -77.4], yaw: Math.PI / 2 }, { p: [-122.6, 3, -109.5], yaw: 2.5 }],

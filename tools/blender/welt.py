@@ -1,42 +1,10 @@
 """Landschaft, Bauten und Requisiten. Vorderseite zeigt nach -y (im Spiel +z)."""
 from kit import *
-
-
-def tree(kind, k):
-    A = Asset(f"{kind}{k}")
-    # Stamm mit Wurzelansatz: er ist das Hindernis und muss von der Strasse aus zu sehen sein
-    loft([(0, 0, -.2), (0, 0, .02), (.03, 0, .22), (.05, 0, .7), (0, 0, 1.5)], [.24, .20, .145, .125, .10], "trunk", seg=12)
-    for i in range(4):
-        a = i * 1.6 + k + .4
-        loft([(.05 * math.cos(a), .05 * math.sin(a), .20), (.20 * math.cos(a), .20 * math.sin(a), .03), (.33 * math.cos(a), .33 * math.sin(a), -.09)], [.07, .065, .03], "trunk", seg=7)
-    if kind == "pine":
-        n = 4 + k
-        for i in range(n):
-            f = i / (n - 1)
-            r0, zz, nu, ph = 1.05 * (1 - f) ** .8 + .24, .98 + f * 1.86, 26, rnd.uniform(0, 6)
-            vs, fs = [], []
-            prof = ((.55, .02), (1.0, -.12), (1.03, .02), (.86, .22), (.50, .52), (.20, .80), (.02, .98))
-            for rr, hh in prof:
-                for j in range(nu):
-                    a = 6.2832 * j / nu
-                    w = abs(math.sin(a * 3.5 + ph))
-                    q = r0 * rr * (1 + .13 * w * rr + .07 * noise.noise(Vector((math.cos(a) * 2, math.sin(a) * 2, i + k * 5))))
-                    vs.append((q * math.cos(a), q * math.sin(a), zz + hh * (1 - .25 * f) - .12 * w * rr))
-            for r_ in range(len(prof) - 1):
-                fs += [(r_ * nu + j, r_ * nu + (j + 1) % nu, (r_ + 1) * nu + (j + 1) % nu, (r_ + 1) * nu + j) for j in range(nu)]
-            raw(vs, fs, "leaf")
-    else:
-        parts = []
-        for i in range(10):
-            a, f = i * 2.4 + k, i / 9
-            d, r_ = .64 * math.sin(math.pi * (f * .8 + .1)), rnd.uniform(.42, .62) * (1.1 - .35 * f)
-            parts.append(ell((d * math.cos(a), d * math.sin(a), 1.35 + f * 1.3), (r_, r_, r_ * .92), "leaf2", lump=.32))
-        merge(parts, "leaf2" if k == 0 else "leaf3", .085, 2, 900)
-    return ao(A.part(), .9)
+from spuren import spuren
 
 
 def natur():
-    out = [tree("pine", 0), tree("pine", 1), tree("puff", 0), tree("puff", 1)]
+    out = []
     for k in range(3):
         A = Asset(f"rock{k}")
         ell((0, 0, .18), (.62, .5 - k * .06, .40 + k * .08), "rock", .75, lump=.5, nu=16, nv=10)
@@ -423,4 +391,4 @@ def heim():
 
 
 if __name__ == "__main__":
-    write(ROOT / "public/models/welt.bbm", natur() + requisiten() + [bank(), muehle(), tresortuer("tresor", "red"), tresortuer("tresor2", "blue")] + figuren() + heim())
+    write(ROOT / "public/models/welt.bbm", spuren() + natur() + requisiten() + [bank(), muehle(), tresortuer("tresor", "red"), tresortuer("tresor2", "blue")] + figuren() + heim())

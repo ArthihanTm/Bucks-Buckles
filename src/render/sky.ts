@@ -22,9 +22,9 @@ export class Sky {
     const s2 = new THREE.Scene(), env = this.dome.clone(); env.material = (mat as THREE.ShaderMaterial).clone(); (env.material as THREE.ShaderMaterial).uniforms.uSun = U.uSun; (env.material as THREE.ShaderMaterial).uniforms.uGray = { value: 0.62 }; (env.material as THREE.ShaderMaterial).toneMapped = false; s2.add(env);
     const g = new THREE.Mesh(new THREE.CircleGeometry(300, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.30, 0.30, 0.20) })); g.rotation.x = -Math.PI / 2; g.position.y = -3; s2.add(g);
     for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.3, b = new THREE.Mesh(new THREE.SphereGeometry(6 + (i % 3) * 5, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.14, 0.24, 0.14) })); b.position.set(Math.cos(a) * 60, 1, Math.sin(a) * 60); s2.add(b); }
-    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(s2, 0.02, 0.1, 1000).texture; scene.environmentIntensity = 0.62; pm.dispose();
-    this.hemi = new THREE.HemisphereLight('#CFDDEA', '#C08A78', 0.5); scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight('#FFDCB2', 4.1); this.sun.castShadow = true; this.sun.shadow.mapSize.set(shadow, shadow); const c = this.sun.shadow.camera; c.near = 1; c.far = 190; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.045; this.sun.shadow.radius = 3.2; this.extent(34);
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(s2, 0.02, 0.1, 1000).texture; scene.environmentIntensity = 0.56; pm.dispose();
+    this.hemi = new THREE.HemisphereLight('#CFDDEA', '#C08A78', 0.42); scene.add(this.hemi);
+    this.sun = new THREE.DirectionalLight('#FFD9A8', 4.6); this.sun.castShadow = true; this.sun.shadow.mapSize.set(shadow, shadow); const c = this.sun.shadow.camera; c.near = 1; c.far = 190; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.045; this.sun.shadow.radius = 3.2; this.extent(34);
     scene.add(this.sun, this.sun.target, this.dome);
     const r = new Rng(5); for (let i = 0; i < 17; i++) { const w = make('wolke', {}, false), a = (i / 17) * 6.283 + r.range(-0.15, 0.15), d = r.range(230, 330); w.position.set(Math.cos(a) * d, r.range(48, 105), Math.sin(a) * d); w.scale.setScalar(r.range(5, 11)); w.rotation.y = -a + Math.PI / 2; this.clouds.add(w); }
     scene.add(this.clouds);

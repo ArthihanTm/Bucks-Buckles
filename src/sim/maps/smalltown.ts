@@ -3,6 +3,7 @@ import { add, clamp, lerp, mul, smooth, yawTo, type V3 } from '../../core/math';
 import { Rng, fbm } from '../../core/rng';
 import { bodies, cornfield } from './koerper';
 import { blendRoads, blockades, buildRoad, fitPieces, nearest, onRoad } from './roads';
+import { closed, cushions, filed, slips, traces, treeKind, type Trace } from './spuren';
 import type { MapDef, ObstacleDef, PieceDef, PropDef, SourceDef } from './types';
 
 const roads = [
@@ -133,7 +134,7 @@ for (let i = 0; i < 2600 && trees < 330; i++) {
   if (!free(x, z, 3.2) || channelAt(x, z).d < channelAt(x, z).w + 1.5 || fbm(x * 0.03 + 9, z * 0.03) < -0.02) continue;
   if (field(x, z)) continue;
   const s = rnd.range(1.5, 2.9), puff = fbm(x * 0.02 - 5, z * 0.02) > 0.05;
-  props.push({ asset: puff ? `puff${rnd.int(2)}` : `pine${rnd.int(2)}`, p: at(x, z, -0.1), yaw: rnd.range(0, 6.28), s });
+  props.push({ asset: treeKind(roads, x, z, puff ? 'puff' : 'pine', rnd.int(2)), p: at(x, z, -0.1), yaw: rnd.range(0, 6.28), s });
   trees++;
 }
 for (let i = 0, n = 0; i < 900 && n < 150; i++) {
@@ -146,8 +147,20 @@ for (let i = 0, n = 0; i < 900 && n < 150; i++) {
 for (const [x, z] of [[-14, 14], [8.6, 15.8], [18.4, 2.6], [-18.5, 7.4], [22, -4]] as const) props.push({ asset: 'stump', p: at(x, z), yaw: x, s: 1.1 });
 const put = (asset: string, x: number, z: number, yaw: number, s = 1) => props.push({ asset, p: at(x, z), yaw, s });
 put('mascot', -27, 12.6, 1.2); put('scarecrow', 71, 44, 2.6); put('pipehead', 77, -76, 0.4); put('boat', 45.4, 39.5, 0.7);
-for (let i = 0; i < 7; i++) { const q = onRoad(roads[9], 20 + i * 38, 6.2); put('pole', q.p[0], q.p[2], q.yaw); }
-for (let i = 0; i < 6; i++) { const q = onRoad(roads[5], 14 + i * 38, 6.2); put('pole', q.p[0], q.p[2], q.yaw); }
+for (let i = 0; i < 7; i++) { const q = onRoad(roads[9], 20 + i * 38, 6.2); put(i % 3 === 1 ? 'mast' : 'pole', q.p[0], q.p[2], q.yaw); }
+for (let i = 0; i < 6; i++) { const q = onRoad(roads[5], 14 + i * 38, 6.2); put(i % 3 === 1 ? 'mast' : 'pole', q.p[0], q.p[2], q.yaw); }
+
+// Spuren der Crew: Sie hat diese Strecke eingerichtet, gesichert und mehrmals verlassen
+props.push(...filed(props, roads, [['land1', 46], ['land2', 70], ['land2', 200]], at), ...traces([
+  ['tafel2', 'hof', 15, 1.9, 0.1], ['stativ', 'hof', 66, 2.6, 0.6], ['felsgurt', 'hof', 82, 3.6, 0.3], ['tafel0', 'hof', 99, 1.7, -0.1], ['spule', 'hof', 116, -2.6, 0.9],
+  ['tafel6', 'zufahrt', 13, 1.9, -0.12], ['tafel5', 'mais', 17, -2.2, 0.15],
+  ['felsgurt', 'land1', 34, 3.4, 0.2], ['tafel1', 'land1', 60, 1.8, -0.1], ['pause', 'land1', 116, 3.6, 0.5], ['spule', 'land1', 143, -2.8, 2.2],
+  ['tafel2', 'land2', 26, 1.8, -0.1], ['stativ', 'land2', 52, 2.4, 2], ['spule', 'land2', 98, 2.8, 0.7], ['felsgurt', 'land2', 152, 3.4, -0.2], ['tafel1', 'land2', 206, 1.8, -0.1], ['pause', 'land2', 243, 3.4, -0.6],
+] satisfies Trace[], roads, at));
+put('pause', -10.4, 9.4, 2.5); put('spule', 9.6, 6.4, 0.5); put('stativ', 8.4, 0.6, 2.4);
+const slip = slips([['hof', 53, 1], ['land1', 86, 1], ['land2', 116, 1], ['land2', 232, -1]], roads, at); props.push(...slip.props);
+props.push(...cushions({ roads, bounds: [-160, 172, -138, 116], height, seed: 611, keep: (x, z) => !(x > -20 && x < 24 && z > -40 && z < 14) && Math.hypot(x - 47.5, z + 17) > 7 && channelAt(x, z).d > channelAt(x, z).w * 0.55 && props.every((p) => Math.hypot(p.p[0] - x, p.p[2] - z) > (p.asset === 'corn' ? 0.8 : 2.4)) }));
+obstacles.push(...closed(roads.find((r) => r.id === 'muehle1')!, 10, 'mill', height, 1, 'tafel4'), ...closed(roads.find((r) => r.id === 'muehle2')!, 71, 'mill', height, -1, 'tafel4'));
 
 const corn = cornfield({ road: maize, roads, from: 44, to: maize.length - 16, deep: 11.5, keep: (x, z) => { const c = channelAt(x, z); return c.d > c.w + 0.8 && Math.hypot(x - 71, z - 44) > 1.4; }, at: (x, z) => at(x, z), id: 'maisfeld', seed: 5150 });
 props.push(...corn.props); obstacles.push(...corn.obstacles);
@@ -172,7 +185,7 @@ export const smalltown: MapDef = {
   vault: { p: [6, 8.5, -22.1], yaw: Math.PI }, vault2: { p: [9.1, 8.5, -22.1], yaw: Math.PI },
   lever: { p: [0.9, 0, 3.4] }, diverter: { p: [3.4, 0, 4.4] },
   barrel: [15.6, 6, -14.1],
-  pieces, sources, obstacles, props,
+  pieces, sources, obstacles, props, skids: slip.skids,
   gate: { p: end.p, yaw: end.yaw, half: 4.6 },
   startNode: 'start', goalNode: 'ziel',
   police: [{ p: [14, 0.6, 9.6], yaw: 1.25 }, { p: [100, 1.9, 15], yaw: 0 }],

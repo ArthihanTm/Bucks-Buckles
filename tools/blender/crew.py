@@ -288,6 +288,11 @@ def geraete():
     raw([(x, y, z) for y in (-.022, -.006) for x, z in ((-.10, .03), (.10, .03), (0, .17))], [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], "red")
     box((-.21, -.012, -.12), (.12, .01, .07), "truck", r=.5), ell((.21, -.012, .10), (.045, .01, .045), "gold")
     out.append(ao(A.part()))
+    A = Asset("schnalle")   # Sicherheitsgurt: absichtlich viel zu gross, vorne ist +y
+    box((0, 0, 0), (.33, .085, .27), "steel", r=.45, seg=3), box((0, .038, 0), (.215, .05, .155), "dark", r=.4, seg=2), box((0, .064, 0), (.135, .045, .088), "red", r=.5, seg=2)
+    for s in (-1, 1):   # Bügel für das Band und zwei Zähne, weil auch die Schnalle zur Crew gehört
+        box((s * .185, 0, 0), (.055, .05, .19), "steel", r=.5, seg=2), box((s * .034, .03, -.135), (.052, .045, .085), "tooth", r=.45, seg=2)
+    out.append(ao(A.part(), .3))
     A = Asset("stempel")
     loft([(0, 0, 0), (0, 0, .03), (0, 0, .05), (0, 0, .10), (0, 0, .14)], [.05, .05, .022, .02, .034], "red", seg=14)
     out.append(ao(A.part()))

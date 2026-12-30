@@ -55,6 +55,8 @@ export interface RouteDef { cars: { path: { road: string; rev?: boolean; off?: n
   needs?: string;
   /** wartet hier, bis die Flucht beginnt */
   hold?: { road: string; s: number } }[] }
+/** Bremsspur von from bis to (Meter), wandert quer vom Versatz a zum Versatz b */
+export interface SkidDef { road: string; from: number; to: number; a: number; b: number }
 export interface MapDef {
   id: MapId; name: string;
   bounds: [number, number, number, number];
@@ -89,6 +91,8 @@ export interface MapDef {
   pave?: (x: number, z: number) => number;
   /** Strassen, die am Ende in einem Tunnel verschwinden */
   tunnels?: string[];
+  /** alte Bremsspuren (nur Bild) */
+  skids?: SkidDef[];
   /** Bretter zu Beginn */
   boards?: number;
   stations?: { id: string; p: V3; yaw: number; name: string }[];

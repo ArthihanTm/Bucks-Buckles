@@ -21,7 +21,7 @@ export const SEATS = {
   pickup: [{ p: V(-0.44, 1.06, -0.5) }, { p: V(0.44, 1.06, -0.5) }, { p: V(-1.2, 2.74, -0.02), side: -1 }, { p: V(1.2, 2.74, -0.02), side: 1 }],
   van: [{ p: V(-0.45, 1.16, -1.22) }, { p: V(0.45, 1.16, -1.22) }, { p: V(-1.22, 2.9, 0.4), side: -1 }, { p: V(1.22, 2.9, 0.4), side: 1 }],
 } as Record<string, { p: THREE.Vector3; side?: -1 | 1 }[]>;
-interface Actor { b: Beaver; mode: string; hop: number; from: THREE.Vector3; pos: THREE.Vector3; moved: boolean; still: number; label?: string }
+interface Actor { b: Beaver; mode: string; hop: number; from: THREE.Vector3; pos: THREE.Vector3; moved: boolean; still: number; label?: string; /** Blick vom Schaden weg, solange der Prüfer abhakt */ away?: number; awayT?: number }
 export interface StageOpts { quality: 0 | 1 | 2; calm: boolean }
 
 const PATH = [V(0.44, 1.76, -1.30), V(0.52, 2.0, -1.05), V(0.62, 2.28, -0.72), V(0.86, 2.36, -0.3), V(1.16, 2.24, 0.25), V(1.5, 2.16, 0.95), V(1.56, 2.1, 1.7), V(1.5, 2.12, 2.5), V(1.62, 2.02, 3.4)];
@@ -76,7 +76,7 @@ export class Stage {
       case 'gnaw': this.fx.chips(p ?? [0, 0, 0], e.n === 0 ? 1 : 5, 0.8); break;
       case 'harvest': this.fx.chips(p!, 22, 1.2); this.fx.dust(p!, 9, 0.8); a?.b.play('cheer'); break;
       case 'creak': if (p) this.fx.chips(p, 2, 0.6); break;
-      case 'break': this.fx.chips(p!, 26, 1.4); this.fx.dust(p!, 9, 0.9); this.rig.shake(0.14); this.all('shock'); break;
+      case 'break': this.fx.chips(p!, 26, 1.4); this.fx.dust(p!, 9, 0.9); this.rig.shake(0.14); this.all('shock'); if (st && st.mode === 'foot') { st.b.play('haken', true); st.away = p ? Math.atan2(p[0] - st.pos.x, p[2] - st.pos.z) : 0; st.awayT = 4.2; } break;
       case 'seal': this.fx.dust(p!, 3, 0.4); if (a && a.b.temper === 3) a.b.play('plug'); break;
       case 'swat': if (a) { a.b.swat = 1; if (e.n) this.fx.coins(p!, 3, V(0, 2.4, 0), 1.2, 1.5); } break;
       case 'load': this.truck.squash = Math.max(this.truck.squash, 0.16); if (this.heap && p) this.truck.body.worldToLocal(this.heap.from.set(...p)); if (Math.random() < 0.10) this.fx.coins(p!, 1, V(0, 3, 0), 1.6, 1.4); break;
@@ -152,7 +152,7 @@ export class Stage {
   private people(v: View, dt: number) {
     const seats = SEATS[v.vehicle] ?? SEATS.pickup, keep = new Set<string>(), up = (a: Actor, p: PlayerView | null, i: number) => {
       const s = seats[i] ?? seats[1], w = this.truck.body.localToWorld(s.p.clone()), tq = this.truck.body.getWorldQuaternion(new THREE.Quaternion()), yaw = Math.atan2(...(([x, , z]) => [-x, -z] as [number, number])(V(0, 0, -1).applyQuaternion(tq).toArray()));
-      if (a.mode !== 'seat') { a.mode = 'seat'; a.hop = 0; a.from.copy(a.pos); a.b.play('hop'); } a.hop = Math.min(1, a.hop + dt / 0.6); const h = smooth(0, 1, a.hop), pos = a.hop < 1 ? a.from.clone().lerp(w, h).add(V(0, Math.sin(h * Math.PI) * 1.7, 0)) : w; a.pos.copy(pos);
+      if (a.mode !== 'seat') { a.mode = 'seat'; a.hop = 0; a.from.copy(a.pos); a.b.play('hop'); } const was = a.hop; a.hop = Math.min(1, a.hop + dt / 0.6); if (was < 1 && a.hop >= 1 && !s.side) a.b.play('buckle', true); const h = smooth(0, 1, a.hop), pos = a.hop < 1 ? a.from.clone().lerp(w, h).add(V(0, Math.sin(h * Math.PI) * 1.7, 0)) : w; a.pos.copy(pos);
       const suck = p?.suck ?? 0, st: BeaverState = { p: pos, q: a.hop < 1 ? undefined : tq, yaw, v: T3(v.truck.v), mode: a.hop < 1 ? 'foot' : s.side ? 'hang' : i === 0 ? 'drive' : 'ride', ground: a.hop >= 1, dt, gx: this.gx * (this.o.calm ? 0.7 : 1), gz: this.gz, steer: v.truck.steer, rev: v.truck.rev, suck, aim: p?.aim ?? 0, brace: p?.brace ?? 0, wide: v.upgrades.includes('sucker'), side: s.side, horn: v.truck.horn, mark: v.mark && i > 0 ? (v.nav && v.nav.turn > 0 ? -1 : 1) : 0 }; a.b.update(st);
     };
     const mk = (temper: number, p: V3): Actor => { const b = new Beaver(temper); this.world.add(b.root); return { b, mode: '', hop: 1, from: T3(p), pos: T3(p), moved: false, still: 0 }; };
@@ -169,9 +169,9 @@ export class Stage {
     const want = v.players.filter((p) => p.on).length < 3 && v.map !== 'home'; if (!want) { if (this.statist) { this.world.remove(this.statist.b.root); this.statist = null; } return; }
     if (!this.statist) { const used = v.players.map((p) => p.temper), tm = [3, 1, 2, 0].find((x) => !used.includes(x)) ?? 3; this.statist = mk(tm, v.truck.p); this.statist.hop = 0; }
     const s = this.statist, off = this.truck.root.localToWorld(V(-2.35, 0, 1.0)); off.y = this.land.ground.floor(off.x, off.z, 99);
-    if (v.phase === 'prep' || v.phase === 'flow' || v.phase === 'decide') { s.mode = 'foot'; s.pos.copy(off); const m = this.crew.get(this.me)?.pos ?? off, gold = v.gold.length ? V(v.gold[1], v.gold[2], v.gold[3]) : v.coin ? T3(v.coin) : m.clone().add(V(0, 1, 0)), yaw = Math.atan2(-(gold.x - off.x), -(gold.z - off.z)); s.still += dt; const prev = s.b.root.rotation.y; void prev; s.from.x = lerpAng(s.from.x, yaw, 1 - Math.exp(-dt * 5)); if (v.phase === 'flow' && this.ready('statist', 3.4)) s.b.play(s.b.temper === 1 ? 'clap' : this.pick<Emote>(['clap', 'nervous', 'calm'])); s.b.update({ p: s.pos, yaw: s.from.x, v: V(), mode: 'foot', ground: true, dt, look: gold, plan: v.phase === 'prep' ? 0.0 : 0 }); return; }
+    if (v.phase === 'prep' || v.phase === 'flow' || v.phase === 'decide') { s.mode = 'foot'; s.pos.copy(off); const m = this.crew.get(this.me)?.pos ?? off, gold = v.gold.length ? V(v.gold[1], v.gold[2], v.gold[3]) : v.coin ? T3(v.coin) : m.clone().add(V(0, 1, 0)), yaw = (s.awayT ?? 0) > 0 ? s.away! + 0.5 : Math.atan2(-(gold.x - off.x), -(gold.z - off.z)); s.awayT = Math.max(0, (s.awayT ?? 0) - dt); s.still += dt; const prev = s.b.root.rotation.y; void prev; s.from.x = lerpAng(s.from.x, yaw, 1 - Math.exp(-dt * 5)); if (v.phase === 'flow' && this.ready('statist', 3.4)) s.b.play(s.b.temper === 1 ? 'clap' : this.pick<Emote>(['clap', 'nervous', 'calm'])); s.b.update({ p: s.pos, yaw: s.from.x, v: V(), mode: 'foot', ground: true, dt, look: gold, plan: v.phase === 'prep' ? 0.0 : 0 }); return; }
     if (v.phase === 'board' && v.pt < 0.95) { s.mode = 'foot'; const w = this.truck.root.localToWorld(V(-1.75, 0, 1.3)); w.y = off.y + 0.45; s.pos.copy(w); s.b.update({ p: w, yaw: angDiff(this.truckYaw(v) - Math.PI / 2, 0), v: V(), mode: 'foot', ground: true, dt }); return; }
-    up(s, null, v.map === 'downtown' ? 3 : 2);
+    up(s, null, v.map === 'downtown' ? 2 : 3); // auf der Kurvenaussenseite der Karte, damit er in den engen Bögen waagrecht hängt
   }
   private truckYaw(v: View) { const f = V(0, 0, -1).applyQuaternion(new THREE.Quaternion(...v.truck.q)); return Math.atan2(-f.x, -f.z); }
   private lookAt(p: PlayerView, v: View): THREE.Vector3 | null { if (v.coin) return T3(v.coin); if (v.gold.length > 8) { let b: V3 | null = null, bd = 99; for (let i = 0; i < v.gold.length; i += 12) { const d = Math.hypot(v.gold[i + 1] - p.p[0], v.gold[i + 3] - p.p[2]); if (d < bd) { bd = d; b = [v.gold[i + 1], v.gold[i + 2], v.gold[i + 3]]; } } return b && T3(b); } if (p.target.startsWith('slot:')) { const d = this.land.pieces.get(p.target.slice(5))?.def; if (d) return T3(d.a).lerp(T3(d.b), 0.5); } const o = v.players.find((q) => q.id !== p.id && Math.hypot(q.p[0] - p.p[0], q.p[2] - p.p[2]) < 3.5); return o ? T3(o.p).add(V(0, 1, 0)) : null; }

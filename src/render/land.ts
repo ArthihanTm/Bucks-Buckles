@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { UpgradeId } from '../config';
-import { clamp, smooth, type V3 } from '../core/math';
+import { clamp, lerp, smooth, type V3 } from '../core/math';
 import { Rng, noise2 } from '../core/rng';
 import { pieceBoxes } from '../sim/chute';
 import { nearest, onRoad } from '../sim/maps/roads';
@@ -104,6 +104,8 @@ export class Land {
         for (let s = 17; s < r.length - 8; s += 31) { const q = onRoad(r, s, r.w * 0.45), g = paint(new THREE.CylinderGeometry(0.42, 0.46, 0.03, 20), 'steel', (_x, y) => (y > 0 ? 0.7 : 0.4)); flat.push({ g, m: mat4([q.p[0], q.p[1] + 0.008, q.p[2]], Q(0, q.yaw)) }); }
       }
     }
+    // alte Bremsspuren: zwei dunkle Bänder, die über den Rand hinausziehen
+    for (const k of this.m.skids ?? []) { const r = this.m.roads.find((x) => x.id === k.road)!, at = (s: number) => { const f = clamp((s - k.from) / (k.to - k.from), 0, 1); return lerp(k.a, k.b, f * f * (1.6 - 0.6 * f)); }; for (const w of [-0.84, 0.84]) flat.push({ g: band(r, [-0.15, 0.15].map((d) => ({ o: (s: number) => at(s) + w + d * smooth(k.from, k.from + 3, s), y: 0.016, ao: (s: number) => lerp(0.95, 0.42, smooth(k.from, k.from + 4, s)) })), 'road', k.from, k.to) }); }
     for (const k of knots(this.m, this.up)) { const s = knotSheets(this.m, this.up, k); for (const q of [...s.road, ...s.edge]) if (q.pos.length) flat.push({ g: sheetGeo(q, q.mat === 'earth' || q.mat === 'soil' ? 'track' : q.mat) }); }
     for (const id of this.m.tunnels ?? []) { const r = this.m.roads.find((x) => x.id === id)!, q = onRoad(r, r.length - 8), g = make('portal', { fine: true }); g.position.set(q.p[0], q.p[1], q.p[2]); g.rotation.y = q.yaw; this.root.add(g); }
     if (flat.length) { const m = mesh(merge(flat), false, { fine: true }); this.root.add(m); }
@@ -131,8 +133,9 @@ export class Land {
     const inst = new Map<string, { m: THREE.Matrix4; id: string; src: string }[]>();
     for (const o of this.m.obstacles) {
       if (o.hidden || o.kind === 'rail' || o.kind === 'railgap') { if (o.kind.startsWith('rail')) { const k = o.source ? `src:${o.source}` : 'rail'; (inst.get(k) ?? inst.set(k, []).get(k)!).push({ m: mat4(o.p, Q(0, o.yaw ?? 0)), id: o.id, src: o.source ?? '' }); } continue; }
+      if (o.unless && this.up.includes(o.unless)) continue;
       if (o.dynamic === 'sign') { this.makeSign(o); continue; }
-      const a = o.asset ?? ASSET[o.kind]; if (!a || !MODELS[a]) continue; const g = make(a, { fine: true }), y = o.shape === 'box' ? o.p[1] - o.s[1] : o.p[1]; g.position.set(o.p[0], y, o.p[2]); g.rotation.y = o.yaw ?? 0; g.scale.setScalar(o.scale ?? 1); if (o.kind === 'cone') this.cones[this.m.obstacles.filter((x) => x.kind === 'cone').indexOf(o)] = g;
+      const a = o.asset ?? ASSET[o.kind]; if (!a || !MODELS[a]) continue; const g = make(a, { fine: true, wall: o.kind === 'house' || o.kind === 'home' }), y = o.shape === 'box' ? o.p[1] - o.s[1] : o.p[1]; g.position.set(o.p[0], y, o.p[2]); g.rotation.y = o.yaw ?? 0; g.scale.setScalar(o.scale ?? 1); if (o.kind === 'cone') this.cones[this.m.obstacles.filter((x) => x.kind === 'cone').indexOf(o)] = g;
       if (o.group) { g.visible = false; g.userData.group = o.group; this.blocks.add(g); (this.obs.get(o.id) ?? this.obs.set(o.id, []).get(o.id)!).push(g); continue; }
       if (a === 'mill') this.wheel = g.parts.rad; (this.obs.get(o.source ?? o.id) ?? this.obs.set(o.source ?? o.id, []).get(o.source ?? o.id)!).push(g); this.root.add(g); if (!o.dynamic && o.kind !== 'cone') this.far(g);
       if (o.source && MODELS[o.kind === 'fence' ? 'fencebit' : 'stump'] && o.kind === 'fence') { const s = make('fencebit'); s.position.copy(g.position); s.rotation.y = g.rotation.y; s.visible = false; this.root.add(s); this.stubs.set(o.source, [s]); }
@@ -150,7 +153,7 @@ export class Land {
       if (p.asset === 'mascot' || p.asset === 'scarecrow') { const g = make(p.asset, { fine: true }); g.position.set(...p.p); g.rotation.y = p.yaw + Math.PI; g.scale.setScalar(p.s); this.root.add(g); if (p.asset === 'mascot') this.mascot = g; else this.crow = g; continue; }
       const k = `${p.asset}|${Math.floor(p.p[0] / T)}|${Math.floor(p.p[2] / T)}`; (by.get(k) ?? by.set(k, []).get(k)!).push({ m: mat4(p.p, Q(0, p.yaw), p.s), n });
     }
-    for (const [k, l] of by) { const a = k.split('|')[0], plant = /^(pine|puff|corn|bush)/.test(a), im = new THREE.InstancedMesh(solid(a), uber({ sway: plant, vary: true }), l.length); l.forEach((x, i) => { im.setMatrixAt(i, x.m); if (plant) { const p = this.m.props[x.n]; this.plants.set(x.n, { im, i, m: x.m, a, p: p.p, s: p.s, r: (a[0] === 'p' ? (a[1] === 'i' ? 1.15 : 0.95) : a === 'bush' ? 0.85 : 0.6) * p.s }); const k = `${Math.floor(p.p[0] / 6)}|${Math.floor(p.p[2] / 6)}`; (this.near.get(k) ?? this.near.set(k, []).get(k)!).push(x.n); } }); im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); this.root.add(im); this.far(im, plant ? 2 : 1); if (/^(corn|bush|rock|stump)/.test(a)) this.small.push(im); }
+    for (const [k, l] of by) { const a = k.split('|')[0], plant = /^(pine|puff|corn|bush)/.test(a), im = new THREE.InstancedMesh(solid(a), uber({ sway: plant, vary: true }), l.length); l.forEach((x, i) => { im.setMatrixAt(i, x.m); if (plant) { const p = this.m.props[x.n]; this.plants.set(x.n, { im, i, m: x.m, a, p: p.p, s: p.s, r: (a[0] === 'p' ? (a[1] === 'i' ? 1.15 : 0.95) : a === 'bush' ? 0.85 : 0.6) * p.s }); const k = `${Math.floor(p.p[0] / 6)}|${Math.floor(p.p[2] / 6)}`; (this.near.get(k) ?? this.near.set(k, []).get(k)!).push(x.n); } }); im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); this.root.add(im); if (!a.startsWith('tafel')) this.far(im, plant ? 2 : 1); if (/^(corn|bush|rock|stump)/.test(a)) this.small.push(im); }
   }
   /** Pflanzen, die auf Berührung reagieren: jede kennt ihren Platz in der Instanzliste */
   private plants = new Map<number, { im: THREE.InstancedMesh; i: number; m: THREE.Matrix4; a: string; p: V3; s: number; r: number }>(); private near = new Map<string, number[]>(); private moving = new Map<number, { t: number; k: number; x: number; z: number }>();
@@ -254,20 +257,20 @@ const ease = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) + M
 class Grass {
   root = new THREE.Group(); tiles = new Map<string, { near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[] }>(); tuft: THREE.BufferGeometry; big: THREE.BufferGeometry; flo: THREE.BufferGeometry; T = 12; R: number; N: number; dens: number;
   constructor(readonly g: Ground, q: number) {
-    this.R = q > 1 ? 58 : 40; this.N = q > 1 ? 30 : 20; this.dens = q > 1 ? 3.4 : 2.3; const rnd = new Rng(12);
+    this.R = q > 1 ? 58 : 40; this.N = q > 1 ? 30 : 20; this.dens = q > 1 ? 4.2 : 3.1; const rnd = new Rng(12);
     const make = (blades: number, hs: number, spread: number, seg: number) => {
       const P: number[] = [], N: number[] = [], A: number[] = [], I: number[] = [];
       for (let i = 0; i < blades; i++) { const a = i * 2.4 + rnd.range(-0.3, 0.3), r = rnd.range(0, spread), h = rnd.range(0.55, 1) * hs, b = rnd.range(0.25, 0.6) * h, w = 0.03 * (1 + hs), cx = Math.cos(a) * r, cz = Math.sin(a) * r, k = P.length / 3; for (let j = 0; j < seg; j++) { const f = j / seg, ww = w * (1 - f * 0.5), ox = cx + Math.cos(a) * b * f * f, oz = cz + Math.sin(a) * b * f * f; for (const s of [-1, 1]) { P.push(ox - Math.sin(a) * ww * s, h * f, oz + Math.cos(a) * ww * s); N.push(Math.cos(a) * 0.28, 0.93, Math.sin(a) * 0.28); A.push(Math.round(255 * (0.62 + f * 0.38)), MAT.grass); } } P.push(cx + Math.cos(a) * b, h, cz + Math.sin(a) * b); N.push(0, 1, 0); A.push(255, MAT.grass); for (let j = 0; j < seg - 1; j++) I.push(k + j * 2, k + j * 2 + 1, k + j * 2 + 2, k + j * 2 + 2, k + j * 2 + 1, k + j * 2 + 3); I.push(k + seg * 2 - 2, k + seg * 2 - 1, k + seg * 2); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); g.setAttribute('am', new THREE.BufferAttribute(new Uint8Array(A), 2)); g.setIndex(I); g.computeBoundingSphere(); return g;
     };
-    this.tuft = make(6, 0.30, 0.17, 2); this.big = make(9, 0.42, 0.26, 2);
+    this.tuft = make(7, 0.27, 0.19, 2); this.big = make(10, 0.40, 0.28, 2);
     this.flo = merge([{ g: paint(new THREE.SphereGeometry(0.05, 7, 5), 'flower'), m: mat4([0, 0.27, 0], Q(), V(1, 0.7, 1)) }, rod(V(0, 0, 0), V(0, 0.26, 0), 0.008, 'leaf3', 4)]);
   }
   private inst(g: THREE.BufferGeometry, l: THREE.Matrix4[]) { if (!l.length) return []; const im = new THREE.InstancedMesh(g, uber({ sway: true, vary: true, double: true }), l.length); l.forEach((m, q) => im.setMatrixAt(q, m)); im.receiveShadow = true; im.computeBoundingSphere(); this.root.add(im); return [im]; }
   private build(i: number, j: number) {
     const T = this.T, rnd = new Rng(((i * 73856093) ^ (j * 19349663)) >>> 0), n = Math.round(T * T * this.dens), a: THREE.Matrix4[] = [], b: THREE.Matrix4[] = [], f: THREE.Matrix4[] = [];
     for (let k = 0; k < n; k++) {
-      const x = (i + rnd.next()) * T, z = (j + rnd.next()) * T, s = this.g.at(x, z), r = rnd.next(), c = noise2(x * 0.16, z * 0.16) * 0.7 + noise2(x * 0.5, z * 0.5) * 0.3; if (s.g < 0.2 + r * 0.5 || c < -0.42 + r * 0.25) continue; // lichte Stellen
+      const x = (i + rnd.next()) * T, z = (j + rnd.next()) * T, s = this.g.at(x, z), r = rnd.next(), c = noise2(x * 0.16, z * 0.16) * 0.7 + noise2(x * 0.5, z * 0.5) * 0.3; if (s.g < 0.2 + r * 0.5 || c < -0.55 + r * 0.25) continue; // lichte Stellen
       if (r > 0.975 && c > 0) { f.push(mat4([x, s.y - 0.02, z], Q(0, r * 50, 0), rnd.range(0.8, 1.5))); continue; } const y = Q(rnd.range(-0.12, 0.12), rnd.range(0, 6.28), rnd.range(-0.12, 0.12)), sc = rnd.range(0.7, 1.25) * (1 + c * 0.55);
       if (k % 6 === 0) b.push(mat4([x, s.y - 0.03, z], y, sc * 1.1)); else a.push(mat4([x, s.y - 0.03, z], y, sc));
     }

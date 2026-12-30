@@ -18,6 +18,11 @@ const BODY: Record<string, Body[]> = {
   cart: [{ kind: 'cart', name: 'karren', box: [0.95, 0.7, 1.4] }], logs: [{ kind: 'logs', name: 'holzstoss', box: [0.8, 0.7, 1.7] }], milk: [{ kind: 'milk', name: 'milchkannen', box: [0.48, 0.5, 0.65] }],
   leine: [{ kind: 'post', name: 'mast', box: [0.09, 1.2, 0.09], off: [2.75, 0, 0] }, { kind: 'post', name: 'mast', box: [0.09, 1.2, 0.09], off: [-2.75, 0, 0] }],
   tor: [{ kind: 'gatepost', name: 'tor-', box: [0.5, 2.6, 0.5], off: [5.1, 0, 0] }, { kind: 'gatepost', name: 'tor-', box: [0.5, 2.6, 0.5], off: [-5.1, 0, 0] }],
+  kissen0: [{ kind: 'rock', name: 'fels', box: [1.5, 0.42, 0.66], off: [0.15, -0.42, 0] }], kissen1: [{ kind: 'rock', name: 'fels', box: [1.2, 0.42, 0.68], off: [0, -0.42, 0] }], kissen2: [{ kind: 'rock', name: 'fels', box: [0.88, 0.42, 0.68], off: [0, -0.42, 0] }],
+  felsgurt: [{ kind: 'rock', name: 'felsgurt', box: [1.0, 0.62, 0.72] }, { kind: 'rock', name: 'felsgurt', box: [1.66, 0.18, 0.38] }, { kind: 'rock', name: 'felsgurt', box: [0.46, 0.42, 0.06], off: [-1.02, 0, 1.17] }],
+  mast: [{ kind: 'pole', name: 'mast', r: 0.2, h: 6 }], spule: [{ kind: 'site', name: 'spule', box: [0.8, 0.78, 0.42] }], stativ: [{ kind: 'site', name: 'stativ', r: 0.36, h: 1.5 }],
+  pause: [{ kind: 'site', name: 'pause', r: 0.47, h: 0.62 }, { kind: 'site', name: 'pause', box: [0.22, 0.17, 0.22], off: [-0.95, 0, 0.25] }, { kind: 'site', name: 'pause', box: [0.22, 0.28, 0.22], off: [0.88, 0, -0.3] }],
+  zaunflick: [{ kind: 'fence', name: 'zaunflick', box: [1.7, 0.5, 0.15] }], stuetze: [{ kind: 'site', name: 'stuetze', box: [0.74, 0.8, 0.5], off: [0, 0, -0.15] }], tafel: [{ kind: 'post', name: 'tafel', box: [0.78, 0.95, 0.09] }],
   kuebel: [{ kind: 'planter', name: 'kuebel', box: [0.82, 0.45, 0.48] }], sitzbank: [{ kind: 'bench', name: 'sitzbank', box: [0.98, 0.45, 0.38] }], parkuhr: [{ kind: 'post', name: 'parkuhr', r: 0.1, h: 1.7 }],
   kran: [{ kind: 'crane', name: 'kran', box: [1.5, 4, 1.5] }], geruestwand: [{ kind: 'site', name: 'geruestwand', box: [4.8, 2.4, 0.55], off: [0, 0, 4.24] }], schlauch: [{ kind: 'site', name: 'schlauch', box: [0.95, 1.2, 1.2] }], ordner: [{ kind: 'site', name: 'ordner', box: [1.6, 1.9, 2.5], off: [-0.45, 0, 0] }],
 };
@@ -33,7 +38,7 @@ export function bodies(props: PropDef[], tag = ''): ObstacleDef[] {
     for (const b of bodyOf(p.asset) ?? []) {
       const id = group.get(i) ?? `${b.name}${tag}${b.name.endsWith('-') ? '' : '-'}${i}`, base = { id, kind: b.kind, yaw: p.yaw, hidden: true, prop: i, soft: b.soft };
       if ('r' in b) out.push({ ...base, shape: 'cyl', p: [p.p[0], p.p[1], p.p[2]], s: [b.r * p.s, b.h * p.s, b.r * p.s] });
-      else { const o = b.off ?? [0, 0, 0], c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = o[0] * p.s, z = o[2] * p.s; out.push({ ...base, shape: 'box', p: [p.p[0] + x * c + z * s, p.p[1] + b.box[1] * p.s, p.p[2] - x * s + z * c], s: [b.box[0] * p.s, b.box[1] * p.s, b.box[2] * p.s] }); }
+      else { const o = b.off ?? [0, 0, 0], c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = o[0] * p.s, z = o[2] * p.s; out.push({ ...base, shape: 'box', p: [p.p[0] + x * c + z * s, p.p[1] + (b.box[1] + o[1]) * p.s, p.p[2] - x * s + z * c], s: [b.box[0] * p.s, b.box[1] * p.s, b.box[2] * p.s] }); }
     }
   });
   return out;

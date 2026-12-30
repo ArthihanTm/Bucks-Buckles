@@ -60,7 +60,33 @@ def dachkram(z, w, d):
         loft([(x - .6 + i * .1, 0, z + 1.5 + i * .3), (x + .65 - i * .1, 0, z + 1.55 + i * .3)], .03, "steel", seg=5)
 
 
-def haus(name, wand, dach, rahmen, akzent, art, schild=None):
+def reklame(side, zeilen, bild=""):
+    """Verblasste Wandreklame auf einer Seitenwand, 5,4 x 4,6 m. Der Putz platzt auch hier ab."""
+    X = side * 4.42
+    b((X, 0, 6.5), (.05, 5.5, 4.7), "werbtinte", .2, 1), b((X + side * .012, 0, 6.5), (.05, 5.2, 4.4), "werbhell", .2, 1)
+    def fleck(y, z, w, h, m="werbtinte", r=.5):
+        b((X + side * .03, side * y, z), (.05, w, h), m, r, 1)
+    if bild == "zahn":     # zwei Nagezähne mit Glanz, das Gütezeichen der Innenstadt
+        for s in (-1, 1):
+            fleck(s * .56, 7.35, 1.14, 1.9), b((X + side * .045, side * s * .56, 7.35), (.05, .94, 1.7), "werbhell", .5, 1)
+        fleck(0, 8.42, 2.9, .3)
+    elif bild == "tresor":
+        ell((X, 0, 7.45), (.075, 1.0, 1.0), "werbtinte", nu=20, nv=8), ell((X + side * .012, 0, 7.45), (.08, .78, .78), "werbhell", nu=20, nv=8), ell((X + side * .02, 0, 7.45), (.085, .3, .3), "werbtinte", nu=14, nv=8)
+        for i in range(3):
+            a = i * math.pi / 3 + .3
+            loft([(X + side * .06, -math.cos(a) * .62, 7.45 - math.sin(a) * .62), (X + side * .06, math.cos(a) * .62, 7.45 + math.sin(a) * .62)], .07, "werbtinte", seg=5)
+    elif bild == "gurt":
+        for z, w in ((8.05, 4.4), (6.95, 4.4)):
+            fleck(0, z, w, .34, r=.2)
+        fleck(0, 7.5, 1.7, 1.7, r=.3), b((X + side * .045, 0, 7.5), (.05, 1.2, 1.2), "werbhell", .3, 1), b((X + side * .06, 0, 7.5), (.05, .3, 1.5), "werbtinte", .4, 1)
+    elif bild == "stamm":
+        loft([(X, 0, 8.6), (X, 0, 7.9), (X, 0, 7.5), (X, 0, 7.1), (X, 0, 6.4)], [.62, .5, .16, .5, .7], "werbtinte", seg=10, flat=(.06, 1), ref=(1, 0, 0))
+    n = len(zeilen)
+    for i, (s, g) in enumerate(zeilen):
+        text(s, (X + side * .05, 0, (5.75 if n > 1 else 5.4) - i * .78), g, "werbtinte", side=side, rot=.012)
+
+
+def haus(name, wand, dach, rahmen, akzent, art, schild=None, werbung=None):
     """9 x 6,8 m Grundfläche, rund 12 m hoch. Fünf Dachformen, damit sich keine Zeile gleicht."""
     rnd.seed(hash_(name))
     A = Asset(name)
@@ -72,12 +98,15 @@ def haus(name, wand, dach, rahmen, akzent, art, schild=None):
         for j, x in enumerate((-2.9, 0, 2.9)):
             fenster(x, -3.3, z, 1.25, 1.7, rahmen, licht=rnd.random() < .22, laden=akzent if art in (0, 3) else None, kasten=rnd.random() < .35)
         for s in (-1, 1):
-            fenster(0, -4.4, z, 1.2, 1.6, rahmen, laden=None, side=s)
+            if not (werbung and s == werbung[0]):
+                fenster(0, -4.4, z, 1.2, 1.6, rahmen, laden=None, side=s)
         if i == 0:
             b((0, 0, 6.55), (8.95, 6.75, .16), rahmen, .5)
     for z in (5.0, 8.0):   # Rückseite: schlichter, aber nicht blind
         for x in (-2.2, 2.2):
             b((x, 3.32, z), (1.4, .2, 1.7), rahmen, .4), b((x, 3.42, z), (1.1, .1, 1.4), "glass", .4), b((x, 3.5, z - .95), (1.7, .4, .14), rahmen, .5)
+    if werbung:
+        reklame(*werbung)
     # Erdgeschoss
     b((-2.6, -3.36, 1.35), (1.55, .3, 2.7), rahmen, .3), b((-2.6, -3.5, 1.3), (1.2, .16, 2.3), akzent, .3), ell((-2.2, -3.62, 1.25), (.08, .08, .08), "steel", nu=8, nv=6), b((-2.6, -3.9, .12), (1.9, 1.1, .24), "concrete", .4)
     fenster(1.3, -3.3, 1.95, 3.0, 1.5, rahmen)
@@ -93,7 +122,12 @@ def haus(name, wand, dach, rahmen, akzent, art, schild=None):
         m.width, m.segments, m.limit_method = .35, 3, "NONE"
         ell((0, -3.42, H + 1.15), (.6, .14, .6), rahmen, nu=16, nv=8), ell((0, -3.5, H + 1.15), (.44, .12, .44), "glass", nu=16, nv=8)
     elif art == 1:   # Tonnendach
-        loft([(-4.5 + i * 1.5, 0, H + .1 + .06 * (i % 2)) for i in range(7)], [2.6, 3.3, 3.4, 3.45, 3.4, 3.3, 2.6], dach, seg=18, flat=(1, .72), ref=(0, 1, 0))
+        rund = [(math.cos(math.pi * k / 16) * 3.5, H + .1 + math.sin(math.pi * k / 16) * 2.7) for k in range(17)]
+        raw([(x, y, z) for x in (-4.44, -1.5, 1.5, 4.44) for y, z in rund], [(c * 17 + k, c * 17 + k + 17, c * 17 + k + 18, c * 17 + k + 1) for c in range(3) for k in range(16)], dach)
+        for s in (-1, 1):   # gemauerter Giebel schliesst die Tonne ab
+            bogen = [(s * 4.46, math.cos(a) * 3.52, H + .1 + math.sin(a) * 2.72) for a in (math.pi * k / 16 for k in range(17))]
+            raw([(s * 4.46, 0, H + .1)] + bogen, [((0, k + 1, k + 2) if s > 0 else (0, k + 2, k + 1)) for k in range(16)], wand)
+            loft([(x * .995, y, z) for x, y, z in bogen], .13, rahmen, seg=8), ell((s * 4.48, 0, H + 1.5), (.12, .55, .55), rahmen, nu=16, nv=8), ell((s * 4.54, 0, H + 1.5), (.12, .4, .4), "glass", nu=16, nv=8)
         fenster(0, -2.75, H + 1.35, 1.3, 1.2, rahmen, licht=True), b((0, -2.4, H + 2.2), (2.1, 1.6, .24), dach, .5)
     elif art == 3:   # Wassertank
         for x, y in ((-.9, -.7), (.9, -.7), (-.9, .9), (.9, .9)):
@@ -157,7 +191,7 @@ def laden(name, wand, dach, akzent, schild, ding):
 def hochhaus():
     rnd.seed(5)
     A = Asset("hochhaus")
-    for i, (w, z0, h, m) in enumerate(((10.2, 0, 8, "sand"), (9.4, 8, 7.4, "bank"), (8.2, 15.4, 5.6, "sand"))):
+    for i, (w, z0, h, m) in enumerate(((10.2, 0, 8, "putzsand"), (9.4, 8, 7.4, "putzrose"), (8.2, 15.4, 5.6, "putzsand"))):
         b((.12 * i, 0, z0 + h / 2), (w, w, h), m, .07), b((.12 * i, 0, z0 + h - .05), (w + .6, w + .6, .45), "bank2", .5)
         for z in range(int(h // 2.5)):
             zz = z0 + 1.7 + z * 2.45
@@ -240,7 +274,7 @@ def parkhaus():
 def waschsalon():
     """Nullpunkt bei (-15, 0, -8,6). Links der gemauerte Teil, rechts die offene Halle auf 2,45 m, durch die das Gold rutscht."""
     A = Asset("waschsalon")
-    b((0, 0, 4.2), (5.0, 9.2, 8.4), "mint", .1), b((0, 0, .4), (5.3, 9.5, .9), "concrete", .3), b((0, 0, 8.45), (5.6, 9.8, .45), "cream", .5)
+    b((0, 0, 4.2), (5.0, 9.2, 8.4), "putzmint", .1), b((0, 0, .4), (5.3, 9.5, .9), "concrete", .3), b((0, 0, 8.45), (5.6, 9.8, .45), "cream", .5)
     for z in (2.2, 5.6):
         fenster(0, -4.6, z, 2.4, 1.7, "mail", licht=z > 5), fenster(1.4, -2.5, z, 1.4, 1.6, "mail", side=-1), fenster(-1.6, -2.5, z, 1.4, 1.6, "mail", side=-1)
     # Halle x 2,6 .. 13,1, y -4,2 .. 4,5
@@ -417,6 +451,7 @@ def strassenmoebel():
 
 if __name__ == "__main__":
     write(ROOT / "public/models/stadt.bbm", [
-        haus("haus_ziegel", "red", "bank2", "mail", "navy", 0), haus("haus_rose", "rose", "plum", "mail", "plum", 1, "NUDELN"), haus("haus_sand", "sand", "red", "mail", "leaf3", 3), haus("haus_pflaume", "plum", "bank2", "sand", "mint", 4, "KNÖPFE"), haus("haus_mint", "mint", "red", "mail", "red", 2, "TEE"),
-        laden("laden_mint", "cream", "mint", "leaf3", "BROT & RAT", "brot"), laden("laden_rose", "rose", "plum", "red", "LINKE SCHUHE", "schuh"), laden("laden_sand", "sand", "red", "navy", "UHREN, UNGEFÄHR", "uhr"),
+        haus("haus_ziegel", "ziegel", "plum", "mail", "navy", 0, None, (1, (("TRESORE", .84), ("MEISTENS DICHT", .5)), "tresor")), haus("haus_rose", "putzrose", "plum", "mail", "plum", 1, "NUDELN", (-1, (("ZAHNARZT", .8), ("FÜR GROSSE FÄLLE", .44)), "zahn")),
+        haus("haus_sand", "putzsand", "bank2", "mail", "leaf3", 3, None, (1, (("GURTE", 1.05), ("SOLANGE ES HÄLT", .47)), "gurt")), haus("haus_pflaume", "putzplum", "bank2", "sand", "mint", 4, "KNÖPFE", (-1, (("HOLZ", 1.15), ("IST EIN SNACK", .54)), "stamm")), haus("haus_mint", "putzmint", "bank2", "mail", "plum", 2, "TEE", (1, (("ZAHNARZT", .8), ("AUCH NACHTS", .56)), "zahn")),
+        laden("laden_mint", "putzsand", "mint", "leaf3", "BROT & RAT", "brot"), laden("laden_rose", "putzrose", "plum", "plum", "LINKE SCHUHE", "schuh"), laden("laden_sand", "putzsand", "bank2", "navy", "UHREN, UNGEFÄHR", "uhr"),
         hochhaus(), hochbank(), parkhaus(), waschsalon()] + strassenmoebel())
