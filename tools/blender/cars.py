@@ -222,7 +222,7 @@ def pickup():
     kl = kl.disp(beule((.62, -2.74, .93), .16, .030), 0)
     plastik(kl, L, .0105, 2400, ab=.026, ton=rost(.78, .92, [((.62, -2.74, .93), .22, .35), ((-.9, -2.72, .85), .25, .25)]))
     strang([(-.955, -2.70, 1.425), (0, -2.705, 1.430), (.955, -2.70, 1.425)], .046, "cream", 9)
-    text("B&B BAU", (0, -2.7310, 1.150), .225, "paper", .012), text("MEIST LEGAL", (0, -2.7310, .985), .092, "paper", .012)
+    text("B&B BAU", (0, -2.7310, 1.163), .220, "paper", .012), text("MEIST LEGAL", (-.02, -2.7310, 1.010), .086, "paper", .012)   # über der abgeriebenen Prägekante
     klotz((0, -2.745, 1.345), (.30, .035, .085), "chrome", fase=.012), strang([(-.10, -2.76, 1.345), (-.09, -2.80, 1.335), (.09, -2.80, 1.335), (.10, -2.76, 1.345)], .014, "chrome", 7, sm=2)
     for s in (-1, 1):
         klotz((s * .70, -2.725, .795), (.10, .05, .13), "iron"), strang([(s * .62, -2.735, .775), (s * .78, -2.735, .775)], .026, "steel", 8), schraube((s * .70, -2.752, .835), (0, -1, 0), .014)
@@ -746,9 +746,9 @@ def streife():
         return (np.maximum(np.maximum(np.abs(P[:, 2] - z) - .020, (r - 1) * .9), .84 - np.hypot(x, P[:, 1] + .05))).astype(F)
     plastik(S(schirm, (-.93, .25, 1.45), (.93, 1.30, 1.95)), "black", .017, 900, ab=.03, lip=1.25)
     strang([(.895 * math.cos(a), .30 + .975 * math.sin(a), 1.905 - .30 * max(0, .975 * math.sin(a) - .25) ** 1.5 - .10 * abs(.895 * math.cos(a)) ** 2.2) for a in np.linspace(.12, math.pi - .12, 21)], .024, "black", 7)
-    def wappen(k, y0, y1, m):
-        blech([(x * k, 2.255 + (z - 2.255) * k) for x, z in ((0, 2.02), (.13, 2.10), (.18, 2.24), (.17, 2.40), (.07, 2.44), (0, 2.49), (-.07, 2.44), (-.17, 2.40), (-.18, 2.24), (-.13, 2.10))], 1, y0, y1, m, .012, ton=.7, M=np.array(Matrix.Translation((0, .885, 2.26)) @ Euler((-.12, 0, 0)).to_matrix().to_4x4() @ Matrix.Translation((0, 0, -2.26)))[:3])
-    wappen(1.05, 0, .045, "chrome"), wappen(.78, .04, .062, "hatrot")
+    def wappen(k, y0, y1, m, ton=.7):
+        blech([(x * k, 2.255 + (z - 2.255) * k) for x, z in ((0, 2.02), (.13, 2.10), (.18, 2.24), (.17, 2.40), (.07, 2.44), (0, 2.49), (-.07, 2.44), (-.17, 2.40), (-.18, 2.24), (-.13, 2.10))], 1, y0, y1, m, .012, ton=ton, M=np.array(Matrix.Translation((0, .885, 2.26)) @ Euler((-.12, 0, 0)).to_matrix().to_4x4() @ Matrix.Translation((0, 0, -2.26)))[:3])
+    wappen(1.05, 0, .045, "chrome"), wappen(.78, .04, .062, "hatrot", .12)   # frisch poliert, die Streife nimmt sich ernst
     for s in (-1, 1):
         klotz((s * .042, .955, 2.255), (.070, .02, .15), "tooth", (-.12, 0, 0), .010)
     A.part("muetze", (0, -.05, 1.84), "body")

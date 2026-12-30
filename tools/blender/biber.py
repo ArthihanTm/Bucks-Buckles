@@ -438,8 +438,9 @@ def fell(q, t, leib, rumpf, basis):
     L[backe], dicht[backe] = .072, .043
     unten = kopf & (z < .735) & (y > -.1)
     L[unten], dicht[unten] = .066, .041
-    nack = kopf & (y < -.10)
-    L[nack], dicht[nack] = .060, .072
+    # Hinterkopf und Schläfen: Deckhaar liegt dicht und flach übereinander, zum Nacken hin länger. Zu Fuss schaut die Kamera genau darauf.
+    nack = kopf & (y < .03) & ~backe
+    L[nack], dicht[nack] = (.058 + .030 * np.clip((1.0 - z) / .30, 0, 1))[nack], (.042 + .008 * np.clip((1.0 - z) / .30, 0, 1))[nack]
     stirn = kopf & (z > .97) & (y > .0)
     L[stirn], dicht[stirn] = .044, .044
     arm = (ax > .30) & ~hand & (z > .45) & (z < .72)
@@ -478,7 +479,8 @@ def fell(q, t, leib, rumpf, basis):
         g = r.uniform(.75, 1.25)
         ff = f[i] + r.normal(0, .16 + .12 * (t == 3), 3)
         l = L[i] * g * (.85 + .25 * b)
-        buschel(V[i], N[i], ff, l * 1.25, l * r.uniform(.40, .52), "skin", "fur", float(np.clip(h[i] + r.uniform(-.10, .10), 0, 1)), hoch=r.uniform(.30, .60) * (.8 + .3 * b), biegung=r.uniform(-.35, .35))
+        flach = .55 if nack[i] else 1.0
+        buschel(V[i], N[i], ff, l * 1.25, l * r.uniform(.40, .52), "skin", "fur", float(np.clip(h[i] + r.uniform(-.10, .10) * (.6 if nack[i] else 1), 0, 1)), hoch=r.uniform(.30, .60) * (.8 + .3 * b) * flach, biegung=r.uniform(-.35, .35))
     # Schopf quillt unter dem Helm hervor
     if q["wirbel"]:
         for k in range(5 if q["wirbel"] == 1 else 9):

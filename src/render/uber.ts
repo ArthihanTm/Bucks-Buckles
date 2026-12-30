@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import raw from './materials.json';
 
 /** Jede Werkstoffart hat ihre eigene Zeichnung im Shader. Ohne Art bleibt es beim ruhigen Grundton. */
-const KIND = { holz: 1, lack: 2, metall: 3, fell: 4, stoff: 5, band: 6, stein: 7, gold: 8, laub: 9, gummi: 10, stroh: 11, rinde: 12, email: 13, asphalt: 14, erde: 15, piste: 16 } as const;
+const KIND = { holz: 1, lack: 2, metall: 3, fell: 4, stoff: 5, band: 6, stein: 7, gold: 8, laub: 9, gummi: 10, stroh: 11, rinde: 12, email: 13, asphalt: 14, erde: 15, piste: 16, nadel: 17 } as const;
 interface Def { kind?: keyof typeof KIND; /** Farbe unter der Oberfläche: Grundierung, frisches Holz, helles Bauchfell, Bruchkante */ c3?: string; c1: string; c2?: string; scale?: number; stretch?: number[]; lo?: number; hi?: number; rough: number; metal?: number; bump?: number[]; sheen?: number; glow?: number;
   /** Maserung: Stärke und Dichte je Meter, folgt der Streckung */ grain?: [number, number]; /** Abrieb an runden Kanten, 0 bis 1 */ wear?: number;
   /** Mauer: Anteil abgeplatzter Putz (1 = ganz Ziegel) und Regenspuren, nur mit `wall` */ brick?: number; streak?: number }
@@ -169,6 +169,8 @@ void surf(int i, vec3 q, out vec3 col, out float ro, out float me, out vec3 bmp,
 #if !defined(TERRAIN) && !defined(COIN) && !defined(BODEN) && !defined(FELL)
  } else if (kd == 9) { // Laub: Ton je Blatt, Spitzen heller, Licht scheint durch
   float n = vn(q*1.7+3.); col = mix(a.rgb, b.rgb, smoothstep(.2,.8, 1.-to)); col = mix(col, c3, smoothstep(.62, 1., to)*.75); col *= .92 + n*.16; gTr = 1.;
+ } else if (kd == 17) { // Nadeln: q.x quer zu den Nadeln, q.y vom Zweig weg, q.z je Zweig. Bündel und einzelne Nadeln, Spitzen heller
+  float bu = vn(vec3(q.x*13., q.y*2.5, q.z)), nf = weg(gPx, .006, .020), nd = nf > 0. ? abs(fract(q.x*34. + vn(vec3(q.x*9., q.y*7., q.z))*1.0)-.5)*2. : .5; col = mix(a.rgb, b.rgb, smoothstep(.15,.8, 1.-to)); col = mix(col, c3, smoothstep(.55, 1., to + (bu-.5)*.30)*.75); col *= .84 + bu*.30; col *= 1. + (nd-.5)*.42*nf; gH += (nd-.5)*.0035*nf; gTr = 1.;
 #endif
 #if defined(BODEN)
  } else if (kd == 14) { // Asphalt, q.x quer und q.y längs zur Strasse (q.z = 1 auf Kreuzungen): Baulose, Flicken mit Teernaht, Risse, Splitt

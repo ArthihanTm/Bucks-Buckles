@@ -164,24 +164,26 @@ def zweig(o, d, L, w, fall, m, k0, R, hang=.0):
     o, d = np.asarray(o, float), np.asarray(d, float)
     q, z = np.cross((0, 0, 1), d), np.array((0, 0, 1.))
     nah = DET[0] >= 1
-    zaehne = 4 if nah else 2
+    zaehne = 5 if nah else 2
     mitte = lambda u: o + d * L * u + z * (fall * (.18 * u - 1.05 * u * u + .30 * u ** 4) + hang * u)
     prof = lambda u: w * (.34 + .66 * math.sin(math.pi * min(1, .12 + u * .92)) ** .8) * (1 - u ** 4)
-    V, K, N = [], [], []
-    add = lambda p, k, n: (V.append(p), K.append(k), N.append(n), len(V) - 1)[-1]
-    grat = [add(mitte(u) + z * .11 * L * (1 - u) * .8, k0 - .10 + .30 * u, z + d * .3) for u in np.linspace(0, .86, 4 if nah else 2)]
-    spitze = add(mitte(1.0), k0 + .42, d * .8 + z * .5)
+    V, K, N, Q = [], [], [], []
+    wurf = R.uniform(0, 6)
+    # Q folgt den Nadeln: sie stehen schräg nach vorn vom Zweig ab (quer dazu gezählt, längs vom Zweig weg)
+    add = lambda p, k, n, u=.4, b=0.0: (V.append(p), K.append(k), N.append(n), Q.append((L * u - .75 * b, b, wurf)), len(V) - 1)[-1]
+    grat = [add(mitte(u) + z * .11 * L * (1 - u) * .8, k0 - .10 + .30 * u, z + d * .3, u) for u in np.linspace(0, .86, 4 if nah else 2)]
+    spitze = add(mitte(1.0), k0 + .42, d * .8 + z * .5, 1.0)
     unten = add(mitte(.42) - z * .10 * L, .0, -z + d * .2)
     T = []
     for s in (-1, 1):
-        rand = [add(mitte(0) + q * s * w * .22 - z * .03, k0 - .15, q * s + z * .4)]
+        rand = [add(mitte(0) + q * s * w * .22 - z * .03, k0 - .15, q * s + z * .4, 0, w * .22)]
         for j in range(zaehne):
             u = (j + .62) / (zaehne + .15)
-            b = prof(u) * R.uniform(.88, 1.12)
-            rand.append(add(mitte(min(1, u + .10)) + q * s * b - z * (.30 * b + .02), k0 + .30 + .10 * u, q * s * .8 + z * .75 + d * .2))
+            b = prof(u) * R.uniform(.88, 1.12) * (1 if nah else (1.12, .52)[j])   # die Fernfassung läuft spitz zu
+            rand.append(add(mitte(min(1, u + .10)) + q * s * b - z * (.30 * b + .02), k0 + .30 + .10 * u, q * s * .8 + z * .75 + d * .2, min(1, u + .10), b))
             if nah or j == 0:
                 u2 = u + .135
-                rand.append(add(mitte(min(.96, u2)) + q * s * prof(min(.95, u2)) * .60 - z * .02, k0 + .02, q * s * .5 + z))
+                rand.append(add(mitte(min(.96, u2)) + q * s * prof(min(.95, u2)) * .60 - z * .02, k0 + .02, q * s * .5 + z, min(.96, u2), prof(min(.95, u2)) * .60))
         rand.append(spitze)
         ng, nr = len(grat), len(rand)
         i = j = 0   # Oberseite: Reissverschluss zwischen Grat und Rand
@@ -205,7 +207,26 @@ def zweig(o, d, L, w, fall, m, k0, R, hang=.0):
     un = (T == unten).any(1)
     f = np.where(un, n[:, 2] > 0, n[:, 2] < 0)
     T[f] = T[f][:, ::-1]
-    teil(V, N / np.linalg.norm(N, axis=1)[:, None], T, m, K=np.clip(K, 0, 1))
+    V, N, K, Q, T = V.tolist(), N.tolist(), list(K), list(Q), T.tolist()
+    if nah and L > .30:   # Seitentriebe liegen wie Schindeln auf dem Zweig und brechen die Fläche
+        for s, u in ((-1, .08), (1, .15), (-1, .27), (1, .36), (-1, .47), (1, .57), (-1, .68)):
+            u += R.uniform(-.04, .04)
+            b = prof(u) * R.uniform(.80, 1.04)
+            f = q * s * .80 + d * .60
+            f /= np.linalg.norm(f)
+            qf = np.cross(z, f)
+            a0 = mitte(u) + z * (.11 * L * (1 - u) * .8 + .004)
+            ende = mitte(min(1, u + .22)) + q * s * b - z * (.24 * b - .045)
+            br, l = b * .235, float(np.linalg.norm(ende - a0))
+            i0 = len(V)
+            m1 = a0 * .55 + ende * .45 + z * .040
+            for p, k, n, x_, y_ in ((a0, k0 + .02, z, 0, 0), (m1, k0 + .14, z, l * .45, 0), (m1 - qf * br - z * .055, k0 + .24, z * .8 - qf * .6, l * .45 - br * .9, br), (m1 + qf * br - z * .055, k0 + .24, z * .8 + qf * .6, l * .45 - br * .9, br), (ende, k0 + .46, z * .7 + f * .5, l, 0)):
+                V.append(list(p)), K.append(k), N.append(list(n)), Q.append((x_, y_, wurf + 1 + u))
+            for t in ((0, 1, 2), (0, 3, 1), (1, 4, 2), (1, 3, 4)):
+                a, b_, c = (np.array(V[i0 + i]) for i in t)
+                T.append([i0 + i for i in (t if np.cross(b_ - a, c - a)[2] > 0 else t[::-1])])
+    N = np.array(N)
+    teil(V, N / np.linalg.norm(N, axis=1)[:, None], T, m, K=np.clip(K, 0, 1), Q=Q)
 
 
 def tanne(k, art="", genagt=False):
@@ -215,7 +236,7 @@ def tanne(k, art="", genagt=False):
           "1b": dict(h=3.30, r=1.02, st=6, z=1.0, bieg=(-.05, -.16), b=8, doppel=1), "2": dict(h=3.25, r=1.05, st=6, z=1.18, bieg=(.30, .10), b=8)}[f"{k}{art}"]
     H, bx, by = F_["h"], *F_["bieg"]
     achse = lambda z: np.array((bx * (z / H) ** 2, by * (z / H) ** 2, z))
-    st = F_["st"] if DET[0] >= 1 else max(4, F_["st"] - 2)
+    st = F_["st"] if DET[0] >= 1 else F_["st"] - 1
     wz = [(a + R.uniform(-.25, .25), R.uniform(.30, .46), R.uniform(.055, .085)) for a in np.linspace(.4, 5.6, 5)]
     zst = F_["z"] + .5
     if genagt:
@@ -235,21 +256,25 @@ def tanne(k, art="", genagt=False):
         ph += 2.4 / max(n, 1) + R.uniform(.2, .5)
         for j in range(n):
             a = ph + T2 * j / n + R.uniform(-.14, .14)
-            l = r * R.uniform(.80, 1.16)
+            l = r * R.uniform(.80, 1.16) * (1 if DET[0] >= 1 else 1.08)
             if F_.get("luecke") is not None and abs(((a - F_["luecke"] + math.pi) % T2) - math.pi) < .75 and i in (1, 2):
                 l *= .45   # hier ist etwas abgebrochen
             zz = z + R.uniform(-.09, .09)
-            zweig(achse(zz) + (0, 0, .10), (math.cos(a), math.sin(a), 0), l, l * R.uniform(.36, .46) + .05, l * (.62 - .34 * f) * R.uniform(.8, 1.15), "leaf", .22 + .16 * f + R.uniform(-.07, .10), R)
+            zweig(achse(zz) + (0, 0, .10), (math.cos(a), math.sin(a), 0), l, l * R.uniform(.36, .46) * (1 if DET[0] >= 1 else 1.12) + .05, l * (.62 - .34 * f) * R.uniform(.8, 1.15), "nadel", .22 + .16 * f + R.uniform(-.07, .10), R)
     # Kern verdeckt den Durchblick, Wipfel mit eigenem Schwung
-    P = [achse(F_["z"] + .10 + (H - F_["z"] - .30) * u) for u in (0, .35, .7, 1)]
-    strang(P, [F_["r"] * .34, F_["r"] * .30, F_["r"] * .17, .03], "leaf", 7, ton=.02, ende="plan")
+    P = [achse(F_["z"] + .10 + (H - F_["z"] - (.72 if F_.get("doppel") else .30)) * u) for u in (0, .35, .7, 1)]
+    kr = 1 if DET[0] >= 1 else .74   # von weitem sieht man ihn zwischen den Kränzen: schmaler und nicht schwarz
+    strang(P, [F_["r"] * .34 * kr, F_["r"] * .30 * kr, F_["r"] * .17, .03], "nadel", 7, ton=.02 if DET[0] >= 1 else .20, ende="plan")
     for sp in ((0, 0),) if not F_.get("doppel") else ((-.13, .04), (.15, -.05)):
         t = achse(H - .52) + (*sp, -.12 if F_.get("doppel") else 0)
+        g = np.array((bx * .30 + sp[0] * .6, by * .30 + sp[1] * .6, 0))
         for j in range(5 if DET[0] >= 1 else 4):
             a = ph + j * 1.3
-            zweig(t, (math.cos(a), math.sin(a), 0), .27 * R.uniform(.8, 1.2), .15, -.16, "leaf", .42, R, .05)
-        g = np.array((bx * .30 + sp[0] * .6, by * .30 + sp[1] * .6, 0))
-        strang([t - (0, 0, .1), t + (0, 0, .24) + g * .4, t + g + (0, 0, .62)], [.095, .070, .008], "leaf", 6, ton=.60, sm=2, ende="plan")
+            zweig(t, (math.cos(a), math.sin(a), 0), .27 * R.uniform(.8, 1.2), .15, -.16, "nadel", .42, R, .05)
+        for j in range(4 if DET[0] >= 1 else 3):   # steiler Kranz um den Trieb statt eines nackten Kegels
+            a = ph + .5 + j * T2 / (4 if DET[0] >= 1 else 3)
+            zweig(t + g * .5 + (0, 0, .16), (math.cos(a), math.sin(a), 0), .17 * R.uniform(.85, 1.15), .10, -.24, "nadel", .50, R, .10)
+        strang([t - (0, 0, .1), t + (0, 0, .20) + g * .4, t + g + (0, 0, .50)], [.085, .052, .010], "nadel", 6, ton=.60, sm=2, ende="plan")
     if k == 0 and DET[0] >= 1:   # Zapfen
         for j in range(4):
             a = ph + j * 1.9
