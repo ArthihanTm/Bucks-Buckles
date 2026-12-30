@@ -6,8 +6,8 @@ const { chromium } = createRequire(import.meta.url)('playwright'), [, , name = '
 const auto = (g, v, off) => { const io = g.ctl.input.bind(g.ctl); g.ctl.input = (seat, dt) => { const x = io(seat, dt); if (seat === 0) { const w = g.s.view, sp = w.truck.speed, soll = v(w); x.steer = Math.max(-1, Math.min(1, g.assist(w) * 1.7 + off(w))); x.gas = sp < soll ? 1 : 0; x.brake = sp > soll + 1.5 ? 0.7 : 0; } return x; }; };
 const SCENES = {
   ueberlauf: { test: 'hof', sec: 9, set: `const w = g.s.world, b = w.byId.get('A2s'); b.state = 'built'; b.sync(w.w); const x = 16.2, z = -8.6; w.players[0].body.setTranslation({ x, y: w.map.height(x, z) + 0.7, z }, true); g.ctl.yaw = Math.atan2(x - 12.2, z + 15.2) - 0.28; g.ctl.pitch = -0.02; w.openVault('main'); setInterval(() => (g.hud.tipT = 0), 5);`, skip: 2.2 },
-  flucht: { test: 'ziel', sec: 8, set: `auto(g, () => 11, () => 0);`, skip: 0.2 },
-  unfall: { test: 'bruecke30', sec: 7, set: `auto(g, () => 17, () => (window.zeit > 0.4 && window.zeit < 1.5 ? 0.9 : 0));`, skip: 0.1 },
+  flucht: { test: 'ziel', sec: 7.3, set: `auto(g, () => 11, () => 0);`, skip: 0.9 },
+  unfall: { test: 'bruecke30', sec: 6.5, set: `auto(g, () => 17, () => (window.zeit > 0.4 && window.zeit < 1.5 ? 0.9 : 0));`, skip: 0.6 },
 };
 const S = SCENES[name]; if (!S) throw new Error('Szene unbekannt'); mkdirSync(tmp, { recursive: true });
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await (await b.newContext({ viewport: { width: +W, height: +H } })).newPage(); p.on('pageerror', (e) => console.log('FEHLER', e.message));

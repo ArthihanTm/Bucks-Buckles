@@ -190,6 +190,8 @@ def pflanze(c, r, m="leaf2", n=16, bluete=None, seed=0, hang=0.0):
     V, T = np.array(V), np.array(T)
     f = np.einsum("ij,ij->i", np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), N[T[:, 0]]) < 0
     T[f] = T[f][:, ::-1]
+    if nah:   # Blätter von hinten: gleiche weiche Normale, umgekehrte Wicklung, etwas dunkler
+        T, V, N, K = np.concatenate([T, T[:, ::-1] + len(V)]), np.concatenate([V, V]), np.concatenate([N, N]), np.r_[K, np.array(K) - .10]
     teil(V, N / np.linalg.norm(N, axis=1)[:, None], T, m, K=np.clip(K, 0, 1))
     if bluete and nah:
         for i in range(max(3, n // 5)):

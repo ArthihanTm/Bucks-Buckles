@@ -100,6 +100,23 @@ Gelesen am 30.12.2026 auf Steam, englisch, nach Zustimmung sortiert, jeweils die
 - Quelle: [IHK-Broschüre Ladungssicherung](https://www.komnet.nrw.de/KomNet/files/35127/requ/Broschuere-Ladungssicherung-auf-Fahrzeugen-IHK_Stuttgart.pdf) (Suchauszug). Gerechnet wird mit bis zu 0,8 g nach vorn beim Bremsen und 0,5 g zur Seite in Kurven.
 - **Übertragung:** Der Überlauf ohne Unfall beginnt erst über rund 0,5 g Querbeschleunigung mit randvoller Ladefläche. Übertrieben wird das Wandern der Schüttung, verlässlich bleibt die Schwelle.
 
+## Recherche zum Neubau der Modelle (Dezember 2026)
+
+Der Auftrag nannte Exa. Das Werkzeug stand in dieser Umgebung nicht zur Verfügung, gesucht wurde mit der eingebauten Websuche. Von allen Quellen in diesem Abschnitt habe ich **nur Suchauszüge** gelesen, keine ganzen Artikel. Angesehen habe ich zwei Steam-Bilder als Referenz.
+
+| Frage | Quelle | Was wir daraus machen |
+|---|---|---|
+| Woran erkennt man generierte Modelle? | [How devs can spot AI-generated 3D models](https://gamedeveloper.com/art/how-devs-can-spot-ai-generated-3d-models), [Tripo zu gleichmässigen Kanten](https://tripo3d.ai/blog/explore/ai-3d-model-generator-and-chamfer-consistency-checks) | Zusammengewachsene Teile, Kanten ohne Absicht, Details ohne Funktion. Unsere alten Modelle hatten dieselben Merkmale. Seither gilt: jedes Teil hat eine Verbindung, jede Kante folgt dem Werkstoff. |
+| Wie bleiben Figuren lesbar? | [Shape Language](https://rocketbrush.com/blog/shape-language-in-game-character-design-how-to-make-characters-readable-and-consistent) | Eine Grundform je Figur, geprüft ohne Farbe. Vier Temperamente über Haltung, Augen und Beiwerk. |
+| Warum wirkt Sackboy greifbar? | [Interview bei Unreal](https://unrealengine.com/developer-interviews/sackboy-a-big-adventure-remains-cute-as-a-button-in-next-gen), [VideoGamer](https://videogamer.com/reviews/sackboy-a-big-adventure), [Wccftech](https://wccftech.com/review/sackboy-big-adventure-next-gen-family-fun/) | Nähte, Schnallen und Gewebe zeigen, wie etwas gemacht ist. Daher Ziernähte, Riesenschnallen und genagelte Bretter. |
+| Wie wirkt Architektur gebaut statt gestempelt? | [Fenster in Tiny Glade](https://80.lv/articles/procedural-windows-in-pounce-light-s-tiny-glade-get-an-upgrade/), [Gespräch mit dem Team](https://80.lv/articles/exclusive-tiny-glade-developers-discuss-bevy-proceduralism-publishers-cozy-games) | Regeln statt Kopien: Steine, Läden und Balken richten sich nach ihrem Platz, jedes Haus hat eigene Fenster. |
+| Wie erzählt ein Fahrzeug? | [Junkrats Wohnwagen](https://80.lv/articles/001agt-002mrs-hand-painted-overwatch-junkrats-rv-production), [Fahrzeuge für Spiele](https://80.lv/articles/vehicle-production-for-games/), [Limousine in UE5](https://80.lv/articles/creating-a-sedan-like-3d-car-using-unreal-engine-5) | Reparaturen mit Anlass. Am Pickup sind Kotflügel, Stossstange und Leuchte sichtbar ersetzt. |
+| Weiches Laub ohne Klumpen | [Kugelnormalen für Bäume](https://forums.unrealengine.com/t/spherical-normals-for-trees-blender/98732) | Blätter und Nadelzweige als eigene Formen, das Licht folgt der ganzen Krone. |
+| Fell in Echtzeit | [Real-Time Fur](https://hhoppe.com/fur.pdf), [Stilisiertes Fell](https://80.lv/articles/setting-up-stylized-fur-with-ornatrix-gfur-ue4) | Keine Haarschalen, zu teuer für den Browser. Stattdessen Büschel an der Silhouette und eine Haarrichtung im Material. |
+| Formen verschmelzen und wieder auflösen | [IsoMesh](https://github.com/EmmetOT/IsoMesh), [arXiv 2604.00157](https://arxiv.org/pdf/2604.00157) | Eigener Bildhauer-Kern `tools/blender/sdf.py` mit Abstandsfunktionen. Normalen und Abrieb kommen aus der Form, nicht aus dem Netz. |
+
+**Eigenständigkeit:** Übernommen sind Arbeitsweisen, keine Formen. Die Grundform der Biber stammt vom Auftraggeber, siehe README.
+
 ## Annahmen, die ein Test klären muss
 
 - Ob der Haltegriff-Gag ohne Erklärung lustig ist, weiss erst ein Mensch, der das Bild sieht.
@@ -111,6 +128,7 @@ Gelesen am 30.12.2026 auf Steam, englisch, nach Zustimmung sortiert, jeweils die
 |---|---|
 | `npx impeccable install` (Claude Code, nur dieses Projekt) | installiert, Version 4.13.22; `DESIGN.md` blieb unverändert |
 | `/impeccable init` | war direkt nach der Installation noch nicht aufrufbar; den Ablauf habe ich nach der lokalen Anleitung von Hand durchgeführt. Kein Interview, weil der Auftrag alle Fragen beantwortet. Inzwischen ist der Skill geladen. |
+| Exa | nicht verfügbar, ersetzt durch die eingebaute Websuche |
 | `impeccable context` | gelaufen, erkannte `DESIGN.md` und das damals fehlende `PRODUCT.md` |
 | Telemetrie | nicht eingeschaltet |
 | Canva-Bildgenerator | ein Entwurf entstand, war hier aber nur als Miniatur abrufbar; danach Fehler ohne Begründung. Nicht verwendet. |

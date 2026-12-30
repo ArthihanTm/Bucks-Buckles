@@ -31,19 +31,20 @@ def tor():
     for q in (-1, 1):   # Seilbund über Kreuz
         for s in (-1, 1):
             strang([(q * 5.2 + .40 * math.cos(a), .40 * math.sin(a), 4.98 + s * .28 * math.cos(a)) for a in np.linspace(0, 6.283, 13)[:-1]], .035, "garn", 5, closed=True)
-        strang([(q * 1.75, -.05, 4.80), (q * 1.70, -.10, 4.25)], .022, "iron", 5), strang([(q * 1.75, .05, 4.80), (q * 1.70, .06, 4.25)], .022, "iron", 5)
+        strang([(q * 1.75, -.05, 4.82), (q * 1.72, -.08, 4.52)], .022, "iron", 5), strang([(q * 1.75, .05, 4.82), (q * 1.72, .06, 4.52)], .022, "iron", 5)
         with lage((q * 4.4, -.32, 4.5)):   # Laterne am Haken
             strang([(0, .20, .32), (0, .02, .36), (0, 0, .22)], .020, "iron", 5, sm=2), drehteil([(.05, .24), (.15, .15), (.16, .12), (.12, .12)], "iron", 10, ton=.4), drehteil([(.10, -.14), (.12, -.10), (.12, .10), (.10, .13)], "lamp", 10), drehteil([(0, -.20), (.13, -.19), (.13, -.14), (.05, -.13)], "iron", 10)
             for a in (.785, 2.356, 3.927, 5.498):
                 strang([(.13 * math.cos(a), .13 * math.sin(a), -.15), (.13 * math.cos(a), .13 * math.sin(a), .13)], .010, "iron", 4)
-    for i, (z, l, r, m) in enumerate(((4.22, -2.30, 2.22, "post"), (3.90, -2.24, 2.34, "cream"), (3.58, -2.36, 2.26, "post"))):
-        brett((l, -.02, z), (r, -.02, z + .015), .305, .07, m, up=(0, -1, 0), n=3, bogen=.010, biss=[(.97, -1, .13)] if i == 2 else ([(.02, 1, .10)] if i == 0 else None), schief=(.01 * i, .02), ton=.5)
+    # flach und dicht unter dem Balken: tiefer hinge das Schild am Ziel vor der Kamera
+    for i, (z, h, l, r, m) in enumerate(((4.50, .36, -2.24, 2.30, "cream"), (4.19, .23, -2.36, 2.22, "post"))):
+        brett((l, -.02, z), (r, -.02, z + .015), h, .07, m, up=(0, -1, 0), n=3, bogen=.010, biss=[(.97, -1, .11)] if i else None, schief=(.01 * i, .02), ton=.5)
     for q in (-1.7, 1.7):
-        brett((q, .045, 3.42), (q, .045, 4.38), .13, .05, "rail", up=(0, 1, 0))
-        for z in (3.58, 3.90, 4.22):
+        brett((q, .045, 4.05), (q, .045, 4.66), .13, .05, "rail", up=(0, 1, 0))
+        for z in (4.19, 4.50):
             schraube((q + .03, -.058, z), (0, -1, 0), .024, "nagel", "iron")
     for b in (False, True):
-        text("KEIN VERSTECK", (0, .076 if b else -.064, 3.91), .50, "ink", .012, back=b, rot=.0)
+        text("KEIN VERSTECK", (0, .076 if b else -.064, 4.51), .50, "ink", .012, back=b, rot=.0)
     return ao(A.part(), 1.0)
 
 

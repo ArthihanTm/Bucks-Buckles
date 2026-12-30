@@ -43,20 +43,24 @@ Goofy Stylized 3D Cartoon in der Richtung von RV There Yet?, Moon Sweepers und F
 
 ## Figuren (fest)
 
-**Körper.** Eine Birne ohne Hals aus einer einzigen Haut. Der Kopf nimmt 40 % der Höhe ein, die breiteste Stelle liegt im unteren Drittel. Arme und Beine sind je etwa ein Fünftel der Körperhöhe lang. Der Schwanz ist fast so gross wie der Rumpf und läuft jeder Bewegung um rund 0,12 s nach. Stehhöhe 1,25 m inklusive Helm.
+**Vorlage.** Die Grundform ist die Biberskulptur, die der Auftraggeber am 30. Dezember 2026 geliefert hat. Sie ersetzt den früheren Birnenkörper. Aus ihr stammen Kopf, Backenfell, Weste, Gürtel, Hände, Füsse, Helm und Schuppenschwanz. Farbe, Skelett, Augen, Lider, Nähte und Beiwerk entstehen in `tools/blender/`.
 
-**Gesicht.** Zwei Eieraugen mit winzigen Pupillen, schwarze Nase, zwei Schneidezähne als grösste weisse Fläche, dicke Brauen. Kein Lächelmund. Gefühl entsteht aus Pupille, Lid, Braue und Körperhaltung.
+**Körper.** Stämmig und ohne sichtbaren Hals. Der Kopf mit Helm nimmt 43 % der Höhe ein, der Bauch ist mit 0,64 m gut halb so breit, wie der Biber hoch ist. Der Schuppenschwanz ist gestreckt fast 0,9 m lang, liegt im Stand als drittes Bein auf und läuft jeder Bewegung um rund 0,12 s nach. Stehhöhe 1,20 m inklusive Helm, vor der Statur der einzelnen Figur.
 
-**Ausrüstung.** Winziger weisser Helm mit rotem Kamm, zu kleine Warnweste, Gurt mit Riesenschnalle, dicke weisse Handschuhe. Alles nimmt den Beruf ernst und passt nicht. Kein Streifenshirt, keine Augenmaske, kein Geldsack auf dem Rücken: Das ist die Sprache anderer Diebesspiele.
+**Gesicht.** Zwei runde Augen mit grossen Pupillen und zwei Glanzpunkten, schwarze Nase, helle Schnauze mit Haarpunkten, zwei Schneidezähne, kräftige Brauen. Kein Lächelmund. Gefühl entsteht aus Pupille, Lid, Braue und Körperhaltung. Lid und Pupille drehen um die Mitte des Augapfels.
+
+**Hände.** Drei Finger und Daumen mit eigenen Gelenken. Die Faust schliesst sich um den Stiel, bei der Schaufel mit beiden Händen. Was gehalten wird, liegt in der Faust und nicht daneben.
+
+**Ausrüstung.** Weisser Bauhelm mit rotem Kammband, zu kleine Warnweste mit Reflexstreifen und Ziernaht, Ledergürtel mit Riesenschnalle, dicke weisse Handschuhe. Alles nimmt den Beruf ernst und passt nicht. Kein Streifenshirt, keine Augenmaske, kein Geldsack auf dem Rücken: Das ist die Sprache anderer Diebesspiele.
 
 **Vier Temperamente,** erkennbar an einem Teil und einer Haltung, spielerisch gleich:
 
 | Biber | Merkmal | Verhalten |
 |---|---|---|
-| **Prokurist** | gelbe Gummihandschuhe zu klein, Helm gerade | zieht vor jedem Einsatz die Handschuhe straff, steht zu aufrecht |
-| **Klatscher** | helles Fell, grosse Pupillen | klatscht, solange es läuft, und aus Nervosität weiter, wenn nicht |
-| **Gleichmut** | graues Fell, halb geschlossene Lider | bleibt auch kopfüber vollkommen gelassen |
-| **Pfropf** | dunkles Fell, Schwanz mit Klebeband | hält jedes Problem mit dem Schwanz zu |
+| **Prokurist** | grimmiger Blick, gelbe Gummihandschuhe, Krawatte mit Nadel, Namensschild, Bleistift hinter dem Ohr | zieht vor jedem Einsatz die Handschuhe straff, steht zu aufrecht |
+| **Klatscher** | helles Fell, die grössten Augen, Zahnlücke, Gehörschutz | klatscht, solange es läuft, und aus Nervosität weiter, wenn nicht |
+| **Gleichmut** | graues Fell, halb geschlossene Lider, längste Zähne, Teebecher am Gürtel | bleibt auch kopfüber vollkommen gelassen |
+| **Pfropf** | dunkles Fell, besorgte zottige Brauen, abgesplitterter Zahn, Schwanz mit Klebeband, Rolle am Gürtel | hält jedes Problem mit dem Schwanz zu |
 
 **Statur und Gang.** Die vier sind auch von weitem und von hinten verschieden: Der Prokurist ist hoch und schmal und geht im Gleichschritt, der Klatscher kurz und rund und hüpft, der Gleichmut breit und wiegt, der Pfropf geht vornübergebeugt, als hielte er schon wieder etwas zu.
 
@@ -67,6 +71,8 @@ Goofy Stylized 3D Cartoon in der Richtung von RV There Yet?, Moon Sweepers und F
 ## Fahrzeuge (fest)
 
 - **Rusty Pickup:** türkiser Lack, cremefarbene Kante, Rostflecken, offener Überrollbügel statt Dach, damit der ruhige Fahrer mit seiner Teetasse sichtbar bleibt. Linke Bordwand ausgebeult. Haltegriff links am Bügel.
+- **Das Heck erzählt.** Man sieht es die ganze Fahrt lang. Heckklappe mit Schriftzug «B&B Bau, meist legal», ein Kotflügel vom Schrottplatz, eine angenagte Holzbohle als Stossstange, mit Gurten festgezurrt, eine ersetzte Leuchte im Drahtkorb, Schild «NAG 1».
+- **Zivilverkehr** hat Berufe: Teppichlieferwagen, Taxi, Bus der Linie «4 Nirgendwo», Traktor. Kein Fahrzeug ist nur umgefärbt.
 - **Delivery Van:** Cremeweiss mit rotem Band, hoch und schmal wie ein Brotlaib, offenes Heck, damit die Ladung sichtbar bleibt.
 - **Streife:** dunkelblau und weiss, sehr kurz, mit einer Dienstmütze von halber Wagengrösse auf dem Dach.
 - Räder schauen unter Last breitbeinig nach aussen. Aufbau darf bis 14° wanken und 9° nicken. Lenkrichtung, Radkontakt und Aufprallstelle werden nie übertrieben.
@@ -107,6 +113,53 @@ Warnung nie nur über Farbe: Gefahr hat zusätzlich Streifen, Bewegung oder Form
 - Ambient Occlusion wird in die Modelle eingebacken, damit sie auch auf schwachen Geräten da ist.
 - Jedes Material hat eine leise Farbvariation und eine feine Struktur: Fell samtig, Lack mit Rostinseln, Holz mit Längsmaserung, Fels mit Bänken. Keine einfarbige Standardfläche.
 - Nur Gold und Stahl spiegeln deutlich.
+
+**So entstehen die Materialien.** Alle Flächen teilen sich ein Material mit 17 gezeichneten Werkstoffarten in `src/render/uber.ts`: Holz, Lack, Metall, Fell, Stoff, Gurtband, Stein, Gold, Laub, Gummi, Stroh, Rinde, Emaille, Asphalt, Erde, Piste, Nadeln. Es gibt keine Bildtexturen.
+
+- **Je Eckpunkt vier Werte** aus Blender: Verdeckung, Werkstoff, Abrieb oder Vertiefung, Ton des Bauteils. So weiss der Lack, wo er platzt, und jedes Brett hat seine eigene Farbe.
+- **Faserkoordinaten.** Holz trägt Maserung in Längsrichtung und Jahrringe an der Stirnseite, weil jedes Brett seine Faserrichtung mitbringt. Rauschen über das ganze Modell gibt es nicht mehr.
+- **Abnutzung nach Ursache:** Lack platzt, wo etwas anschlägt, zuerst bis auf die Grundierung, in der Mitte bis auf den Rost. Putz bröckelt bis auf den Ziegel und trägt Regenspuren. Stoff verblasst nur eine Spur.
+- **Fell** hat eine Haarrichtung je Körperzone und einen hellen Saum gegen das Licht.
+- **Feines verschwindet geordnet.** Struktur, die kleiner als ein Bildpunkt würde, läuft auf ihren Mittelwert aus und wird nicht gerechnet. Das verhindert Flimmern und spart Zeit.
+
+## Modelle (fest)
+
+**Formregeln.** Jedes Modell wird zuerst ohne Farbe beurteilt. Drei Ebenen müssen stimmen: grosse Masse mit klarer Silhouette, tragende Teile mit sichtbarer Verbindung, wenige kleine Zeichen von Gebrauch.
+
+- Nichts schwebt und nichts durchdringt sich ohne Grund. Bretter sind genagelt oder gebunden, Bleche haben Dicke und Falz, Räder Naben und Muttern.
+- Die runde Kante gehört zum Werkstoff: Holz bricht hart, Blech rollt, Stoff wulstet. Überall dieselbe weiche Rundung ist das Kennzeichen, das wir loswerden wollten.
+- Symmetrie nur, wo ein Handwerker sie gebaut hätte.
+- **Unsere Handschrift:** Bissspuren, Gurtrot mit Schnalle und das Zeichen mit den zwei Schneidezähnen. Es steht auf Münze, Kelle, Schmutzfängern, Gehörschutz und Dienstmütze.
+
+**Bestand.** 141 Modelle vorher, heute 150. 124 davon haben eine eigens gebaute Fernfassung statt automatischer Ausdünnung.
+
+| Datei | Inhalt | Skripte in `tools/blender/` |
+|---|---|---|
+| `crew.bbm` | vier Biber, Kelle, Schaufel, Klemmbrett, Plan, Stempel, Tasse, Becher, Sauger, Säcke, Trage, Stapler, Münzen | `skulptur.py`, `biber.py`, `crew.py` |
+| `cars.bbm` | Pickup, Van, Streife, Bus, Traktor, Zivilwagen, Taxi, Räder und Klappen | `cars.py` |
+| `welt.bbm` | Bäume, Büsche, Mais, Felsen, Bank, Mühle, Versteck, Spuren der Crew, Requisiten | `natur.py`, `spuren.py`, `requis.py`, `klein.py`, `versteck.py`, `bau.py` |
+| `stadt.bbm` | Häuser, Läden, Hochbank, Parkhaus, Waschsalon, Strassenmöbel | `stadt.py`, `bau.py` |
+
+Bretter, Stämme und Trockenmauern, deren Länge die Karte bestimmt, liefert `src/render/holz.ts`. Neu bauen: `python tools/blender/bauen.py [crew cars welt stadt]`.
+
+**Dreiecke** (nah / fern) und Vergleich mit dem Stand davor:
+
+| Modell | vorher | nah | fern |
+|---|---|---|---|
+| Biber | 20'724 | 44'267 bis 45'665 | 9'957 bis 10'730 |
+| Pickup | 35'464 | 73'877 | 24'951 |
+| Van | 30'076 | 44'761 | 15'309 |
+| Streife | 16'168 | 17'603 | 6'306 |
+| Tanne | 1'856 | 4'514 | 822 |
+| Laubbaum | 1'508 | 3'292 | 472 |
+| Fels | 320 | 1'443 | 264 |
+| Bank | 15'996 | 34'567 | 3'695 |
+| Mühle | 17'896 | 31'006 | 3'958 |
+| Hochbank | 11'152 | 22'251 | 5'704 |
+| Parkhaus | 23'516 | 32'689 | 6'615 |
+| Schaufel | 1'224 | 3'432 | – |
+
+Budget für neue Modelle: Figur höchstens 46'000, eigenes Fahrzeug 75'000, Verkehr 18'000, grosses Gebäude 35'000, Haus 27'000, Baum 6'500. Die Requisiten der Karte zeichnet `src/render/land.ts` kachelweise als Instanzen.
 
 ## Kamera
 
@@ -177,7 +230,7 @@ Jede Zeile wurde bei gleicher Kamera, Ladung und Eingabe verglichen. «Beleg» n
 | Änderung | Grund | Beleg |
 |---|---|---|
 | **Ladeklappe** an Pickup mit Bordwänden und Van | Mit höheren Wänden prallte das Gold ab, und jede Probemünze verfehlte. Die Klappe senkt die Ladeseite und schliesst beim Einsteigen. | `wandhof`, `vanstrom`, `tests/laden.test.ts` |
-| **Biberschwanz** steht aufrecht und trägt ein Rautenmuster | Von hinten las er sich als Schatten. Jetzt ist die Silhouette auch klein als Biber erkennbar. | `hof`, Kleinansicht 160 × 100 |
+| **Biberschwanz** steht aufrecht und trägt ein Rautenmuster (abgelöst: der Schuppenschwanz der Skulptur liegt lang nach hinten) | Von hinten las er sich als Schatten. Seither ist die Silhouette auch klein als Biber erkennbar. | `hof`, Kleinansicht 160 × 100 |
 | **Hof** mit Wäsche, Feuer, Sofa und Gerümpel | Das Versteck wirkte steril, gegen die Vorgabe des Auftraggebers. | Start mit Spielstand |
 | **Beute oben links auf Touch** | Die Anzeige lag unter Gas und Bremse. | `flaechen.mjs 390 844 touch`, `844 390 touch` |
 | **Fernmodelle** ab der Distanz, auf der das Raster unter wenige Bildpunkte fällt | Weniger Dreiecke ohne sichtbaren Wechsel. Sparsame Qualität: Hof 1,05 statt 1,25 Millionen, Hauptstrasse 1,25 statt 1,54. | `landstrasse`, `mais`, `haupt` |
@@ -207,6 +260,15 @@ Jede Zeile wurde bei gleicher Kamera, Ladung und Eingabe verglichen. «Beleg» n
 | **Zurück auf die Strasse** samt Ladung, wenn der Wagen im Graben steht, auf Touch als Taste | Im Bachbett kam man nicht mehr heraus, und auf dem Handy fehlte die Taste ganz. | `tests/koerper.test.ts`, `eingabe.mjs` |
 | **Kamera taucht unter die Brücke** | Unter der Brücke verdeckte das Deck den Wagen. | `bruecke`, Wagen im Bachbett |
 | **Beutezahl bleibt im Schild** | 30'000 $ ragte auf dem Handy über den Rand. | `flaechen.mjs` prüft jetzt jede Zahl |
+| **Alle Modelle neu gebaut** | Die alten Formen hatten überall dieselbe weiche Rundung und dieselben Flecken. Ohne Farbe war kaum zu erkennen, woraus etwas besteht. | `docs/bilder/umbau-*.jpg`, je Vorher, Nachher und ohne Farbe bei gleicher Kamera; Prüfstand `schau.mjs` |
+| **Biber aus der Skulptur des Auftraggebers** | Die bisherigen Figuren unterschieden sich vor allem in Farbe und Beiwerk. Die Skulptur bringt Hände, Backenfell, Weste und Helm mit, die auch ohne Farbe stimmen. | `umbau-biber.jpg`, `umbau-biberr.jpg`, `figuren.mjs ruhe ruecken gang graben schaufel kelle surfen leerlauf stimmung` |
+| **Fäuste greifen, Lider schliessen über den Augapfel** | Werkzeug hing neben der Hand, das Lid war eine Scheibe vor dem Auge. | `figuren.mjs graben kelle leerlauf` |
+| **Heck des Pickups mit eigener Geschichte** | Es ist während der Fahrt die grösste Fläche im Bild und war ein leeres Schild. | `umbau-pickup.jpg`, `landstrasse` |
+| **Faserkoordinaten und Abrieb je Bauteil** statt Rauschen über das ganze Modell | Holz, Lack und Putz trugen dieselben Flecken in verschiedenen Farben. | `umbau-nah.jpg` |
+| **Bretter mit richtig gedrehten Flächen** | Rinnen und Brücken waren umgestülpt und sahen wie Tröge aus. | `tools/pruefung/huellen.ts`, 0 von 34'190 Hüllen |
+| **Keine offenen Rückseiten** | Durch Radkästen, Vorhänge und Rohre sah man ins Leere. | `tools/pruefung/rueckseiten.ts`, 14 Richtungen je Modell |
+| **Gold nur mit gebackener Prägung** | Der Abrieb aus der Krümmung machte je Dreieck blasse Flecken auf den Münzen, später auch auf den Westen. | `strom4`, `umbau-ding.jpg` |
+| **Schild am Tor flach unter dem Balken** | Das neu gebaute Schild war doppelt so hoch wie das alte und stand am Ziel vor Wagen und Beute. | Clip `flucht`, `ablauf-flucht.jpg` |
 | **Text in dunklerem Rot** `#B02818` | Kontrast 3,9 : 1 war für kleine Schrift zu wenig, jetzt mindestens 4,6 : 1. | Kontrastmessung über 89 Texte |
 
 **Farbsehschwäche und Graustufen:** `strom`, `bruecke30` und `sperre` wurden in simulierter Rot-, Grün- und Blaublindheit sowie in Grau angesehen. Gold bleibt über Glanz und Münzkanten lesbar, verzurrtes Geld über die Webung, freier Platz über Streifen und Helligkeit.
@@ -222,3 +284,10 @@ Jede Zeile wurde bei gleicher Kamera, Ladung und Eingabe verglichen. «Beleg» n
 - Ob die Gags ohne Ton bei Leuten zünden, die das Spiel nicht kennen
 - Wie sich Kamera, Wanken und Lenkung über eine halbe Stunde anfühlen
 - Bildrate und Wirkung der Fernmodelle auf echten Grafikkarten und Handys
+
+**Bekannte Schwächen der Modelle**
+
+- Laubkronen wirken aus nächster Nähe kantig, die einzelnen Blätter sind flache Flächen.
+- Die Bohlen am Rand der Mühlenbrücke liegen ohne sichtbare Stützen auf.
+- Bei weit gehobenen Armen sieht man aus der Nähe den Ansatz des Ärmellochs. In der Spielkamera fällt es nicht auf.
+- Die Biberskulptur kam aus einem KI-Werkzeug (Meshy). Vor einer Veröffentlichung gehören Lizenz und Offenlegung geklärt.

@@ -101,9 +101,29 @@ Geglückte Flucht ([Clip](docs/clips/flucht.mp4))
 
 Die Clips sind stumm und Bild für Bild aus dem laufenden Spiel aufgenommen (`node tools/pruefung/clip.mjs unfall docs/clips`). Am Steuer sitzt dabei ein Autopilot.
 
-### Vorher und nachher
+### Alle Modelle neu gebaut
 
-Gleiche Fahrt, gleiche Kamera, gleiche Ladung, oben die Fassung vor der Überarbeitung von Ladung, Welt und Figuren.
+Gleiche Szene, gleiche Kamera, gleiche Ladung, links vorher, rechts heute.
+
+![Leck am Hang, Brücke und Maisfeld](docs/bilder/umbau-spiel1.jpg)
+![Hauptstrasse, Gasse und Rohr](docs/bilder/umbau-spiel2.jpg)
+
+Weitere Szenen: [Einfahrten und Unfall](docs/bilder/umbau-spiel3.jpg), [Hof, Baustelle und Mühlenweg](docs/bilder/umbau-spiel4.jpg).
+
+Die Werkschau zeigt jedes Modell vorher, nachher und ohne Farbe:
+
+| | |
+|---|---|
+| ![Die vier Biber von vorn](docs/bilder/umbau-biber.jpg) | ![Die vier Biber von hinten](docs/bilder/umbau-biberr.jpg) |
+| ![Der Pickup von vier Seiten](docs/bilder/umbau-pickup.jpg) | ![Van, Streife, Bus und Traktor](docs/bilder/umbau-wagen.jpg) |
+| ![Zivilverkehr](docs/bilder/umbau-zivil.jpg) | ![Bäume, Büsche und Felsen](docs/bilder/umbau-natur.jpg) |
+| ![Bank, Mühle, Hochbank und Biberbau](docs/bilder/umbau-bauten.jpg) | ![Häuser der Stadt](docs/bilder/umbau-haeuser.jpg) |
+
+Dazu [Werkzeuge und Beute](docs/bilder/umbau-ding.jpg), [Requisiten](docs/bilder/umbau-ding2.jpg) und [Nahaufnahmen](docs/bilder/umbau-nah.jpg).
+
+### Frühere Runde: Ladung, Welt und Figuren
+
+Gleiche Fahrt, gleiche Kamera, gleiche Ladung, oben die Fassung davor. Die Modelle in diesen Bildern sind inzwischen ersetzt.
 
 ![Ladefläche in der Kurve, beim Aufprall und beim Beladen](docs/bilder/vergleich-ladung.jpg)
 Ladung in der Kurve ([Clip](docs/clips/vergleich-ladung-kurve.mp4), [Zeitlupe](docs/clips/vergleich-ladung-zeitlupe.mp4)) und beim Beladen ([Clip](docs/clips/vergleich-ladung-beladen.mp4))
@@ -143,7 +163,14 @@ tests        Automatische Tests
 
 **Warum dieser Unterbau:** Three.js gibt volle Kontrolle über Material und Tausende Münzen als Instanzen. Rapier läuft im Browser und auf dem Server mit demselben Ergebnis. Dadurch rechnet der Server im Koop genau die Regeln, die auch solo gelten, und Tests spielen ganze Fluchten ohne Browser durch.
 
-**Woher die Inhalte kommen:** Figuren, Fahrzeuge und Umgebung erzeugen die Skripte in `tools/blender/` (Aufruf mit dem Python-Paket `bpy`). Die Geräusche entstehen zur Laufzeit. Schriften: Chango und Bricolage Grotesque unter der SIL Open Font License, die Lizenztexte liegen in `public/fonts/`. Aus anderen Spielen wurde nichts übernommen.
+**Woher die Inhalte kommen:** Fahrzeuge und Umgebung bauen die Skripte in `tools/blender/` von Grund auf. Die Grundform der Biber ist eine Skulptur, die der Auftraggeber als GLB geliefert hat (erstellt mit Meshy, einem KI-Werkzeug). `skulptur.py` bereitet sie auf, `biber.py` macht daraus vier Figuren mit Skelett, Kleidung und Farbe. Vor einer Veröffentlichung sind die Lizenz dieser Skulptur und die Pflicht zur Offenlegung zu klären. Die Geräusche entstehen zur Laufzeit. Schriften: Chango und Bricolage Grotesque unter der SIL Open Font License, die Lizenztexte liegen in `public/fonts/`. Aus anderen Spielen wurde nichts übernommen.
+
+**Modelle neu bauen** (geprüft mit Python 3.13 und `bpy` 5.3.1, rund eine Minute):
+
+```bash
+pip install bpy numpy scipy scikit-image meshoptimizer
+python tools/blender/bauen.py                # alles, oder einzeln: crew cars welt stadt
+```
 
 ## Prüfen
 
@@ -168,7 +195,13 @@ Dazu passen `&q=0`, `1` oder `2` für die Bildqualität und `&calm=1` für reduz
 | `node tools/pruefung/flaechen.mjs 390 844 touch` | Trefferflächen, Textüberlauf, Überlappung, Fokus |
 | `node tools/pruefung/ladung.mjs <ordner> kurve bett 24 3` | Ladefläche aus der Nähe als Clip, hier dreifach verlangsamt. Auch `bremse`, `unfall`, `laden` |
 | `node tools/pruefung/figuren.mjs <ordner> film:wechsel film:graben film:gang ruecken` | Biber und Werkzeuge aus der Nähe |
-| `node tools/pruefung/modelle.mjs bild.jpg 4 muenze laterne …` | Einzelne Modelle im Licht des Spiels |
+| `node tools/pruefung/schau.mjs bild.jpg 4 pickup:heck pickup:heck:ton biber0:drei …` | Werkschau im Licht des Spiels, mit Ansicht, Abstand und Tonansicht ohne Farbe |
+| `node tools/pruefung/szenen.mjs <ordner> 1 hof bruecke haupt` | Ganze Spielszenen ohne Anzeige, für Vergleiche bei gleicher Kamera |
+| `node tools/pruefung/aufnahmen.mjs docs/bilder` | Spielbilder dieser Seite erneuern |
+| `npx tsx tools/pruefung/huellen.ts` | Umgestülpte Flächen in den Modelldateien |
+| `npx tsx tools/pruefung/rueckseiten.ts` | Stellen, an denen man durch ein Modell hindurchsieht |
+| `npx tsx tools/pruefung/anteile.ts pickup` | Wo die Dreiecke eines Modells stecken |
+| `node tools/pruefung/kosten.mjs haupt 1` | Was ein Bild kostet, je Werkstoffart |
 | `npx tsx tools/pruefung/strassen.ts` | Lücken, Knoten und Erde über der Fahrbahn auf allen Karten |
 | `node tools/pruefung/koop.mjs 4` | Vier Browser in einem Raum |
 | `npx tsx tools/pruefung/leitung.ts 4 40` | Ganze Flucht über echte Verbindungen, hier mit 40 ms je Richtung |
@@ -206,23 +239,27 @@ Alle Werte stammen aus Läufen mit einem Autopiloten, nicht von Menschen.
 
 **Mitfahren** (`tools/mitfahren.ts`, 30'000 $ an Bord, zügige Fahrt, acht Anordnungen): Hilft die zweite Person mit Sauger und Abstützen, kommen im Mittel 24'980 $ an, sonst 22'548 $.
 
-**Rechenzeit je Bild** (Xeon 2,1 GHz, 4 Kerne, Chromium 159, ohne Grafikkarte, mittlere Bildqualität), jeweils vor und nach der Überarbeitung von Ladung, Welt und Figuren:
+**Rechenzeit je Bild** (`tools/pruefung/leistung.mjs 8 1`, Xeon 2,3 GHz, 4 Kerne, Chromium 159, 1440 × 900, ohne Grafikkarte, mittlere Bildqualität). Mittel aus zwei Läufen, jeweils vor und nach dem Neubau aller Modelle:
 
-| Szene | Spielrechnung bei 60 Bildern/s, ohne Zeichnen | Zeichenaufrufe | Dreiecke |
-|---|---|---|---|
-| Hof | 0,7 → 1,0 ms | 190 → 240 | 0,99 → 0,86 Mio. |
-| Goldstrom, vier Biber | 3,1 → 4,0 ms | 224 → 281 | 1,36 → 1,25 Mio. |
-| Unfall, vier Biber | 1,8 → 3,8 ms | 133 → 182 | 0,81 → 0,90 Mio. |
-| Downtown, Hauptstrasse | 1,5 → 2,1 ms | 201 → 269 | 1,33 → 1,26 Mio. |
+| Szene | Rechenzeit des Spiels | Zeichnen in Software | Zeichenaufrufe | Dreiecke |
+|---|---|---|---|---|
+| Hof | 6,8 → 7,7 ms | 609 → 736 ms | 235 → 276 | 0,84 → 0,87 Mio. |
+| Goldstrom, vier Biber | 20,1 → 17,6 ms | 988 → 1'050 ms | 281 → 328 | 1,25 → 1,34 Mio. |
+| Unfall, vier Biber | 11,4 → 10,9 ms | 604 → 796 ms | 186 → 202 | 0,98 → 0,94 Mio. |
+| Downtown, Hauptstrasse | 8,8 → 10,3 ms | 683 → 994 ms | 266 → 344 | 1,22 → 1,09 Mio. |
 
-Bei 60 Bildern je Sekunde stehen 16,7 ms zur Verfügung. Das Zeichnen selbst dauert ohne Grafikkarte über eine halbe Sekunde und ist nach der Überarbeitung je nach Szene 5 % schneller bis 12 % langsamer. Über Bildraten auf einem normalen Computer sagt das nichts.
+Bei 60 Bildern je Sekunde stehen 16,7 ms zur Verfügung. Die Rechenzeit ist hier höher als im Alltag, weil der Rechner nebenher in Software zeichnet und das Spiel dadurch mehrere Schritte je Bild nachholt. Die Zahl der Dreiecke im Bild blieb etwa gleich, obwohl die Modelle aus der Nähe rund doppelt so fein sind: Dafür sorgen die eigenen Fernfassungen. Das Zeichnen kostet in Software 6 bis 45 % mehr, vor allem wegen der reicheren Materialien. Was das auf einer Grafikkarte bedeutet, ist nicht gemessen.
+
+Die vier Modelldateien sind zusammen 10,2 MB gross, gleich viel wie vorher.
 
 ## Offene Punkte
 
-- **Bildraten auf echten Geräten sind ungeprüft.** Die Prüfumgebung hatte keine Grafikkarte. Rund 0,8 bis 1,4 Millionen Dreiecke je Bild sind für ältere Handys viel. Touch-Geräte starten deshalb mit der sparsamen Bildqualität.
+- **Bildraten auf echten Geräten sind ungeprüft.** Die Prüfumgebung hatte keine Grafikkarte. Rund 0,8 bis 1,6 Millionen Dreiecke je Bild sind für ältere Handys viel, und die neuen Materialien rechnen je Bildpunkt mehr als die alten. Touch-Geräte starten deshalb mit der sparsamen Bildqualität.
 - **Mit Menschen wurde noch nicht gespielt.** Ob die Gags zünden, wie lange der erste Überfall wirklich dauert und ob sich die Lenkung gut anfühlt, ist offen. Fragen für den ersten Test: «Wo ist das meiste Geld geblieben?», «Was würdest du beim nächsten Mal anders machen?» und nach einem stummen Clip «Was ist hier gerade passiert?»
 - **Koop lief nur auf einem Computer** mit mehreren Browsern und künstlicher Verzögerung, nie über das Internet.
 - **Ton wurde nicht abgehört,** nur auf Fehler im Ablauf geprüft.
+- **Die Biberskulptur stammt aus einem KI-Werkzeug.** Lizenz und Offenlegung gehören vor einer Veröffentlichung geklärt.
+- Bekannte Schwächen der Modelle stehen am Ende von [DESIGN.md](DESIGN.md).
 - Safari und Firefox sind ungeprüft, ebenso ein echtes Gamepad (geprüft mit nachgebildeten Eingaben).
 
 ## Ausblick
