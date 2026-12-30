@@ -693,7 +693,7 @@ def reifen(c, r, b, seite, m="tire", felge="cream", loch=8, stollen=20, art="str
     c = np.array(c, float)
     ax = (seite, 0, 0)
     h, rf = b / 2, r * .60
-    drehteil([(rf * .98, -h * .62), (rf * 1.03, -h * .84), (r * .80, -h * .98), (r * .93, -h * .92), (r * .985, -h * .72), (r * .985, h * .72), (r * .93, h * .92), (r * .80, h * .98), (rf * 1.03, h * .84), (rf * .98, h * .62)], m, 26, c, ax, tag, crease=50, ton=.5)
+    drehteil([(rf * .98, -h * .62), (rf * 1.03, -h * .84), (r * .80, -h * .98), (r * .93, -h * .92), (r * .985, -h * .72), (r * .985, h * .72), (r * .93, h * .92), (r * .80, h * .98), (rf * 1.03, h * .84), (rf * .98, h * .62)], m, 26 if DET[0] >= 1 else 38, c, ax, tag, crease=50, ton=.5)
     drehteil([(r * .845, h * .955), (r * .855, h * 1.03), (r * .835, h * 1.03), (r * .822, h * .97)], m, 26, c, ax, tag, crease=60, ton=.35)   # Rippe auf der Flanke
     A = richt(ax)
     if DET[0] < .5:

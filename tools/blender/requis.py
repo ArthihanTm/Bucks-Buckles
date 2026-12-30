@@ -132,7 +132,6 @@ def silo():
     for i in range(14 if DET[0] >= 1 else 5):
         z = .45 + i * (.46 if DET[0] >= 1 else 1.3)
         brett((.86, -2.08, z), (1.38, -2.04, z + rnd.uniform(-.02, .02)), .05, .04, "rail", up=(0, -1, 0))
-    tuer(-.6, .32, 1.0, 1.7, "bank2", "rail", "bretter", stufe_=False) if False else None
     with lage((0, 0, 0), -.45):
         relief((0, -2.17, 1.2), (1.0, .10, 1.7), "bank2", .02), relief((0, -2.23, 1.2), (.09, .05, 1.75), "bank2", .01, .52), relief((.38, -2.25, 1.2), (.05, .06, .26), "iron", .01)
     return ao(A.part(), 1.4)

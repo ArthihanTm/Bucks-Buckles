@@ -196,7 +196,8 @@ export class Land {
   }
   private stationsHeist() {
     const m = this.m, put = (n: string, p: V3, yaw: number, s = 1) => { const g = make(n, { fine: true }); g.position.set(...p); g.rotation.y = yaw; g.scale.setScalar(s); this.root.add(g); return g; };
-    this.vault = put('tresor', m.vault.p, m.vault.yaw - Math.PI, 1.05); this.vault2 = put('tresor2', m.vault2.p, m.vault2.yaw - Math.PI, 0.92);
+    const tuer = (p: V3, h: number): V3 => [p[0], p[1] + h, p[2] - 0.5]; // die Karte nennt den Boden vor der Tür, das Modell sitzt mittig im Mauerbogen auf Podesthöhe
+    this.vault = put('tresor', tuer(m.vault.p, 1.42), m.vault.yaw - Math.PI, 1.05); this.vault2 = put('tresor2', tuer(m.vault2.p, 1.32), m.vault2.yaw - Math.PI, 0.92);
     const g = this.ground; this.lever = put('hebel', [m.lever.p[0], g.floor(m.lever.p[0], m.lever.p[2]), m.lever.p[2]], Math.PI * 0.85); this.divert = put('weiche', [m.diverter.p[0], g.floor(m.diverter.p[0], m.diverter.p[2]), m.diverter.p[2]], 0);
   }
   // ---------------------------------------------------------------- Rinnen

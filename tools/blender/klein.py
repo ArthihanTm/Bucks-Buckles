@@ -55,10 +55,13 @@ def bank():
     # Mauerblende hinter den beiden Tresoren: Quader, Ring aus Keilsteinen
     for x, r in ((0, 1.42), (3.1, 1.28)):
         with lage((x, -2.8, .22 + 1.42 if x == 0 else .22 + 1.32)):
+            if DET[0] < 1:
+                drehteil([(r, 0), (r, .20), (r + .33, .20), (r + .33, 0)], "bank", 18, axis=(0, -1, 0), ton=.5)
             n = 14 if DET[0] >= 1 else 0
             for i in range(n):
                 a = 6.283185 * (i + .5) / n
                 relief(((r + .16) * math.sin(a), -.10, (r + .16) * math.cos(a)), (6.283 * (r + .16) / n - .03, .24, .38), "bank", .03, a, ton=rnd.uniform(.35, .65))
+    tafelbrett("TRESOR", 0, 4.02, 2.0, .56, .36, "mail", -2.86, -.025, "ink", 1, "bank2"), tafelbrett("KEIN TRESOR", 3.12, 3.74, 2.3, .50, .27, "mail", -2.86, .04, "ink", 1, "bank2")
     # Vorbau: gebeilte Pfosten, einer angenagt und verbunden, darauf der Träger mit dem Schild
     pfosten((-3.95, -3.35, .38), 4.5, .19, "rail", None, "feldstein", seed=1), pfosten((-2.05, -3.35, .38), 4.5, .19, "rail", 1.55, "feldstein", seed=2), pfosten((4.55, -3.35, .38), 4.5, .19, "rail", None, "feldstein", seed=3)
     brett((-4.9, -3.42, 5.02), (4.95, -3.42, 4.98), .34, .30, "rail", up=(0, -1, 0), n=4, bogen=-.03, fase=.03, ton=.4)
@@ -97,7 +100,6 @@ def bank():
             brett((-.75, -.10 - i * .14, .46), (.75, -.10 - i * .14, .455), .12, .04, "plank", biss=[(.1, -1, .05)] if i == 2 else None)
         for q in (-.6, .6):
             klotz((q, -.24, .21), (.10, .42, .42), "rail", None, .012)
-    tafelbrett([("OFFEN,", .19, .13), ("MEISTENS", .15, -.12)], -4.32, 2.6, .52, .62, .15, "mail", -2.86, -.05, naegel=True) if False else None
     for q, y in ((-4.62, -3.75), (1.55, -3.05)):
         drehteil([(0, 0), (.22, 0), (.27, .34), (.30, .36), (.30, .42), (.25, .42), (.24, .36), (0, .36)], "dachrot", 12, (q, y, .40), ton=.5), pflanze((q, y, 1.02), .32, "leaf2", 20, "rose", int(y * 9))
     with lage((-4.95, -3.35, 3.3)):

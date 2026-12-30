@@ -12,7 +12,7 @@ def tor():
         x = q * 5.2
         rundholz((x + q * .06, 0, -.35), (x - q * .05, 0, 1.2), .43, .37, "trunk", 12, enden="", seed=q + 3, ast=1)
         if q < 0:   # links wurde schon probiert
-            plastik(nagung(.36, .34, 1.12, 1.98, .13, (x, 0), 6, 4), "bite", .030, 900, ab=.03, ton=.6), verband(.36, .92, 2.2, .3, 4) if False else None
+            plastik(nagung(.36, .34, 1.12, 1.98, .13, (x, 0), 6, 4), "bite", .030, 900, ab=.03, ton=.6)
             for a in (.4, 2.5, 4.6):
                 d = np.array((math.cos(a), math.sin(a), 0))
                 brett(np.array((x, 0, .82)) + d * .40, np.array((x, 0, 2.30)) + d * .38, .17, .05, "holzhell", up=d, n=1)
@@ -130,7 +130,6 @@ def werkstatt():
         for x in (-.55, .55):
             brett((x, -.32, 0), (x, -.03, .78), .09, .06, "rail", up=(1, 0, 0)), brett((x, .32, 0), (x, .03, .78), .09, .06, "rail", up=(1, 0, 0))
         brett((-.80, 0, .82), (.80, 0, .82), .15, .10, "plank2"), brett((-1.0, -.05, .90), (1.05, .04, .92), .26, .04, "holzhell", biss=[(.93, 1, .10), (.86, 1, .08)]), klotz((.2, 0, .99), (.34, .11, .09), "red", (0, 0, .2), .02)
-    spaene(8, .8, seed=9) if False else None
     return ao(A.part(), 1.6)
 
 
@@ -480,7 +479,6 @@ def sofa():
             drehteil([(.035, 0), (.05, .06), (.06, .17), (0, .17)], "rail", 8, (q * .92, y, 0))
     with lage((-.42, -.10, .80), A=_R((.30, 0, .12))):
         plastik(ei((0, 0, 0), (.27, .10, .24)).u(quader((0, 0, 0), (.46, .10, .40), .05), .05), "bank2", .04, 260, ab=.08)
-    relief((.55, .515, .42), (.30, .02, .22), "sack", .01, .12) if False else None
     strang([(.68 + .065 * math.cos(i * 1.05), .22 + .065 * math.sin(i * 1.05), .56 + i * .022) for i in range(22 if DET[0] >= 1 else 8)], .012, "chrome", 5, sm=1)
     drehteil([(.0, .0), (.10, .004), (.12, .0)], "dunkel", 12, (.68, .22, .585)), brett((.92, .60, .02), (.92, -.20, .02), .30, .05, "plank2")
     return ao(A.part(), .8)

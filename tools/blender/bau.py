@@ -50,7 +50,7 @@ def relief(c, s, m, f=.02, rot=0.0, ton=None, tag="", verj=1.0, W=None, A=None):
     Q = None
     if m in FASER:
         Q = L[:, [0, 2, 1]] if h >= w else L[:, [2, 0, 1]]
-    return fertig(L @ np.asarray(B, F).T + np.asarray(c, F), ps, m, tag, crease=60, ton=T01(m) if ton is None else ton, Q=Q, W=W)
+    return fertig(L @ np.asarray(B, F).T + np.asarray(c, F), ps, m, tag, crease=60, ton=T01(m) if ton is None else min(ton, .52) if DEFS[m].get("kind") == "lack" else ton, Q=Q, W=W)   # Fensterläden und Türen sind aus Holz, sie rosten nicht
 
 
 def netzwand(u, v, m, hoehe=None, ton=None, loch=(), fern_=None, tag="", aus=lambda x, z: True):

@@ -211,7 +211,7 @@ surf(vMi, vOp, sCol, sRo, sMe, sBmp, sGl);
   float big = vn(vWp*.055+11.), clo = smoothstep(.52,.66, vn(vWp*.33+4.) + n2*.25); sCol = mix(sCol, sCol*vec3(1.17,1.08,.80), smoothstep(.45,.72,big)*.55*gw); sCol = mix(sCol, sCol*vec3(.74,.90,.86), clo*.5*gw);
   float ff = 1. - smoothstep(.035,.16, gPx); if (ff > .01) { vec3 w = vWp + (vn(vWp*1.7)-.5)*.4; float nf = 1. - smoothstep(.02,.07, gPx), bl = vn(w*7.5)*.42 + (nf > 0. ? mix(.5, vn(w*19.+3.), nf) : .5)*.58; sCol *= mix(vec3(1.), mix(vec3(.72,.80,.86), vec3(1.22,1.17,.96), smoothstep(.22,.78, bl)), .85*ff*gw); } }
  LAYER(M_CLIFF, wc)
- gRock = wc; if (wc > .003) { gStr = strata(vWp, vWn); float far = smoothstep(.10,.55, gPx); sCol *= mix(1., mix(mix(.66, 1., gStr.y) * mix(.84, 1.14, gStr.z) * (gPx < .05 ? mix(1., mix(.93, 1.07, vn(vWp*vec3(.6,9.,.6))), 1. - smoothstep(.015,.05, gPx)) : 1.), .93, far), wc); }
+ gRock = wc; if (wc > .003) { gStr = strata(vWp, vWn); float far = smoothstep(.10,.55, gPx); sCol *= mix(1., mix(mix(.62 + .34*smoothstep(.34, .62, vn(vWp*.21 + 40.)), 1., gStr.y) * mix(.84, 1.14, gStr.z) * (gPx < .05 ? mix(1., mix(.93, 1.07, vn(vWp*vec3(.6,9.,.6))), 1. - smoothstep(.015,.05, gPx)) : 1.), .93, far), wc); }
  sCol *= 1. + n2*.10; }
 #endif
 #ifdef VARY
@@ -225,7 +225,8 @@ if (gH != 0.) { vec2 d = gD; normal = bumpN(normal, d * min(1., .8 * gPx / max(l
 else if (sBmp.y > 0.) { vec3 q = vOp*sBmp.x; vec3 fw3 = fwidth(q); float fw = max(fw3.x, max(fw3.y, fw3.z)), fade = 1. - smoothstep(.05, .24, fw);
  if (fade > .01) { float h = (vn(q)*.7 + vn(q*2.3+4.)*.3) * sBmp.y * .55 / sBmp.x * fade; normal = bumpN(normal, vec2(dFdx(h), dFdy(h)), faceDirection); } }
 #ifdef TERRAIN
-if (gRock > .02) { float h = gStr.x * .30 * gRock * (1. - smoothstep(.012,.06, gPx)); vec2 d = vec2(dFdx(h), dFdy(h)); float dl = length(d) / max(gPx, 1e-4); normal = bumpN(normal, d * min(1., 1.1/max(dl, 1e-4)), faceDirection); }
+float gSe = step(abs(vWn.z), abs(vWn.x)); gSe = abs(dFdx(gSe)) + abs(dFdy(gSe)); // wo die Lagen die Richtung wechseln, springt die Zeichnung: dort keine Ableitung
+if (gRock > .02 && gSe < .5) { float h = gStr.x * .30 * gRock * (1. - smoothstep(.012,.06, gPx)); vec2 d = vec2(dFdx(h), dFdy(h)); float dl = length(d) / max(gPx, 1e-4); normal = bumpN(normal, d * min(1., 1.1/max(dl, 1e-4)), faceDirection); }
 #endif`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = sCol * sGl;')
       .replace('#include <aomap_fragment>', `

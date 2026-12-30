@@ -53,7 +53,7 @@ def scheinwerfer(c, r, n=(0, 1, 0), topf=None, m="lamp", ring_="chrome", tief=.1
                 e = (j + 1) % 5
                 ps.append((i * 5 + j, i * 5 + e, i * 5 + 5 + e, i * 5 + 5 + j))
         ps += [tuple(range(4, -1, -1)), tuple(range((k - 1) * 5, k * 5))]
-        fertig(vs, [p[::-1] for p in ps], d[0], crease=50, ton=.5)
+        fertig(vs, ps, d[0], crease=50, ton=.5)
 
 
 def schild(c, t, w=.46, h=.15, back=True, rot=0.0, m="cream"):
@@ -546,7 +546,7 @@ def kugel_():
     A = Asset("car1")
     def extra(b):
         for y, l in ((1.15, .62), (-1.15, .60)):   # aufgesetzte Kotflügel
-            b = b.u(ei((.84, y, .50), (.17, l, .46)).mir(), .03)
+            b = b.u(ei((.84, y, .50), (.17, l, .46)).cut(quader((.84, y, -.12), (1, 2, .98), .02), .02).mir(), .03)   # unten auf Höhe der Stossstange gerade abgeschnitten
         return b.disp(lambda P: F(.022) * np.exp(-(P[:, 0] / .05) ** 2) * (P[:, 1] > .85) * np.clip((P[:, 2] - .7) * 6, 0, 1), .02)
     def nach(f):
         for s in (-1, 1):

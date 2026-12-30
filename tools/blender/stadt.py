@@ -55,7 +55,7 @@ def schaufenster(x, z, w, h, rahmen="post", ware=(), licht=False, sockel_="navy"
         relief((x, -.03, z), (w + .2, .10, h + .2), rahmen, 0), relief((x, -.07, z + .1), (w - .1, .06, h - .5), "stube" if licht else "glass", 0), relief((x, -.07, z - h / 2 + .15), (w, .08, .36), sockel_, 0)
         return
     zb = z - h / 2
-    fertig([(x - w / 2, tief, zb), (x + w / 2, tief, zb), (x + w / 2, tief, zb + h), (x - w / 2, tief, zb + h)], [(0, 1, 2, 3)], "holzgrau", ton=.3)
+    fertig([(x - w / 2, tief, zb), (x + w / 2, tief, zb), (x + w / 2, tief, zb + h), (x - w / 2, tief, zb + h)], [(0, 1, 2, 3)], "ladenwand", ton=.5)
     fertig([(x - w / 2, 0, zb), (x - w / 2, tief, zb), (x - w / 2, tief, zb + h), (x - w / 2, 0, zb + h), (x + w / 2, 0, zb), (x + w / 2, tief, zb), (x + w / 2, tief, zb + h), (x + w / 2, 0, zb + h)], [(3, 2, 1, 0), (4, 5, 6, 7), (7, 6, 2, 3)], "holzgrau", ton=.3)
     klotz((x, .25, zb + .20), (w, .5, .42), sockel_, None, .012)
     for i in range(felder):   # Brüstung
@@ -67,6 +67,14 @@ def schaufenster(x, z, w, h, rahmen="post", ware=(), licht=False, sockel_="navy"
         relief((x, -.03, zz), (w + .1, .14, b), rahmen, .014)
     for i in range(felder * 2):   # Oberlichter
         relief((x - w / 2 + w * (i + .5) / (felder * 2), .03, zb + h - .27), (w / (felder * 2) - .06, .02, .34), "stube" if licht or i % 5 == 1 else "glass", 0)
+    R = rs("regal", x, seed)   # Regal an der Rückwand, halb leer geräumt
+    for zz in (zb + .42 + (h - .95) * .52,):
+        relief((x, tief - .10, zz), (w - .06, .20, .035), "rail", .006)
+        u = x - w / 2 + R.uniform(.1, .3)
+        while u < x + w / 2 - .25:
+            b, g = R.uniform(.10, .22), R.uniform(.12, .30)
+            relief((u + b / 2, tief - .10, zz + .02 + g / 2), (b, .13, g), ("rose", "mint", "paper", "leder", "plum")[int(R.uniform(0, 4.99))], .012, ton=R.uniform(.2, .8))
+            u += b + R.uniform(.02, .34)
     for i, f in enumerate(ware):
         with lage((x - w / 2 + w * (i + .5) / len(ware), .24, zb + .42)):
             f()
@@ -167,7 +175,7 @@ def reklame(zeilen, bild):
     elif bild == "stamm":
         form([(-.72, 6.42), (.72, 6.42), (.62, 7.05), (.17, 7.45), (.52, 7.85), (.60, 8.62), (-.56, 8.62), (-.52, 7.85), (-.17, 7.45), (-.62, 7.05)], "werbtinte")
         for q in (-1, 1):
-            form([(q * .95 + a, 7.45 + b) for a, b in ((-.20, .07), (0, .30), (.20, .07), (.20, -.07), (0, -.30), (-.20, -.07))], "werbtinte") if False else feld(q * .92, 7.45, .34, .10, r=q * .5)
+            feld(q * .92, 7.45, .34, .10, r=q * .5)
     n = len(zeilen)
     for i, (s, g) in enumerate(zeilen):
         text(s, (0, Y - .004, (5.78 if n > 1 else 5.4) - i * .80), g, "werbtinte", .004, rot=.012)
@@ -319,7 +327,7 @@ def haus_rose():
                         for q in (-.56, .56):
                             drehteil([(.13, 0), (.15, .02), (.10, .045), (0, .05)], "rose", 12, (q, -.06, 6.32), (0, -1, 0))
             hb = [(1.85, .04), (1.22, -.82), (-1.22, -.82), (-1.85, .04)]
-            fertig([(x, y, 9.08) for x, y in hb] + [(x * .72, y * .62 + .02, 9.42) for x, y in hb] + [(x * .2, .02, 9.66) for x, y in hb], [(i, i + 1, i + 5, i + 4) if False else (i + 1, i, i + 4, i + 5) for i in range(3)] + [(i + 5, i + 4, i + 8, i + 9) for i in range(3)], "dachplum", crease=20)
+            fertig([(x, y, 9.08) for x, y in hb] + [(x * .72, y * .62 + .02, 9.42) for x, y in hb] + [(x * .2, .02, 9.66) for x, y in hb], [(i + 1, i, i + 4, i + 5) for i in range(3)] + [(i + 5, i + 4, i + 8, i + 9) for i in range(3)], "dachplum", crease=20)
             fertig([(-1.75, 0, 3.72), (-1.15, -.72, 3.72), (1.15, -.72, 3.72), (1.75, 0, 3.72), (-.9, 0, 3.32), (.9, 0, 3.32)], [(0, 1, 4), (1, 2, 5, 4), (2, 3, 5)][::1], "bank", crease=20)
             tuer(-2.85, .22, 1.15, 2.4, "plum", "post", "fuellung", True, schild_=None)
             schaufenster(1.2, 1.65, 4.6, 2.5, "post", (lambda: (drehteil([(.12, 0), (.22, .16), (.26, .20), (.20, .20), (0, .17)], "blue", 14), [strang([(-.14 + i * .05, -.02, .19), (-.10 + i * .05, .02, .30 + .02 * (i % 2)), (-.02 + i * .04, 0, .19)], .016, "straw", 4, sm=2) for i in range(6)]), lambda: [strang([(-.2 + i * .05, 0, .0), (-.2 + i * .055, 0, .62)], .014, "straw", 4) for i in range(8)], lambda: (drehteil([(.14, 0), (.20, .34), (.17, .34), (.16, .30), (0, .30)], "steel", 14), eik((0, 0, .30), (.17, .17, .10), "straw", 12, 6))), True, "plum", seed=1)
@@ -551,7 +559,7 @@ def haus_mint():
                     fenster(*q, "post", "rail", rnd.random() < .22, "plum" if s == "vorn" and g == 0 else None, s == "vorn" and i in (0, 2) and g == 1, "rail", tief=.14, art="brett", schief=.05 if i == 3 else 0)
     # Nasenschild: Teekanne
     with lage((0, -3.35, 0)):
-        ausleger(-1.35, 3.95, 1.0, lambda: (kanne(1.35, "mint") if False else None, [None for _ in ()], _kannenschild()))
+        ausleger(-1.35, 3.95, 1.0, _kannenschild)
     # Walmdach: First quer, unten weit, mit Gauben
     satteldach(9.6, 7.1, H + .02, 3.5, "dachrot", (0, (6.6 - 7.0) / 2 * .3), (.50, .42), 0, "biber", 71, 1, .20, .72, .60, quer=True)
     for s, x in (("rechts", 4.78), ("links", -4.78)):
@@ -805,9 +813,12 @@ def hochbank():
     # Ringe für die beiden Tresore
     for x, zc, r in ((0, .4 + 1.42, 1.42), (3.1, .4 + 1.32, 1.28)):
         with lage((x, -2.8, zc)):
+            if not nah:
+                drehteil([(r, 0), (r, .22), (r + .40, .22), (r + .40, 0)], "sand", 18, axis=(0, -1, 0), ton=.5)
             for i in range(16 if nah else 0):
                 a = 6.283185 * (i + .5) / 16
                 relief(((r + .20) * math.sin(a), -.10, (r + .20) * math.cos(a)), (6.283 * (r + .20) / 16 - .03, .26, .44 + (.10 if i in (7, 8, 0, 15) else 0)), "sand", .035, a, ton=rnd.uniform(.35, .6))
+    tafelbrett("TRESOR", 0, 4.42, 2.3, .62, .40, "navy", -2.86, 0, "cream", 1, "bank"), tafelbrett([("AUCH KEIN", .22, .12), ("TRESOR", .22, -.15)], 3.1, 4.28, 1.9, .70, .22, "navy", -2.86, .03, "cream", 1, "bank")
     # Säulen: Schwellung, Kanneluren, Kapitell aus Nagezähnen
     for i, x in enumerate((-5.1, -3.6, -2.2, 5.2)):
         with lage((x, -3.3, 0), A=_R((0, (.008, -.012, .010, -.010)[i], 0))):
@@ -1461,7 +1472,7 @@ def portal():
         with lage((q * 6.9, -.55, 3.3)):
             strang([(0, .4, .35), (0, -.05, .42), (0, -.12, .28)], .03, "iron", 5, sm=2), drehteil([(.05, .28), (.22, .14), (.23, .10), (.10, .10)], "iron", 10, (0, -.12, 0)), drehteil([(0, -.22), (.12, -.20), (.16, .10)], "lamp", 10, (0, -.12, 0))
     klotz((0, .25, 7.75), (17.6, 1.2, .42), "bank", None, .06), klotz((0, 2.4, 7.4), (17.0, 4.0, .9), "feldstein", None, .10, ton=.3)
-    klotz((0, -.45, 7.02), (5.0, .20, .92), "blue", (0, .012, 0), .04), klotz((0, -.56, 7.02), (4.75, .04, .72), "navy", (0, .012, 0), .02), text("STADTTUNNEL", (0, -.60, 7.02), .52, "mail", .03, rot=-.012)
+    klotz((0, -.20, 8.36), (5.0, .20, .92), "blue", (0, .012, 0), .04), klotz((0, -.31, 8.36), (4.75, .04, .72), "navy", (0, .012, 0), .02), text("STADTTUNNEL", (0, -.35, 8.36), .52, "mail", .03, rot=-.012)
     for x in (-6, -3.4, 3.2, 6.1):
         pflanze((x, .1, 8.05), .55, "leaf3", 18, None, int(x * 9), .6)
     return ao(A.part(), 1.6)

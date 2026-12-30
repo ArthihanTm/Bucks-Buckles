@@ -92,5 +92,6 @@
   "birke":     {"kind":"rinde","c1":"#D9CFC6","c2":"#B5A79F","c3":"#F3ECE2","rough":0.86},
   "feldstein": {"kind":"stein","c1":"#C2B0AE","c2":"#A18F96","c3":"#E9DDD2","scale":0.05,"rough":0.92,"bump":[9,0.35]},
   "korn":      {"kind":"stein","c1":"#E9BE6B","c2":"#D7A24E","c3":"#F6DFA6","scale":3,"rough":0.6,"bump":[40,0.6]},
-  "stube": { "c1": "#FFE2B0", "c2": "#F2C88E", "scale": 0.9, "rough": 0.3, "glow": 0.42 }
+  "stube": { "c1": "#FFE2B0", "c2": "#F2C88E", "scale": 0.9, "rough": 0.3, "glow": 0.42 },
+  "ladenwand": { "c1": "#E0B48C", "c2": "#C6946E", "scale": 0.9, "rough": 0.9, "glow": 0.2 }
 }
