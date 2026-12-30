@@ -44,6 +44,10 @@ export interface ObstacleDef {
   source?: string; asset?: string; scale?: number; soft?: boolean; hidden?: boolean;
   /** nur aktiv, wenn gebraucht (Sperren, Werbeschild) */
   group?: string; dynamic?: 'sign';
+  /** nur solange dieser Kauf fehlt */
+  unless?: 'mill';
+  /** gehört zur Requisite mit dieser Nummer: sie reagiert auf den Aufprall */
+  prop?: number;
 }
 export interface PropDef { asset: string; p: V3; yaw: number; s: number }
 export interface RouteDef { cars: { path: { road: string; rev?: boolean; off?: number }[]; speed: number; asset: string; start: number;

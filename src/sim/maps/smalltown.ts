@@ -1,6 +1,7 @@
 import type { SurfaceId } from '../../config';
 import { add, clamp, lerp, mul, smooth, yawTo, type V3 } from '../../core/math';
 import { Rng, fbm } from '../../core/rng';
+import { bodies, cornfield } from './koerper';
 import { blendRoads, blockades, buildRoad, fitPieces, nearest, onRoad } from './roads';
 import type { MapDef, ObstacleDef, PieceDef, PropDef, SourceDef } from './types';
 
@@ -9,12 +10,14 @@ const roads = [
   buildRoad({ id: 'zufahrt', from: 'gabel', to: 'bruecke1', w: 3.9, surface: 'road', pts: [[16, 51, 0.5], [25, 47.5, 0.7], [32, 40.5, 0.9], [36, 32, 1]] }),
   buildRoad({ id: 'bruecke', from: 'bruecke1', to: 'bruecke2', w: 3.1, surface: 'wood', deck: true, paint: 'none', pts: [[36, 32, 1], [39.5, 21.5, 1.05], [46, 13, 1.05], [56, 7.5, 1.05], [68, 5.5, 1]] }),
   buildRoad({ id: 'anschluss', from: 'bruecke2', to: 'weiler', w: 3.9, surface: 'road', pts: [[68, 5.5, 1], [82, 3, 1.1], [100, 2, 1.2]] }),
-  buildRoad({ id: 'mais', from: 'gabel', to: 'weiler', w: 5.2, surface: 'corn', cost: 1.25, paint: 'none', pts: [[16, 51, 0.5], [27, 54.5, 0.2], [37, 55.5, -1.3], [46, 55, -2.5], [55, 53.5, -1.3], [67, 51, 0.6], [84, 46, 1], [96, 36, 1.1], [100, 20, 1.2], [100, 2, 1.2]] }),
+  buildRoad({ id: 'mais', from: 'gabel', to: 'weiler', w: 5.2, surface: 'corn', cost: 1.25, paint: 'none', pts: [[16, 51, 0.5], [26.5, 56.5, 0.42], [37, 58.6, -1.15], [46, 57.6, -2.5], [55, 55, -1.3], [67, 51.4, 0.6], [84, 46, 1], [96, 36, 1.1], [100, 20, 1.2], [100, 2, 1.2]] }),
   buildRoad({ id: 'land1', from: 'weiler', to: 'nord', w: 4, surface: 'road', pts: [[100, 2, 1.2], [118, -6, 1.6], [133, -24, 2.4], [139, -48, 3.2], [130, -72, 3.6], [108, -88, 3.4], [80, -96, 3], [50, -98, 2.6], [24, -100, 2.6]] }),
-  buildRoad({ id: 'muehle1', from: 'bruecke2', to: 'muehle_o', w: 3.2, surface: 'dirt', needs: 'mill', paint: 'none', pts: [[68, 5.5, 1], [77, 0, 1.3], [79, -12, 1.8], [73, -22, 2.1], [66, -25, 2.2]] }),
+  buildRoad({ id: 'muehle1', from: 'bruecke2', to: 'muehle_o', w: 3.2, surface: 'dirt', needs: 'mill', paint: 'none', pts: [[68, 5.5, 1], [77, 0, 1.12], [79, -12, 1.7], [73, -22, 2.1], [66, -25, 2.2]] }),
   buildRoad({ id: 'muehlbruecke', from: 'muehle_o', to: 'muehle_w', w: 2.7, surface: 'wood', deck: true, needs: 'mill', paint: 'none', pts: [[66, -25, 2.2], [57, -26, 2.25], [48, -27.5, 2.3]] }),
   buildRoad({ id: 'muehle2', from: 'muehle_w', to: 'nord', w: 3.2, surface: 'dirt', needs: 'mill', paint: 'none', pts: [[48, -27.5, 2.3], [39, -33, 2.5], [35, -48, 2.7], [33, -70, 2.7], [30, -88, 2.6], [24, -100, 2.6]] }),
   buildRoad({ id: 'land2', from: 'nord', to: 'ziel', w: 4, surface: 'road', pts: [[24, -100, 2.6], [-8, -106, 2.6], [-40, -104, 2.4], [-70, -90, 2], [-92, -66, 1.4], [-104, -36, 1], [-108, -4, 0.6], [-104, 26, 0.3], [-108, 54, 0.2], [-120, 76, 0], [-128, 88, 0]] }),
+  // hinter dem Tor geht es weiter: der Feldweg verschwindet im Berg
+  buildRoad({ id: 'heimweg', from: 'ziel', to: 'stollen', w: 3.4, surface: 'dirt', side: true, paint: 'none', pts: [[-128, 88, 0], [-134, 95.5, 0.1], [-142, 101, 0.3], [-150, 104, 0.4]] }),
 ];
 
 const channel: [number, number, number][] = [[76, -74, 5], [70, -58, 6], [62, -42, 7], [57, -24, 7.5], [52, -6, 8], [45, 12, 11], [43, 26, 9.5], [46, 54, 7], [52, 82, 7], [58, 122, 7]];
@@ -122,33 +125,33 @@ const free = (x: number, z: number, m: number) => {
   if (x > -20 && x < 24 && z > -40 && z < 14) return false;
   return Math.hypot(x - 47.5, z + 17) > 8;
 };
+// Maisfeld beidseits der Umfahrung
+const maize = roads.find((r) => r.id === 'mais')!, field = (x: number, z: number) => { const q = nearest(maize, x, z); return q.s > 40 && q.s < maize.length - 12 && q.d < maize.w + 13; };
 let trees = 0;
 for (let i = 0; i < 2600 && trees < 330; i++) {
   const x = rnd.range(-155, 168), z = rnd.range(-134, 112);
   if (!free(x, z, 3.2) || channelAt(x, z).d < channelAt(x, z).w + 1.5 || fbm(x * 0.03 + 9, z * 0.03) < -0.02) continue;
-  if (x > 60 && x < 98 && z > 18 && z < 42) continue; // Maisfeld
-  const near = roads.some((r) => nearest(r, x, z).d < r.w + 9), s = rnd.range(1.5, 2.9), puff = fbm(x * 0.02 - 5, z * 0.02) > 0.05;
+  if (field(x, z)) continue;
+  const s = rnd.range(1.5, 2.9), puff = fbm(x * 0.02 - 5, z * 0.02) > 0.05;
   props.push({ asset: puff ? `puff${rnd.int(2)}` : `pine${rnd.int(2)}`, p: at(x, z, -0.1), yaw: rnd.range(0, 6.28), s });
-  if (near) cyl(`baum-${trees}`, 'tree', x, z, 0.2 * s, 3, { hidden: true });
   trees++;
 }
 for (let i = 0, n = 0; i < 900 && n < 150; i++) {
   const x = rnd.range(-150, 160), z = rnd.range(-130, 105);
-  if (!free(x, z, 1.4)) continue;
+  if (!free(x, z, 2.1) || field(x, z)) continue;
   const inCh = channelAt(x, z).d < channelAt(x, z).w * 0.8;
-  props.push({ asset: inCh || rnd.next() < 0.35 ? `rock${rnd.int(3)}` : 'bush', p: at(x, z, -0.05), yaw: rnd.range(0, 6.28), s: rnd.range(0.7, 1.7) });
+  props.push({ asset: inCh || rnd.next() < 0.35 ? `rock${rnd.int(3)}` : 'bush', p: at(x, z, -0.05), yaw: rnd.range(0, 6.28), s: rnd.range(1.05, 1.9) });
   n++;
 }
-for (const [x, z] of [[-14, 14], [10, 12], [13, 9], [-18.5, 4.8], [22, -4]] as const) props.push({ asset: 'stump', p: at(x, z), yaw: x, s: 1.1 });
-for (let i = 0; i < 900; i++) { // Maisfeld beidseits der Umfahrung
-  const x = rnd.range(58, 98), z = rnd.range(14, 47);
-  const d = Math.min(...roads.map((r) => nearest(r, x, z).d - r.w));
-  if (d > 0.6 && d < 14) props.push({ asset: 'corn', p: at(x, z), yaw: rnd.range(0, 6.28), s: rnd.range(0.85, 1.2) });
-}
+for (const [x, z] of [[-14, 14], [8.6, 15.8], [18.4, 2.6], [-18.5, 7.4], [22, -4]] as const) props.push({ asset: 'stump', p: at(x, z), yaw: x, s: 1.1 });
 const put = (asset: string, x: number, z: number, yaw: number, s = 1) => props.push({ asset, p: at(x, z), yaw, s });
-put('mascot', -27, 12.6, 1.2); put('scarecrow', 71, 44, 2.6); put('pipehead', 77, -76, 0.4); put('boat', 41, 30, 0.7);
+put('mascot', -27, 12.6, 1.2); put('scarecrow', 71, 44, 2.6); put('pipehead', 77, -76, 0.4); put('boat', 45.4, 39.5, 0.7);
 for (let i = 0; i < 7; i++) { const q = onRoad(roads[9], 20 + i * 38, 6.2); put('pole', q.p[0], q.p[2], q.yaw); }
 for (let i = 0; i < 6; i++) { const q = onRoad(roads[5], 14 + i * 38, 6.2); put('pole', q.p[0], q.p[2], q.yaw); }
+
+const corn = cornfield({ road: maize, roads, from: 44, to: maize.length - 16, deep: 11.5, keep: (x, z) => { const c = channelAt(x, z); return c.d > c.w + 0.8 && Math.hypot(x - 71, z - 44) > 1.4; }, at: (x, z) => at(x, z), id: 'maisfeld', seed: 5150 });
+props.push(...corn.props); obstacles.push(...corn.obstacles);
+obstacles.push(...bodies(props));
 
 const gate = roads.find((r) => r.id === 'land2')!, end = onRoad(gate, gate.length - 6);
 box('tor-l', 'gatepost', ...((): [number, number, V3] => { const q = add(end.p, mul(onRoad(gate, gate.length - 6).t, 0)); const n = [end.t[2], 0, -end.t[0]] as V3; return [q[0] + n[0] * 5.2, q[2] + n[2] * 5.2, [0.6, 2.6, 0.6]]; })(), end.yaw, { hidden: true });
@@ -179,7 +182,8 @@ export const smalltown: MapDef = {
     { path: [{ road: 'land1' }, { road: 'land2' }], speed: 5.5, asset: 'tractor', start: 215 },
   ],
   roadblocks,
+  tunnels: ['heimweg'],
   routeNames: { A: 'Lange Rinne', B: 'Steiler Kanal' },
-  soil: (x, z) => Math.max(smooth(-16, -11, x) * (1 - smooth(5, 10, x)) * smooth(-1.2, 0.4, z) * (1 - smooth(6.5, 10, z)) * 0.9, x > 58 && x < 100 && z > 12 && z < 48 ? 0.75 : 0),
+  soil: (x, z) => Math.max(smooth(-16, -11, x) * (1 - smooth(5, 10, x)) * smooth(-1.2, 0.4, z) * (1 - smooth(6.5, 10, z)) * 0.9, field(x, z) ? 0.9 : 0),
   water: { pts: channel, y: -1.75 },
 };

@@ -50,7 +50,16 @@ export function nearest(r: Road, x: number, z: number): Near {
   const a = S[bi], side = (x - a.p[0]) * a.n[0] + (z - a.p[2]) * a.n[2];
   return { d: Math.sqrt(best), s: a.s, y: a.p[1], i: bi, side };
 }
-/** Gelände sanft an alle ebenerdigen Strassen anlegen */
+/** Lotpunkt auf der Mittellinie, genau zwischen den Abtastpunkten */
+export function project(r: Road, x: number, z: number): { d: number; s: number; y: number; side: number } {
+  const n = nearest(r, x, z), S = r.samples; let b = { d: n.d, s: n.s, y: n.y, side: n.side }, bd = n.d;
+  for (const i of [n.i - 1, n.i]) {
+    if (i < 0 || i >= S.length - 1) continue; const a = S[i], c = S[i + 1], dx = c.p[0] - a.p[0], dz = c.p[2] - a.p[2], t = clamp(((x - a.p[0]) * dx + (z - a.p[2]) * dz) / (dx * dx + dz * dz), 0, 1);
+    const px = a.p[0] + dx * t, pz = a.p[2] + dz * t, d = Math.hypot(px - x, pz - z); if (d <= bd) { bd = d; b = { d, s: a.s + (c.s - a.s) * t, y: a.p[1] + (c.p[1] - a.p[1]) * t, side: (x - px) * a.n[0] + (z - pz) * a.n[2] }; }
+  }
+  return b;
+}
+/** Gelände sanft an alle ebenerdigen Strassen anlegen. Unter jeder Fahrbahn bleibt es tiefer als der Belag, auch wo zwei Strassen verschieden hoch nebeneinander liegen. */
 export function blendRoads(roads: Road[], h: (x: number, z: number) => number, drop = 0.12, margin = 1.6, soft = 7) {
   const ground = roads.filter((r) => !r.deck);
   const box = ground.map((r) => {
@@ -58,16 +67,17 @@ export function blendRoads(roads: Road[], h: (x: number, z: number) => number, d
     return [Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...zs) - m, Math.max(...zs) + m];
   });
   return (x: number, z: number) => {
-    let y = h(x, z), w = 0, acc = 0, top = 0;
+    let y = h(x, z), w = 0, acc = 0, top = 0, lid = Infinity;
     ground.forEach((r, i) => {
       const b = box[i];
       if (x < b[0] || x > b[1] || z < b[2] || z > b[3]) return;
-      const q = nearest(r, x, z), k = 1 - smooth(r.w + margin, r.w + margin + soft, q.d);
+      const q = project(r, x, z), e = q.d - r.w, k = 1 - smooth(margin, margin + soft, e);
       if (k <= 0) return;
-      acc += (q.y - drop) * k * k; w += k * k; top = Math.max(top, k);
+      const g = k * k * Math.exp(-Math.max(0, e) * 0.9); acc += (q.y - drop) * g; w += g; top = Math.max(top, k);
+      if (e < 4) lid = Math.min(lid, q.y - drop + Math.max(0, e - 1.9) * 0.6);
     });
     if (w > 0) y = lerp(y, acc / w, top);
-    return y;
+    return Math.min(y, lid);
   };
 }
 

@@ -43,6 +43,8 @@ export class Vehicle {
     };
     const [hx, hy, hz] = s.half, grp = npc ? GROUPS.npc : GROUPS.vehicle;
     add_(RAPIER.ColliderDesc.roundCuboid(hx - 0.16, hy - 0.16, hz - 0.16, 0.16).setTranslation(0, s.bodyY, 0), grp);
+    // Achsen und Räder: niedrige Stümpfe, Steine und Bänke rutschen nicht unter dem Wagen durch. Der Boden zählt hier nicht.
+    add_(RAPIER.ColliderDesc.cuboid(hx - 0.14, 0.17, hz - 0.12).setTranslation(0, 0.44, 0), npc ? GROUPS.axleNpc : GROUPS.axle);
     // Kabine beziehungsweise Aufbau
     if (kind === 'pickup') add_(RAPIER.ColliderDesc.roundCuboid(0.86, 0.7, 0.62, 0.12).setTranslation(0, 2.0, -0.72), grp);
     else if (kind === 'van') { add_(RAPIER.ColliderDesc.roundCuboid(0.9, 0.85, 0.95, 0.12).setTranslation(0, 2.35, -1.35), grp); add_(RAPIER.ColliderDesc.roundCuboid(0.95, 0.12, 1.3, 0.12).setTranslation(0, 3.05, 1.05), grp); }

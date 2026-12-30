@@ -48,7 +48,7 @@ export class World {
   constructor(readonly o: WorldOpts) {
     this.w = new RAPIER.World({ x: 0, y: -9.81, z: 0 }); this.w.timestep = DT;
     this.map = MAPS[o.map]; this.rng = new Rng(o.seed); this.balance = o.balance ?? 0;
-    this.st = buildStatic(this.w, this.map, (r) => this.open(r));
+    this.st = buildStatic(this.w, this.map, o.upgrades);
     for (const d of this.map.pieces) this.addPiece(d);
     const T = this.map.truck, back = o.vehicle === 'van' && o.map !== 'home' ? rot(yawQ(T.yaw), [0, 0, 0.2]) : [0, 0, 0] as V3; // der Van steht mit der Ladeöffnung unter der Rinne
     this.truck = new Vehicle(this.w, o.vehicle, add(T.p, back), T.yaw, this.rimExtra); this.cargo.fit(this.truck.spec.bed, this.truck.spec.bed.rim + this.rimExtra);
@@ -381,7 +381,7 @@ export class World {
   private collect(i: number) { const p = this.piles[i]; this.piles.splice(i, 1); this.led.move('road', 'loose', p.value); this.stats.back += p.value; this.ev('back', { p: p.p, v: p.value }); }
 
   private contacts() {
-    const tr = this.truck; let any = false;
+    const tr = this.truck; let any = false; this.hits.moved(tr.pos[0], tr.pos[2]);
     const best = new Map<string, { kmh: number; p: V3 }>();
     for (const c of tr.colliders) this.w.contactPairsWith(c, (o) => {
       const id = this.st.idOf.get(o.handle); if (!id) return;
@@ -399,7 +399,7 @@ export class World {
     for (const [id, h] of best) {
       any = true; const l = tr.toLocal(h.p), side = l[0] < 0 ? -1 : 1, loose = this.led.b.loose;
       const br = this.players.find((p) => p.mode === 'seat' && p.braceT < 0.9 && p.braceSide === side);
-      const r = this.hits.touch(id, h.kmh, this.t, loose, !!br);
+      const r = this.hits.touch(id, h.kmh * (this.soft(id) ? DAMAGE.soft : 1), this.t, loose, !!br, [tr.pos[0], tr.pos[2]]);
       if (!r) continue;
       if (r.fresh) this.stats.hits++;
       this.ev('hit', { p: h.p, v: r.loss, s: id, n: r.pct }); if (br && r.loss > 0) this.ev('braced', { who: br.id });
@@ -413,6 +413,8 @@ export class World {
     });
     return any;
   }
+  /** Büsche und Mais geben nach: derselbe Aufprall wiegt weniger als an Holz oder Stein */
+  private soft(id: string) { return !!this.st.obstacles.get(id)?.[0]?.def.soft; }
   /** Leitkegel halten kein Auto auf. Sie fliegen weg und kosten einen leichten Rempler. */
   cones: ObstacleDef[] = []; down: number[] = [];
   npcVel = new Map<string, V3>();
@@ -640,7 +642,7 @@ export class World {
   /** Querversatz, der an Hindernissen und Fahrzeugen auf den nächsten Metern vorbeiführt */
   lane(road: Road, s: number, dir: 1 | -1, base: number, look = 24, self = ''): number {
     let l = this.blocks.get(road.id);
-    if (!l) { l = []; for (const o of this.map.obstacles) { if (o.kind === 'rail' || o.kind === 'railgap' || o.source || o.group) continue; const n = nearest(road, o.p[0], o.p[2]), r = Math.max(o.s[0], o.shape === 'cyl' ? 0 : o.s[2]); if (n.d < road.w + r && Math.abs(n.y - o.p[1]) < 4) l.push({ s: n.s, side: n.side, r: Math.min(1.6, r) }); } this.blocks.set(road.id, l); }
+    if (!l) { l = []; for (const o of this.map.obstacles) { if (o.kind === 'rail' || o.kind === 'railgap' || o.kind === 'corn' || o.source || o.group) continue; const n = nearest(road, o.p[0], o.p[2]), r = Math.max(o.s[0], o.shape === 'cyl' ? 0 : o.s[2]); if (n.d < road.w + r && Math.abs(n.y - o.p[1]) < 4) l.push({ s: n.s, side: n.side, r: Math.min(1.6, r) }); } this.blocks.set(road.id, l); }
     let off = base; const lim = road.w - 1.3;
     const avoid = (os: number, side: number, r: number) => { const g = (os - s) * dir; if (g < -4 || g > look) return; const need = r + 1.55; if (Math.abs(off - side) < need) off = clamp(side > 0 ? side - need : side + need, -lim, lim); };
     for (const o of l) avoid(o.s, o.side, o.r);

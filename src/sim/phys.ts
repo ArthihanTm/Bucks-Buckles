@@ -13,6 +13,7 @@ export const GROUPS = {
   trench: g(G.trench, G.gold | G.shovel),
   gold: g(G.gold, G.ground | G.solid | G.chute | G.trench | G.gold | G.bed | G.vehicle),
   vehicle: g(G.vehicle, G.ground | G.solid | G.npc | G.player | G.gold),
+  axle: g(G.vehicle, G.solid), axleNpc: g(G.npc, G.solid),
   bed: g(G.bed, G.gold | G.shovel),
   npc: g(G.npc, G.ground | G.solid | G.vehicle | G.npc | G.player),
   shovel: g(G.shovel, G.ground | G.solid | G.chute | G.trench | G.bed),

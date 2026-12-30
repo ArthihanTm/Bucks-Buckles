@@ -11,6 +11,7 @@ const extra: Record<string, Def> = {
   dust: { c1: '#E9D9C8', c2: '#D6C0AE', scale: 2, rough: 1 }, spray: { c1: '#DFF3F0', c2: '#B7DFDC', scale: 2, rough: 0.4 },
   grass: { c1: '#669B48', c2: '#9BBE5E', scale: 0.12, lo: 0.3, hi: 0.72, rough: 0.95 }, flower: { c1: '#F6E3DA', c2: '#E98A78', scale: 0.6, lo: 0.5, hi: 0.55, rough: 0.9 },
   gold: { ...base.gold, c1: '#FFC02A', c2: '#FFAA14', metal: 0.78, rough: 0.2, glow: 0.13 }, goldfill: { ...base.goldfill, c1: '#EE970E', c2: '#DE8408', metal: 0.6, rough: 0.34, glow: 0.07 },
+  track: { c1: '#C79B82', c2: '#AD8069', scale: 1.1, rough: 0.96, bump: [7, 0.7] },
   ghost: { c1: '#FFF6E2', rough: 0.6, glow: 0.35 }, ghostred: { c1: '#F0533F', rough: 0.6, glow: 0.3 },
 };
 const all: Record<string, Def> = { ...base, ...extra };

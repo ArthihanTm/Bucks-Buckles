@@ -1,6 +1,7 @@
 import type { SurfaceId } from '../../config';
 import { add, clamp, lerp, mul, smooth, yawTo, type V3 } from '../../core/math';
 import { Rng, fbm } from '../../core/rng';
+import { bodies } from './koerper';
 import { blendRoads, blockades, buildRoad, fitPieces, nearest, onRoad } from './roads';
 import type { MapDef, ObstacleDef, PieceDef, PropDef, SourceDef } from './types';
 
@@ -16,6 +17,7 @@ const roads = [
   buildRoad({ id: 'nord', from: 'k2', to: 'bau', w: 4.6, surface: 'road', pts: [[-42, -68, 0], [-42, -82, 0.1], [-46, -98, 0.4], [-58, -111, 0.8], [-78, -117, 1.2], [-98, -114, 1.6], [-114, -104, 2]] }),
   buildRoad({ id: 'west', from: 'bau', to: 'westrand', w: 4.4, surface: 'road', side: true, pts: [[-114, -104, 2], [-132, -113, 2.6], [-152, -114, 3.2], [-172, -112, 3.4]] }),
   buildRoad({ id: 'ring', from: 'bau', to: 'ziel', w: 4, surface: 'road', pts: [[-114, -104, 2], [-129, -88, 2.4], [-137, -66, 2.4], [-136, -42, 1.8], [-130, -18, 1.2], [-130, 6, 0.8], [-137, 28, 0.5], [-148, 46, 0.2], [-157, 60, 0]] }),
+  buildRoad({ id: 'heimweg', from: 'ziel', to: 'stollen', w: 3.4, surface: 'dirt', side: true, paint: 'none', pts: [[-157, 60, 0], [-163, 68, 0.1], [-170, 73.5, 0.3], [-177, 76.5, 0.4]] }),
 ];
 const road = (id: string) => roads.find((r) => r.id === id)!;
 
@@ -128,16 +130,18 @@ const park = (x: number, z: number) => Math.max(1 - smooth(7, 9, Math.hypot(x + 
 let trees = 0;
 for (let i = 0; i < 2600 && trees < 240; i++) {
   const x = rnd.range(-178, 74), z = rnd.range(-144, 80), wild = 1 - inner(x, z); if (!free(x, z, 3.4) || (wild < 0.6 && park(x, z) < 0.5) || (wild > 0.6 && fbm(x * 0.03 + 9, z * 0.03) < -0.05)) continue;
-  const near = roads.some((r) => nearest(r, x, z).d < r.w + 9), s = rnd.range(1.5, 2.8), puff = wild < 0.6 || fbm(x * 0.02 - 5, z * 0.02) > 0;
-  props.push({ asset: puff ? `puff${rnd.int(2)}` : `pine${rnd.int(2)}`, p: at(x, z, -0.1), yaw: rnd.range(0, 6.28), s }); if (near) cyl(`baum-${trees}`, 'tree', x, z, 0.2 * s, 3, { hidden: true }); trees++;
+  const s = rnd.range(1.5, 2.8), puff = wild < 0.6 || fbm(x * 0.02 - 5, z * 0.02) > 0;
+  props.push({ asset: puff ? `puff${rnd.int(2)}` : `pine${rnd.int(2)}`, p: at(x, z, -0.1), yaw: rnd.range(0, 6.28), s }); trees++;
 }
-for (let i = 0, n = 0; i < 500 && n < 70; i++) { const x = rnd.range(-176, 70), z = rnd.range(-140, 76); if (!free(x, z, 1.6) || inner(x, z) > 0.4) continue; props.push({ asset: rnd.next() < 0.4 ? `rock${rnd.int(3)}` : 'bush', p: at(x, z, -0.05), yaw: rnd.range(0, 6.28), s: rnd.range(0.7, 1.6) }); n++; }
+for (let i = 0, n = 0; i < 500 && n < 70; i++) { const x = rnd.range(-176, 70), z = rnd.range(-140, 76); if (!free(x, z, 2.1) || inner(x, z) > 0.4) continue; props.push({ asset: rnd.next() < 0.4 ? `rock${rnd.int(3)}` : 'bush', p: at(x, z, -0.05), yaw: rnd.range(0, 6.28), s: rnd.range(1.05, 1.8) }); n++; }
 const deco = (asset: string, x: number, z: number, yaw: number, s = 1) => props.push({ asset, p: at(x, z), yaw, s });
-for (const [x, z] of [[-26.4, 11.9], [-48.6, 11.8], [7.4, 12.6], [22.6, 11.9], [-47, -61.6], [33, -1.2]] as const) deco('kuebel', x, z, x, 1);
+for (const [x, z] of [[-26.4, 11.9], [-48.6, 11.8], [7.4, 12.6], [22.6, 11.9], [-47.8, -60.6], [33, -1.2]] as const) deco('kuebel', x, z, x, 1);
 for (const [x, z, y] of [[-36.8, 11.9, Math.PI], [4.2, 13.2, Math.PI], [-9.8, -80.6, Math.PI], [-75.2, -23, -Math.PI / 2]] as const) deco('sitzbank', x, z, y);
 for (const [x, z, y] of [[-13.4, 11.4, Math.PI], [-28.2, -0.9, 0], [11.6, -0.6, 0]] as const) deco('parkuhr', x, z, y);
-deco('kran', -70, -98, 0.7); deco('geruestwand', -56.4, -84.6, Math.PI / 2 - 0.15); deco('schlauch', -88.5, -108.4, 0); deco('ordner', -51.4, -96.2, -1.9);
+deco('kran', -70, -98, 0.7); deco('geruestwand', -56.4, -84.6, Math.PI / 2 - 0.15); deco('schlauch', -88.5, -108.4, 0); deco('ordner', -63.4, -97.2, -2.6);
 for (let i = 0; i < 5; i++) { const q = onRoad(road('ring'), 20 + i * 34, -6.2); deco('pole', q.p[0], q.p[2], q.yaw); }
+
+obstacles.push(...bodies(props));
 
 const ring = road('ring'), end = onRoad(ring, ring.length - 6), nx = end.t[2], nz = -end.t[0];
 for (const s of [1, -1]) box(s > 0 ? 'tor-l' : 'tor-r', 'gatepost', end.p[0] + nx * 5.2 * s, end.p[2] + nz * 5.2 * s, [0.6, 2.6, 0.6], end.yaw, { hidden: true });
@@ -168,7 +172,7 @@ export const downtown: MapDef = {
     // Aus dem Parkhaus, sobald die Schranke abgenagt ist: sie stauen sich in der Gasse
     ...([['car1', 14, 66], ['car3', 8, 56], ['car2', 2, 19]] as const).map(([asset, start, s]) => ({ path: [{ road: 'ausfahrt' }, { road: 'lade', off: -2.6 }, { road: 'gasse', off: 1.35 }, { road: 'quer' }], speed: 4.6, asset, start, needs: 'schranke', hold: { road: 'gasse', s } })),
   ],
-  roadblocks, tunnels: ['ost', 'quer', 'west'],
+  roadblocks, tunnels: ['ost', 'quer', 'west', 'heimweg'],
   routeNames: { A: 'Parkhausrampen', B: 'Fallrohr' },
   soil: (x, z) => 1 - smooth(9, 14, Math.hypot(x + 68, z + 102)),
   pave: (x, z) => inner(x, z) * (1 - park(x, z)),

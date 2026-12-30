@@ -4,12 +4,16 @@ from kit import *
 
 def tree(kind, k):
     A = Asset(f"{kind}{k}")
-    loft([(0, 0, -.2), (.05, 0, .6), (0, 0, 1.4)], [.17, .13, .10], "trunk", seg=10)
+    # Stamm mit Wurzelansatz: er ist das Hindernis und muss von der Strasse aus zu sehen sein
+    loft([(0, 0, -.2), (0, 0, .02), (.03, 0, .22), (.05, 0, .7), (0, 0, 1.5)], [.24, .20, .145, .125, .10], "trunk", seg=12)
+    for i in range(4):
+        a = i * 1.6 + k + .4
+        loft([(.05 * math.cos(a), .05 * math.sin(a), .20), (.20 * math.cos(a), .20 * math.sin(a), .03), (.33 * math.cos(a), .33 * math.sin(a), -.09)], [.07, .065, .03], "trunk", seg=7)
     if kind == "pine":
         n = 4 + k
         for i in range(n):
             f = i / (n - 1)
-            r0, zz, nu, ph = 1.05 * (1 - f) ** .8 + .24, .62 + f * 2.1, 26, rnd.uniform(0, 6)
+            r0, zz, nu, ph = 1.05 * (1 - f) ** .8 + .24, .98 + f * 1.86, 26, rnd.uniform(0, 6)
             vs, fs = [], []
             prof = ((.55, .02), (1.0, -.12), (1.03, .02), (.86, .22), (.50, .52), (.20, .80), (.02, .98))
             for rr, hh in prof:
@@ -47,16 +51,25 @@ def natur():
     for i in range(5):
         box((rnd.uniform(-.7, .7), rnd.uniform(-.7, .7), .02), (.16, .07, .03), "bite", rot=(0, 0, rnd.uniform(0, 3)))
     out.append(ao(A.part()))
-    A = Asset("corn")
-    for s in range(3):
-        x, y, h = .18 * math.cos(s * 2.1), .18 * math.sin(s * 2.1), rnd.uniform(1.45, 1.85)
-        loft([(x, y, -.1), (x + .04, y, h)], [.035, .02], "leaf3", seg=5, caps=False)
-        for i in range(5):
-            a, z = i * 2.4 + s, .35 + i * h * .16
-            d = Vector((math.cos(a), math.sin(a), 0))
-            p = Vector((x, y, z))
-            loft([p, p + d * .22 + Vector((0, 0, .22)), p + d * .48 + Vector((0, 0, .10)), p + d * .62 + Vector((0, 0, -.10))], [.03, .055, .04, .008], "leaf3" if i % 2 else "leaf2", seg=4, flat=(1, .25), caps=False)
-        ell((x + .07, y, h * .62), (.055, .055, .13), "straw", nu=7, nv=5)
+    A = Asset("corn")   # zwei Halme mit flachen, überhängenden Blättern; steht zu Hunderten
+    for s in range(2):
+        x, y, h = .17 * math.cos(s * 3.1 + .5), .17 * math.sin(s * 3.1 + .5), 1.55 + .28 * s
+        loft([(x, y, -.1), (x + .04, y, h)], [.038, .022], "leaf3", seg=4, caps=False)
+        vs, fs = [], []
+        for i in range(6):
+            a, z = i * 2.4 + s, .28 + i * h * .145
+            d, q = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
+            L = .62 - .05 * i
+            for t_, up, w in ((0, 0, .035), (.35, .24, .075), (.72, .16, .06), (1, -.10, .006)):
+                p = Vector((x, y, z)) + d * L * t_ + Vector((0, 0, up))
+                vs += [p - q * w, p + q * w]
+            o = i * 8
+            for k in range(3):
+                e = o + k * 2
+                fs.append((e + 2, e + 3, e + 1, e))   # einseitig, Oberseite nach oben: das Material zeigt beide Seiten gleich hell
+        raw(vs, fs, "leaf2" if s else "leaf3")
+        ell((x + .08, y, h * .60), (.06, .06, .15), "straw", nu=6, nv=5)
+        loft([(x + .04, y, h - .02), (x + .05, y, h + .20)], [.045, .006], "straw", seg=5)
     out.append(ao(A.part(), .5))
     A = Asset("wolke")
     merge([ell(((i / 9 - .5) * 6, rnd.uniform(-.5, .5), .4), (r_, r_ * .8, r_ * .8), "cloud") for i in range(10) for r_ in [.55 + .85 * math.sin(math.pi * i / 9) * rnd.uniform(.8, 1.1)]], "cloud", .16, 3, 700)

@@ -6,6 +6,7 @@ import { Rng, noise2 } from '../core/rng';
 import { pieceBoxes } from '../sim/chute';
 import { nearest, onRoad } from '../sim/maps/roads';
 import type { MapDef, ObstacleDef, PieceDef, Road } from '../sim/maps/types';
+import { KERB, SHOULDER, knotSheets, knots, rag, span, stations, type Profile, type Sheet } from '../sim/roadmesh';
 import { terrainMesh, type TerrainMesh } from '../sim/terrain';
 import type { View } from '../sim/types';
 import { MODELS, coarse, make, merge, solid, type Inst } from './models';
@@ -24,10 +25,20 @@ export function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: string, 
   const d = b.clone().sub(a), L = d.length(), g = paint(new THREE.CapsuleGeometry(r, Math.max(0.01, L - r), 3, seg), mat, ao);
   return { g, m: new M4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()), V(1, 1, 1)) };
 }
-function strip(r: Road, a: number, la: number, b: number, lb: number, mat: string, from = 0, to = r.length, ao = 1) {
-  const S = r.samples.filter((s) => s.s >= from - 0.01 && s.s <= to + 0.01), n = S.length, P = new Float32Array(n * 6), I = new Uint32Array(Math.max(0, n - 1) * 6);
-  S.forEach((s, i) => { P.set([s.p[0] + s.n[0] * a, s.p[1] + la, s.p[2] + s.n[2] * a, s.p[0] + s.n[0] * b, s.p[1] + lb, s.p[2] + s.n[2] * b], i * 6); if (i < n - 1) { const k = i * 2; I.set([k, k + 1, k + 2, k + 2, k + 1, k + 3], i * 6); } });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeVertexNormals(); return paint(g, mat, ao);
+/** Band entlang einer Strasse aus beliebig vielen Spalten: Querversatz, Höhe, Verdeckung. Enden liegen genau auf from und to. */
+type Col = { o: number | ((s: number, x: number, z: number) => number); y: number | ((s: number) => number); ao?: number | ((s: number) => number) };
+function band(r: Road, cols: Col[], mat: string, from = 0, to = r.length) {
+  const S = stations(r, from, to), n = S.length, w = cols.length, P = new Float32Array(n * w * 3), A = new Float32Array(n * w), I: number[] = [], val = (v: number | ((s: number) => number) | undefined, s: number, d: number) => (v === undefined ? d : typeof v === 'number' ? v : v(s));
+  S.forEach((s, i) => { const q = onRoad(r, s), nx = -q.t[2], nz = q.t[0], l = Math.hypot(nx, nz); cols.forEach((c, k) => { const o0 = typeof c.o === 'number' ? c.o : c.o(s, q.p[0], q.p[2]), a = (i * w + k) * 3; P[a] = q.p[0] + (nx / l) * o0; P[a + 1] = q.p[1] + val(c.y, s, 0); P[a + 2] = q.p[2] + (nz / l) * o0; A[i * w + k] = val(c.ao, s, 1); }); if (i < n - 1) for (let k = 0; k < w - 1; k++) { const a = i * w + k; I.push(a, a + 1, a + w, a + w, a + 1, a + w + 1); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); paint(g, mat); const am = g.getAttribute('am') as THREE.BufferAttribute; for (let i = 0; i < A.length; i++) am.setX(i, Math.round(A[i] * 255)); return g;
+}
+const strip = (r: Road, a: number, la: number, b: number, lb: number, mat: string, from = 0, to = r.length, ao = 1) => band(r, [{ o: a, y: la, ao }, { o: b, y: lb, ao }], mat, from, to);
+/** Dreiecksliste eines Knotens als Netz mit weichen Normalen */
+function sheetGeo(s: Sheet, mat: string) {
+  const id = new Map<string, number>(), P: number[] = [], A: number[] = [], I: number[] = [];
+  for (let i = 0; i < s.ao.length; i++) { const x = s.pos[i * 3], y = s.pos[i * 3 + 1], z = s.pos[i * 3 + 2], k = `${Math.round(x * 500)}|${Math.round(y * 500)}|${Math.round(z * 500)}`; let q = id.get(k); if (q === undefined) { q = A.length; id.set(k, q); P.push(x, y, z); A.push(s.ao[i]); } I.push(q); }
+  const F: number[] = []; for (let i = 0; i < I.length; i += 3) if (I[i] !== I[i + 1] && I[i + 1] !== I[i + 2] && I[i] !== I[i + 2]) F.push(I[i], I[i + 1], I[i + 2]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(F); g.computeVertexNormals(); paint(g, mat); const am = g.getAttribute('am') as THREE.BufferAttribute; for (let i = 0; i < A.length; i++) am.setX(i, Math.round(A[i] * 255)); return g;
 }
 export const mesh = (g: THREE.BufferGeometry, cast = true, o = {}) => { const m = new THREE.Mesh(g, uber(o)); m.castShadow = cast; m.receiveShadow = true; return m; };
 
@@ -48,6 +59,7 @@ export class Ground {
 interface PieceVis { def: PieceDef; root: THREE.Group; halves: THREE.Object3D[]; ghost: THREE.Object3D | null; legs: THREE.Object3D | null; stub: THREE.Object3D | null; state: number; pop: number }
 const ASSET: Record<string, string> = { bank: 'bank', mill: 'mill', barrel: 'barrel', silo: 'silo', bale: 'bale', cart: 'cart', logs: 'logs', milk: 'milk', hazard: 'hazard', fence: 'fence', crate: 'crate', cone: 'kegel', barrier: 'schranke' };
 
+const SW = { m: new THREE.Matrix4(), back: new THREE.Matrix4(), turn: new THREE.Quaternion(), axis: new THREE.Vector3(), foot: new THREE.Vector3(), size: new THREE.Vector3() };
 export class Land {
   root = new THREE.Group(); ground: Ground; pieces = new Map<string, PieceVis>(); free = new Map<string, THREE.Object3D>(); obs = new Map<string, THREE.Object3D[]>(); stubs = new Map<string, THREE.Object3D[]>(); gone = new Set<string>();
   vault: Inst | null = null; vault2: Inst | null = null; lever: Inst | null = null; divert: Inst | null = null; mascot: Inst | null = null; crow: Inst | null = null; wheel: THREE.Object3D | null = null; flags: THREE.Object3D[] = []; water: THREE.Mesh | null = null; bridge: { a: THREE.Object3D; b: THREE.Object3D; yaw: number } | null = null; bridgeK = 0; crowHat = { t: -1, done: false }; blocks = new THREE.Group(); cones: THREE.Object3D[] = []; air: { o: THREE.Object3D; v: THREE.Vector3; w: THREE.Vector3; y: number; t: number }[] = [];
@@ -74,23 +86,25 @@ export class Land {
       const open = !r.needs || this.up.includes(r.needs);
       if (r.deck) { this.deck(r, open, rnd); continue; }
       if (!open) continue;
-      const mid = onRoad(r, r.length / 2).p, town = !!this.m.city && (this.m.pave?.(mid[0], mid[2]) ?? 0) > 0.5;
-      const mt = r.surface === 'road' ? 'road' : r.surface === 'concrete' ? 'concrete' : 'soil', dirt = r.surface !== 'road' && r.surface !== 'concrete', sh = town ? 'kerb' : dirt ? 'soil' : 'shoulder';
-      flat.push({ g: strip(r, -r.w, 0, r.w, 0, mt) }); const cross = this.m.roads.filter((o) => o !== r && !o.deck && (!o.needs || this.up.includes(o.needs)) && [o.from, o.to].some((n) => n === r.from || n === r.to));
-      /** Abschnitte, an denen der Streifen bei Querversatz off frei liegt */
-      const runs = (off: number, grow = 0.1) => { const l: [number, number][] = []; let from = -1; for (let q = 0; q <= r.length; q += 0.5) { const p = onRoad(r, q, off).p, ok = !cross.some((o) => nearest(o, p[0], p[2]).d < o.w + grow); if (ok && from < 0) from = q; if ((!ok || q + 0.5 > r.length) && from >= 0) { if (q - from > 0.6) l.push([from, ok ? r.length : q]); from = -1; } } return l; };
-      for (const s of [-1, 1]) for (const [f, t] of runs(s * (r.w + 0.3))) {
-        const sd = (a: number, la: number, b: number, lb: number, m: string, ao = 1) => flat.push({ g: s < 0 ? strip(r, -b, lb, -a, la, m, f, t, ao) : strip(r, a, la, b, lb, m, f, t, ao) });
-        if (town) { sd(r.w - 0.02, 0, r.w + 0.06, 0.1, 'kerb', 0.7); sd(r.w + 0.06, 0.1, r.w + 0.42, 0.11, 'kerb'); sd(r.w + 0.42, 0.11, r.w + 1.5, 0.02, 'pave'); sd(r.w + 1.5, 0.02, r.w + 2.1, -0.4, 'pave', 0.9); }
-        else { sd(r.w, 0, r.w + 0.55, -0.05, sh); sd(r.w + 0.55, -0.05, r.w + 1.2, -0.42, sh, 0.85); }
+      const dirt = r.surface !== 'road' && r.surface !== 'concrete', mt = dirt ? 'track' : r.surface, [a, b] = span(this.m, this.up, r); if (b - a < 0.3) continue;
+      const city = (s: number, off: number) => { if (!this.m.city) return false; const p = onRoad(r, s, off).p; return (this.m.pave?.(p[0], p[2]) ?? 0) > 0.5; };
+      // Fahrspuren: wo Reifen rollen, ist der Belag dunkler. Die Spuren laufen vor den Knoten aus.
+      const fade = (s: number) => smooth(a, a + 5, s) * (1 - smooth(b - 5, b, s)), lanes = r.w > 3.5 && !dirt ? [-r.w * 0.5, r.w * 0.5] : [0], deep = dirt ? 0.5 : 0.2, cols: Col[] = [{ o: -r.w, y: 0, ao: 0.94 }];
+      for (const c of lanes) for (const q of [-1, 1]) for (const [d, k] of [[-0.42, 0], [-0.14, 1], [0.14, 1], [0.42, 0]] as const) cols.push({ o: c + q * 0.86 + d, y: dirt && k ? (s) => 0.012 * fade(s) : 0, ao: k ? (s) => 1 - deep * fade(s) * (0.7 + 0.3 * Math.sin(s * 0.31 + c)) : 1 });
+      cols.push({ o: r.w, y: 0, ao: 0.94 }); cols.sort((x, y) => (x.o as number) - (y.o as number)); flat.push({ g: band(r, cols, mt, a, b) });
+      for (const sd of [-1, 1]) {
+        const lay = (prof: Profile[], f: number, t: number, mat: (m: string) => string, h: (s: number) => number, wild: boolean) => { for (let k = 0; k < prof.length - 1; k++) { const mk = (p: Profile): Col => ({ o: (_s, x, z) => { if (!wild) return sd * (r.w + p.d); const q = onRoad(r, _s, sd * (r.w + 0.6)).p; void x; void z; return sd * (r.w + p.d * rag(q[0], q[2])); }, y: (s) => p.y * (p.y > 0 ? h(s) : 1), ao: p.ao }); flat.push({ g: band(r, sd < 0 ? [mk(prof[k + 1]), mk(prof[k])] : [mk(prof[k]), mk(prof[k + 1])], mat(prof[k].mat), f, t) }); } };
+        // Abschnitte mit Gehsteig und mit Bankett; der Gehsteig senkt sich am Stadtrand ab
+        const cut: [number, number, boolean][] = []; let from = a, now = city(a, sd * (r.w + 1.5)); for (let s = a + 0.5; s < b; s += 0.5) { const c = city(s, sd * (r.w + 1.5)); if (c !== now) { if (s - from > 2) cut.push([from, s, now]); else if (cut.length) cut[cut.length - 1][1] = s; from = s; now = c; } } cut.push([from, b, now]);
+        cut.forEach(([f, t, c], i) => { if (c) lay(KERB, f, t, (m) => m, (s) => (i > 0 ? smooth(f, f + 2.4, s) : 1) * (i < cut.length - 1 ? 1 - smooth(t - 2.4, t, s) : 1), false); else lay(SHOULDER, Math.max(a, f - (i > 0 ? 2.4 : 0)), Math.min(b, t + (i < cut.length - 1 ? 2.4 : 0)), () => (dirt ? 'track' : 'shoulder'), () => 1, true); });
       }
-      if (r.surface === 'road' && r.paint !== 'none') for (const [f, t] of runs(0, 2.2)) for (let s = f + 3; s < t - 3; s += 5) flat.push({ g: strip(r, -0.075, 0.014, 0.075, 0.014, 'post', s, s + 2.2) });
-      if (town && r.surface === 'road') { // Zebrastreifen vor den Kreuzungen, Kanaldeckel dazwischen
-        const z = runs(0, 0.4); for (const [f, t] of z) for (const s of [f + 1.2, t - 3.8]) if (s > 2 && s < r.length - 4 && t - f > 14 && !(this.m.tunnels?.includes(r.id) && s > r.length - 20)) for (let o = -r.w + 0.45; o < r.w - 0.5; o += 1.02) flat.push({ g: strip(r, o, 0.016, o + 0.56, 0.016, 'mail', s, s + 2.6) });
+      if (r.surface === 'road' && r.paint !== 'none') for (let s = a + 2.5; s < b - 3; s += 5) flat.push({ g: band(r, [{ o: -0.08, y: 0.014 }, { o: 0.08, y: 0.014 }], 'post', s, s + 2.2) });
+      if (city(r.length / 2, 0) && r.surface === 'road') { // Zebrastreifen vor den Kreuzungen, Kanaldeckel dazwischen
+        if (b - a > 14) for (const s of [a + 0.5, b - 3.1]) if (!(this.m.tunnels?.includes(r.id) && s > r.length - 20)) for (let o = -r.w + 0.45; o < r.w - 0.5; o += 1.02) flat.push({ g: strip(r, o, 0.016, o + 0.56, 0.016, 'mail', s, s + 2.6) });
         for (let s = 17; s < r.length - 8; s += 31) { const q = onRoad(r, s, r.w * 0.45), g = paint(new THREE.CylinderGeometry(0.42, 0.46, 0.03, 20), 'steel', (_x, y) => (y > 0 ? 0.7 : 0.4)); flat.push({ g, m: mat4([q.p[0], q.p[1] + 0.008, q.p[2]], Q(0, q.yaw)) }); }
       }
-      if (r.surface !== 'road' && r.surface !== 'concrete') for (const o of [-0.95, 0.95]) flat.push({ g: strip(r, o - 0.3, 0.014, o + 0.3, 0.014, 'soil', 0, r.length, 0.35) });
     }
+    for (const k of knots(this.m, this.up)) { const s = knotSheets(this.m, this.up, k); for (const q of [...s.road, ...s.edge]) if (q.pos.length) flat.push({ g: sheetGeo(q, q.mat === 'earth' || q.mat === 'soil' ? 'track' : q.mat) }); }
     for (const id of this.m.tunnels ?? []) { const r = this.m.roads.find((x) => x.id === id)!, q = onRoad(r, r.length - 8), g = make('portal', { fine: true }); g.position.set(q.p[0], q.p[1], q.p[2]); g.rotation.y = q.yaw; this.root.add(g); }
     if (flat.length) { const m = mesh(merge(flat), false, { fine: true }); this.root.add(m); }
     if (this.m.water) { const g = this.waterGeo(this.m.water.pts, this.m.water.y); this.water = mesh(g, false); this.water.visible = this.up.includes('mill'); this.root.add(this.water); }
@@ -104,7 +118,10 @@ export class Land {
     for (let s = 0.2; s < r.length; ) { const w = rnd.range(0.4, 0.54), q = onRoad(r, s + w / 2), k = split && s > half ? 1 : 0; parts[k].push({ g: plank(2 * r.w + (Math.round(rnd.range(-1, 3)) * 0.12), 0.17, Math.round(w * 0.94 * 20) / 20, rnd.next() > 0.4 ? 'plank' : 'plank2', 1, 0.28), m: mat4([q.p[0], q.p[1] - 0.085 + rnd.range(-0.014, 0.01), q.p[2]], Q(-Math.asin(q.t[1]), q.yaw + rnd.range(-0.02, 0.02), rnd.range(-0.006, 0.006))) }); s += w; }
     for (const o of [-0.7, 0.7]) for (let s = 0; s < r.length - 1; s += 3) { const a = onRoad(r, s, o * r.w, -0.33), b = onRoad(r, Math.min(r.length, s + 3.1), o * r.w, -0.33), c = rod(V(...a.p), V(...b.p), 0.16, 'rail'); (split ? parts[s > half ? 1 : 0] : under).push(c); }
     if (!split) for (let s = 3; s < r.length - 2; s += 5.2) for (const o of [-1, 1]) { const a = onRoad(r, s, o * r.w * 0.72, -0.3), b = onRoad(r, s, o * r.w * 0.95), y = this.m.height(b.p[0], b.p[2]) - 0.4; if (y > a.p[1] - 0.6) continue; under.push(rod(V(...a.p), V(b.p[0], y, b.p[2]), 0.2, 'rail')); if (o > 0) { const c = onRoad(r, s, -r.w * 0.8), k = (a.p[1] + y) / 2; under.push(rod(V(b.p[0], k + 0.6, b.p[2]), V(c.p[0], k - 0.7, c.p[2]), 0.11, 'rail')); } }
-    if (!split) { this.root.add(mesh(merge([...parts[0], ...under]), true, { fine: true })); return; }
+    // Widerlager: Mauer unter jedem Ende, darauf eine Schwelle, an der die Fahrbahn sauber anschliesst
+    const ends: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[] = []; for (const [s, d] of [[0, 1], [r.length, -1]] as const) { const q = onRoad(r, s), k = V(...q.t).setY(0).normalize().multiplyScalar(d), y = this.m.height(q.p[0] + k.x * 2.2, q.p[2] + k.z * 2.2), h = Math.max(1.1, q.p[1] - 0.12 - y + 0.8); ends.push({ g: plank(r.w * 2 + 1.7, h, 0.95, 'rock', 0.9, 0.16, 3), m: mat4([q.p[0] + k.x * 0.42, q.p[1] - 0.17 - h / 2, q.p[2] + k.z * 0.42], Q(0, q.yaw)) }, { g: plank(r.w * 2 + 0.5, 0.2, 0.34, 'rail', 1, 0.4), m: mat4([q.p[0] + k.x * 0.1, q.p[1] - 0.088, q.p[2] + k.z * 0.1], Q(0, q.yaw)) }); for (const o of [-1, 1]) { const c = onRoad(r, s, o * (r.w + 0.42)); ends.push({ g: plank(0.5, 1.5, 0.5, 'rock', 0.95, 0.42, 3), m: mat4([c.p[0] + k.x * 0.3, c.p[1] - 0.25, c.p[2] + k.z * 0.3], Q(0, q.yaw + o * 0.1)) }); } }
+    if (!split) { this.root.add(mesh(merge([...parts[0], ...under, ...ends]), true, { fine: true })); return; }
+    this.root.add(mesh(merge(ends), true, { fine: true }));
     const mk = (k: 0 | 1) => { const e = onRoad(r, k ? r.length : 0), g = new THREE.Group(), o = mesh(merge(parts[k]), true, { fine: true }); g.position.set(...e.p); o.position.set(-e.p[0], -e.p[1], -e.p[2]); g.rotation.order = 'YXZ'; const inner = new THREE.Group(); inner.add(o); g.add(inner); g.userData = { t: V(...e.t).multiplyScalar(k ? 1 : -1) }; this.root.add(g); return g; };
     this.bridge = { a: mk(0), b: mk(1), yaw: 0 }; this.bridgeK = open ? 1 : 0; this.setBridge(this.bridgeK);
   }
@@ -128,12 +145,35 @@ export class Land {
   }
   private makeSign(o: ObstacleDef) { if (MODELS.schildblatt) { const g = make('schildblatt', { fine: true }); g.position.set(...o.p); this.sign = g; this.root.add(g); return; } const g = new THREE.Group(), p = mesh(plank(o.s[0] * 2, o.s[1] * 1.1, o.s[2] * 2, 'bank2', 1, 0.45)), f = mesh(plank(o.s[0] * 1.7, o.s[1] * 0.7, o.s[2] * 2 + 0.06, 'mail', 1, 0.4)); p.position.y = f.position.y = o.s[1] * 0.35; const post = rod(V(0, -o.s[1], 0), V(0, o.s[1], 0), 0.14, 'steel'), pm = mesh(post.g); pm.applyMatrix4(post.m); g.add(p, f, pm); g.position.set(...o.p); this.sign = g; this.root.add(g); }
   private props() {
-    const T = 42, by = new Map<string, THREE.Matrix4[]>();
-    for (const p of this.m.props) {
+    const T = 42, by = new Map<string, { m: THREE.Matrix4; n: number }[]>();
+    for (const [n, p] of this.m.props.entries()) {
       if (p.asset === 'mascot' || p.asset === 'scarecrow') { const g = make(p.asset, { fine: true }); g.position.set(...p.p); g.rotation.y = p.yaw + Math.PI; g.scale.setScalar(p.s); this.root.add(g); if (p.asset === 'mascot') this.mascot = g; else this.crow = g; continue; }
-      const k = `${p.asset}|${Math.floor(p.p[0] / T)}|${Math.floor(p.p[2] / T)}`; (by.get(k) ?? by.set(k, []).get(k)!).push(mat4(p.p, Q(0, p.yaw), p.s));
+      const k = `${p.asset}|${Math.floor(p.p[0] / T)}|${Math.floor(p.p[2] / T)}`; (by.get(k) ?? by.set(k, []).get(k)!).push({ m: mat4(p.p, Q(0, p.yaw), p.s), n });
     }
-    for (const [k, l] of by) { const a = k.split('|')[0], plant = /^(pine|puff|corn|bush)/.test(a), im = new THREE.InstancedMesh(solid(a), uber({ sway: plant, vary: true }), l.length); l.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); this.root.add(im); this.far(im, plant ? 2 : 1); if (/^(corn|bush|rock|stump)/.test(a)) this.small.push(im); }
+    for (const [k, l] of by) { const a = k.split('|')[0], plant = /^(pine|puff|corn|bush)/.test(a), im = new THREE.InstancedMesh(solid(a), uber({ sway: plant, vary: true }), l.length); l.forEach((x, i) => { im.setMatrixAt(i, x.m); if (plant) { const p = this.m.props[x.n]; this.plants.set(x.n, { im, i, m: x.m, a, p: p.p, s: p.s, r: (a[0] === 'p' ? (a[1] === 'i' ? 1.15 : 0.95) : a === 'bush' ? 0.85 : 0.6) * p.s }); const k = `${Math.floor(p.p[0] / 6)}|${Math.floor(p.p[2] / 6)}`; (this.near.get(k) ?? this.near.set(k, []).get(k)!).push(x.n); } }); im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); this.root.add(im); this.far(im, plant ? 2 : 1); if (/^(corn|bush|rock|stump)/.test(a)) this.small.push(im); }
+  }
+  /** Pflanzen, die auf Berührung reagieren: jede kennt ihren Platz in der Instanzliste */
+  private plants = new Map<number, { im: THREE.InstancedMesh; i: number; m: THREE.Matrix4; a: string; p: V3; s: number; r: number }>(); private near = new Map<string, number[]>(); private moving = new Map<number, { t: number; k: number; x: number; z: number }>();
+  /** Anstoss bei p: die nächste Pflanze dieses Hindernisses schwankt vom Aufprall weg. Liefert, was es war. */
+  knock(id: string, p: V3, k: number): { asset: string; p: V3; s: number } | null {
+    let best = 1e9, n = -1; for (const o of this.m.obstacles) { if (o.id !== id) continue; if (o.prop !== undefined) { const d = Math.hypot(o.p[0] - p[0], o.p[2] - p[2]); if (d < best) { best = d; n = o.prop; } } }
+    if (id === 'maisfeld') for (const [i, q] of this.plants) if (q.a === 'corn') { const d = Math.hypot(q.p[0] - p[0], q.p[2] - p[2]); if (d < 2.4) this.sway(i, k * (1 - d / 3), q.p[0] - p[0], q.p[2] - p[2]); if (d < best) { best = d; n = i; } }
+    const q = this.plants.get(n); if (!q) return null; this.sway(n, k, q.p[0] - p[0], q.p[2] - p[2]); return { asset: q.a, p: q.p, s: q.s };
+  }
+  sway(n: number, k: number, x: number, z: number) { const o = this.moving.get(n), l = Math.hypot(x, z) || 1; if (o && o.k * Math.exp(-o.t * 2) > k) return; this.moving.set(n, { t: 0, k, x: x / l, z: z / l }); }
+  /** Streifen durch Laub: Pflanzen im Umkreis bewegen sich, wenn etwas hindurchfährt oder -läuft */
+  brush(p: THREE.Vector3, vx: number, vz: number, reach: number, hit: (p: V3, s: number, a: string) => void) {
+    const sp = Math.hypot(vx, vz); if (sp < 1) return; const i = Math.floor(p.x / 6), j = Math.floor(p.z / 6); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const n of this.near.get(`${i + a}|${j + b}`) ?? []) { const q = this.plants.get(n)!, d = Math.hypot(q.p[0] - p.x, q.p[2] - p.z); if (d > q.r + reach) continue; const o = this.moving.get(n); if (o && o.t < 0.35) continue; this.sway(n, Math.min(0.5, 0.12 + sp * 0.03), vx, vz); if (!o || o.t > 0.8) hit(q.p, q.s, q.a); }
+  }
+  /** Angestossene Pflanzen schwingen um ihren Fuss aus: Stämme steif und kurz, Büsche und Mais weich */
+  private swaying(dt: number) {
+    for (const [n, w] of this.moving) {
+      const q = this.plants.get(n)!; w.t += dt; if (w.t > 2.6) { q.im.setMatrixAt(q.i, q.m); q.im.instanceMatrix.needsUpdate = true; this.moving.delete(n); continue; }
+      const soft = q.a === 'bush' || q.a === 'corn', reach = q.a === 'corn' ? 0.75 : soft ? 0.34 : 0.15, a = Math.sin(w.t * (soft ? 17 : 11) + 0.9) * Math.exp(-w.t * (soft ? 3.4 : 2.1)) * w.k * reach;
+      const f = q.a === 'bush' ? 1 - Math.abs(a) * 0.55 : 1, wide = 1 / Math.sqrt(f);
+      SW.foot.set(...q.p); SW.turn.setFromAxisAngle(SW.axis.set(w.z, 0, -w.x), a); SW.size.set(wide, f, wide);
+      SW.m.compose(SW.foot, SW.turn, SW.size).multiply(SW.back.makeTranslation(-SW.foot.x, -SW.foot.y, -SW.foot.z)).multiply(q.m); q.im.setMatrixAt(q.i, SW.m); q.im.instanceMatrix.needsUpdate = true;
+    }
   }
   private stationsHeist() {
     const m = this.m, put = (n: string, p: V3, yaw: number, s = 1) => { const g = make(n, { fine: true }); g.position.set(...p); g.rotation.y = yaw; g.scale.setScalar(s); this.root.add(g); return g; };
@@ -176,7 +216,7 @@ export class Land {
   private flying(dt: number) { for (let i = this.air.length - 1; i >= 0; i--) { const a = this.air[i]; a.t += dt; a.v.y -= 15 * dt; a.o.position.addScaledVector(a.v, dt); a.o.rotation.x += a.w.x * dt; a.o.rotation.z += a.w.z * dt; const f = this.ground.floor(a.o.position.x, a.o.position.z, a.o.position.y + 1) + 0.16; if (a.o.position.y < f) { a.o.position.y = f; a.v.multiplyScalar(0.5); a.v.y = Math.abs(a.v.y) * 0.7; a.w.multiplyScalar(0.55); if (a.t > 0.5 && a.v.length() < 1.2) { a.o.rotation.set(Math.PI / 2, a.o.rotation.y, 0); this.air.splice(i, 1); } } } }
   // ---------------------------------------------------------------- laufend
   update(v: View, dt: number, t: number, cam: THREE.Vector3, truck: THREE.Vector3, wind: number) {
-    this.lod(cam);
+    this.lod(cam); this.swaying(dt);
     const act = v.phase === 'prep' || v.phase === 'flow';
     for (const [id, p] of this.pieces) {
       const link = p.def.link, s = v.slots[link ?? id], st = s ? (link && s[0] === 2 ? 0 : s[0]) : 1, built = st === 1; if (st !== p.state) { if (p.state >= 0 && built) p.pop = 0; p.state = st; }

@@ -74,8 +74,12 @@ export const DAMAGE = {
     { below: 45, pct: 10, name: 'Schwerer Aufprall' },
     { below: Infinity, pct: 20, name: 'Volltreffer' },
   ],
+  /** Büsche und Mais: so viel zählt die Aufprallgeschwindigkeit */
+  soft: 0.6,
   rollover: 40,
   separation: 0.25,
+  /** Meter, die das Fahrzeug vom letzten Berührpunkt weg sein muss, bevor derselbe Gegenstand erneut zählt */
+  clearance: 0.7,
   accidentWindow: 3,
   curveOverflow: 2,
   landingOverflow: 5,

@@ -4,7 +4,9 @@ import { DAMAGE } from '../config';
 export const pctOf = (base: number, pct: number) => (base <= 0 ? 0 : Math.max(1, Math.ceil((base * pct) / 100)));
 export const tierFor = (kmh: number) => DAMAGE.tiers.find((t) => kmh < t.below)!;
 
-export interface Phase { last: number; start: number; base: number; pct: number; taken: number }
+export interface Phase { last: number; start: number; base: number; pct: number; taken: number;
+  /** Standort des Fahrzeugs beim letzten Kontakt und wie weit es sich seither entfernt hat */
+  at?: [number, number]; far?: number }
 export interface HitResult { loss: number; pct: number; fresh: boolean; name: string }
 
 /**
@@ -18,15 +20,16 @@ export class ContactTracker {
   rolled = false;
 
   /** Kontakt melden. Wird in jedem Schritt gerufen, in dem das Hindernis berührt wird. */
-  touch(id: string, kmh: number, now: number, loose: number, braced = false): HitResult | null {
+  touch(id: string, kmh: number, now: number, loose: number, braced = false, at?: [number, number]): HitResult | null {
     const tier = tierFor(kmh);
     let p = this.phases.get(id);
-    const fresh = !p || now - p.last >= DAMAGE.separation - 1e-9;
+    // Abprallen und wieder Anliegen ist derselbe Kontakt: getrennt ist erst, wer auch wirklich Abstand gewonnen hat
+    const fresh = !p || (now - p.last >= DAMAGE.separation - 1e-9 && (p.far === undefined || p.far >= DAMAGE.clearance));
     if (fresh) {
       p = { last: now, start: now, base: loose, pct: 0, taken: 0 };
       this.phases.set(id, p);
     }
-    p!.last = now;
+    p!.last = now; if (at) { p!.at = at; p!.far = 0; }
     if (tier.pct <= p!.pct) return null;
     p!.pct = tier.pct;
     let loss = Math.min(loose, pctOf(p!.base, tier.pct) - p!.taken);
@@ -50,7 +53,9 @@ export class ContactTracker {
   /** Läuft noch ein Unfall, der einen Überlauf ohne Kollision sperrt? */
   recent(now: number, s = 1) { return !!this.accident && now - this.accident.last < s; }
 
-  prune(now: number) { for (const [k, p] of this.phases) if (now - p.last > 5) this.phases.delete(k); }
+  /** Weg seit dem letzten Kontakt mitschreiben */
+  moved(x: number, z: number) { for (const p of this.phases.values()) if (p.at) p.far = Math.max(p.far ?? 0, Math.hypot(x - p.at[0], z - p.at[1])); }
+  prune(now: number) { for (const [k, p] of this.phases) if (now - p.last > 5 && (p.far === undefined || p.far >= DAMAGE.clearance)) this.phases.delete(k); }
   toJSON() { return { phases: [...this.phases], accident: this.accident, rolled: this.rolled }; }
   static from(j: ReturnType<ContactTracker['toJSON']>) {
     const t = new ContactTracker(); t.phases = new Map(j.phases); t.accident = j.accident; t.rolled = j.rolled; return t;

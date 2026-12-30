@@ -1,7 +1,8 @@
 import type { SurfaceId } from '../config';
-import { mul, add, xyz, yawQ, type V3 } from '../core/math';
-import type { MapDef, ObstacleDef, Road } from './maps/types';
+import { xyz, yawQ, type V3 } from '../core/math';
+import type { MapDef, ObstacleDef } from './maps/types';
 import { GROUPS, RAPIER } from './phys';
+import { bandMesh, knots, knotSheets, span } from './roadmesh';
 
 const axisCells = (lo: number, hi: number, f0: number, f1: number, fine: number, coarse: number) => {
   const out: number[] = [];
@@ -27,16 +28,6 @@ export function terrainMesh(m: MapDef): TerrainMesh {
   const t = { xs, zs, pos, idx }; cache.set(m.id, t);
   return t;
 }
-/** Fahrbahnband. off und w erlauben schmalere Bänder für Markierungen. */
-export function ribbon(r: Road, w = r.w, lift = 0, from = 0, to = r.length, off = 0) {
-  const S = r.samples.filter((s) => s.s >= from - 1e-6 && s.s <= to + 1e-6), pos = new Float32Array(S.length * 6), idx = new Uint32Array((S.length - 1) * 6);
-  S.forEach((s, i) => {
-    const l = add(s.p, mul(s.n, off - w)), q = add(s.p, mul(s.n, off + w));
-    pos.set([l[0], l[1] + lift, l[2], q[0], q[1] + lift, q[2]], i * 6);
-    if (i < S.length - 1) { const a = i * 2; idx.set([a, a + 1, a + 2, a + 2, a + 1, a + 3], i * 6); }
-  });
-  return { pos, idx, S };
-}
 export interface StaticWorld {
   surfaces: Map<number, SurfaceId>;
   terrain: number;
@@ -47,23 +38,24 @@ export function obstacleCollider(world: RAPIER.World, o: ObstacleDef) {
   const d = o.shape === 'cyl' ? RAPIER.ColliderDesc.cylinder(o.s[1] / 2, o.s[0]).setTranslation(o.p[0], o.p[1] + o.s[1] / 2, o.p[2])
     : RAPIER.ColliderDesc.cuboid(o.s[0], o.s[1], o.s[2]).setTranslation(...o.p);
   const q = yawQ(o.yaw ?? 0);
-  return world.createCollider(d.setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }).setCollisionGroups(GROUPS.solid).setFriction(0.3).setRestitution(0.2).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS));
+  return world.createCollider(d.setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }).setCollisionGroups(GROUPS.solid).setFriction(o.soft ? 0.6 : 0.3).setRestitution(o.soft ? 0 : 0.2).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS));
 }
-export function buildStatic(world: RAPIER.World, m: MapDef, open: (r: Road) => boolean): StaticWorld {
+export function buildStatic(world: RAPIER.World, m: MapDef, up: readonly string[]): StaticWorld {
   const surfaces = new Map<number, SurfaceId>(), obstacles: StaticWorld['obstacles'] = new Map(), idOf = new Map<number, string>();
   const t = terrainMesh(m);
   const tc = world.createCollider(RAPIER.ColliderDesc.trimesh(t.pos, t.idx).setFriction(0.7).setCollisionGroups(GROUPS.ground));
+  const lay = (pos: Float32Array, idx: Uint32Array, s: SurfaceId) => surfaces.set(world.createCollider(RAPIER.ColliderDesc.trimesh(pos, idx).setFriction(0.6).setCollisionGroups(GROUPS.ground)).handle, s);
   for (const r of m.roads) {
-    if (!open(r)) continue;
-    const g = ribbon(r);
-    surfaces.set(world.createCollider(RAPIER.ColliderDesc.trimesh(g.pos, g.idx).setFriction(0.6).setCollisionGroups(GROUPS.ground)).handle, r.surface);
+    if (r.needs && !up.includes(r.needs)) continue;
+    const [f, e] = span(m, up, r); if (e - f < 0.3) continue; const g = bandMesh(r, f, e); lay(g.pos, g.idx, r.surface);
   }
+  for (const k of knots(m, up)) for (const s of knotSheets(m, up, k).road) lay(new Float32Array(s.pos), Uint32Array.from({ length: s.pos.length / 3 }, (_, i) => i), s.surface);
   for (const b of m.boxes ?? []) {
     const q = yawQ(b.yaw ?? 0);
     surfaces.set(world.createCollider(RAPIER.ColliderDesc.cuboid(...b.s).setTranslation(...b.p).setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }).setFriction(0.6).setCollisionGroups(GROUPS.ground)).handle, b.surface);
   }
   for (const o of m.obstacles) {
-    if (o.group || o.kind === 'cone') continue;
+    if (o.group || o.kind === 'cone' || (o.unless && up.includes(o.unless))) continue;
     addObstacle(world, { surfaces, terrain: tc.handle, obstacles, idOf }, o);
   }
   // Kartenrand: hält das Fahrzeug, zählt aber nicht als Anstoss
