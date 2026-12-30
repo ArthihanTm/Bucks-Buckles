@@ -248,10 +248,15 @@ def teile_lang(V, T, m, runden=5):
     return V, T
 
 
+TRIS = [1.0]   # Dichte der Nahfassung, von cars.py gesenkt: glatte Bleche brauchen aus Fahrabstand keine Kanten unter 5 cm
+
+
 def plastik(s, m, h=.012, tris=2000, tag="", ton=None, ab=None, lang=None, faser=None, glatt=None, lip=1.0, anker=None):
     """Form aus sdf.py zum Netz. ton: Zahl oder Funktion P,N -> 0…1, ab: Radius für Abrieb und Vertiefung, lang: längste Kante, faser: (Ursprung, Achsen)"""
     if DET[0] < 1:
         tris, h, lang = max(24, int((tris or 4000) * DET[0] ** 1.45)), h * 1.45, lang and lang * 2.2
+    elif tris:
+        tris = int(tris * TRIS[0])
     V, T = sdf.netz(s, h, lip)
     if tris:
         V, T = duenn(V, T, tris)

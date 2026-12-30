@@ -3,6 +3,7 @@ import sys
 from crew import *
 from kit import _R
 
+TRIS[0] = .62
 b_ = lambda *a: np.array(a, float)
 
 

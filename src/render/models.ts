@@ -43,7 +43,7 @@ export function make(name: string, o: UberOpts = {}, shadow = true): Inst {
   const weit = MODELS[`${name}_fern`], R = weit ? Math.max(...m.map((p) => p.geo.boundingSphere!.radius)) : 0;
   for (const p of m) {
     const g = new THREE.Group(), me = new THREE.Mesh(p.geo, uber(o)), f = weit?.find((x) => x.name === p.name); me.castShadow = me.receiveShadow = shadow; g.add(me); g.name = p.name; root.parts[p.name] = g; if (!f) continue;
-    const d2 = (4 + R * 6.5) ** 2; me.onBeforeRender = (_r, _s, cam) => { me.geometry = AT.setFromMatrixPosition(cam.matrixWorld).distanceToSquared(EYE.setFromMatrixPosition(me.matrixWorld)) < d2 ? p.geo : f.geo; }; // ab dem nächsten Bild
+    const d2 = (4 + Math.min(R * 6.5, 28)) ** 2; me.onBeforeRender = (_r, _s, cam) => { me.geometry = AT.setFromMatrixPosition(cam.matrixWorld).distanceToSquared(EYE.setFromMatrixPosition(me.matrixWorld)) < d2 ? p.geo : f.geo; }; // ab dem nächsten Bild
     if (shadow) { me.castShadow = false; const s = new THREE.Mesh(f.geo, SCHATTEN); s.castShadow = true; g.add(s); } // die Fernfassung genügt für den Schatten
   }
   for (const p of m) { const up = m.find((x) => x.name === p.parent), g = root.parts[p.name]; g.position.copy(p.pivot); if (up) { g.position.sub(up.pivot); root.parts[p.parent].add(g); } else root.add(g); }

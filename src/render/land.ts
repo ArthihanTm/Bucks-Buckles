@@ -70,7 +70,7 @@ export class Land {
   vault: Inst | null = null; vault2: Inst | null = null; lever: Inst | null = null; divert: Inst | null = null; mascot: Inst | null = null; crow: Inst | null = null; wheel: THREE.Object3D | null = null; flags: THREE.Object3D[] = []; water: THREE.Mesh | null = null; bridge: { a: THREE.Object3D; b: THREE.Object3D; yaw: number } | null = null; bridgeK = 0; crowHat = { t: -1, done: false }; blocks = new THREE.Group(); cones: THREE.Object3D[] = []; air: { o: THREE.Object3D; v: THREE.Vector3; w: THREE.Vector3; y: number; t: number }[] = [];
   grass: Grass | null = null; sign: THREE.Object3D | null = null; seed = 0;
   constructor(readonly m: MapDef, readonly up: UpgradeId[], quality: number) {
-    this.lodD = quality > 1 ? 170 : quality > 0 ? 90 : 36; this.smallD = quality > 1 ? 999 : quality > 0 ? 130 : 75; this.ground = new Ground(m); this.terrain(); this.roads(); this.obstacles(); this.props(); for (const p of m.pieces) this.pieces.set(p.id, this.piece(p));
+    this.lodD = quality > 1 ? 170 : quality > 0 ? 90 : 60; this.smallD = quality > 1 ? 999 : quality > 0 ? 130 : 75; this.ground = new Ground(m); this.terrain(); this.roads(); this.obstacles(); this.props(); for (const p of m.pieces) this.pieces.set(p.id, this.piece(p));
     if (m.id !== 'home') this.stationsHeist(); if (quality > 0) { this.grass = new Grass(this.ground, quality); this.root.add(this.grass.root); } this.root.add(this.blocks);
   }
   private terrain() {
@@ -113,7 +113,7 @@ export class Land {
     for (const k of this.m.skids ?? []) { const r = this.m.roads.find((x) => x.id === k.road)!, at = (s: number) => { const f = clamp((s - k.from) / (k.to - k.from), 0, 1); return lerp(k.a, k.b, f * f * (1.6 - 0.6 * f)); }; for (const w of [-0.84, 0.84]) flat.push({ g: band(r, [-0.15, 0.15].map((d) => ({ o: (s: number) => at(s) + w + d * smooth(k.from, k.from + 3, s), y: 0.016, ao: (s: number) => lerp(0.95, 0.42, smooth(k.from, k.from + 4, s)) })), 'road', k.from, k.to) }); }
     for (const k of knots(this.m, this.up)) { const s = knotSheets(this.m, this.up, k); for (const q of [...s.road, ...s.edge]) if (q.pos.length) flat.push({ g: sheetGeo(q, q.mat === 'earth' || q.mat === 'soil' ? 'track' : q.mat) }); }
     for (const id of this.m.tunnels ?? []) { const r = this.m.roads.find((x) => x.id === id)!, q = onRoad(r, r.length - 8), g = make('portal', { fine: true }); g.position.set(q.p[0], q.p[1], q.p[2]); g.rotation.y = q.yaw; this.root.add(g); }
-    if (flat.length) { const m = mesh(merge(flat), false, { fine: true }); this.root.add(m); }
+    if (flat.length) { const m = mesh(merge(flat), false, { fine: true, boden: true }); this.root.add(m); }
     if (this.m.water) { const g = this.waterGeo(this.m.water.pts, this.m.water.y); this.water = mesh(g, false); this.water.visible = this.up.includes('mill'); this.root.add(this.water); }
     for (const b of this.m.boxes ?? []) { const o = new THREE.Mesh(paint(new RoundedBoxGeometry(b.s[0] * 2, b.s[1] * 2, b.s[2] * 2, 2, 0.08) as unknown as THREE.BufferGeometry, b.surface === 'road' ? 'road' : b.surface === 'wood' ? 'plank' : 'concrete', (_x, y) => (y > 0 ? 1 : 0.6)), uber()); o.position.set(...b.p); o.rotation.y = b.yaw ?? 0; o.castShadow = o.receiveShadow = true; this.root.add(o); }
   }

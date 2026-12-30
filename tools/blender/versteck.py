@@ -43,7 +43,7 @@ def tor():
         for z in (3.58, 3.90, 4.22):
             schraube((q + .03, -.058, z), (0, -1, 0), .024, "nagel", "iron")
     for b in (False, True):
-        text("KEIN VERSTECK", (0, .076 if b else -.064, 3.91), .56, "ink", .012, back=b, rot=.0)
+        text("KEIN VERSTECK", (0, .076 if b else -.064, 3.91), .50, "ink", .012, back=b, rot=.0)
     return ao(A.part(), 1.0)
 
 
