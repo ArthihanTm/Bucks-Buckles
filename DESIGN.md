@@ -10,7 +10,7 @@ Kennzeichnung: **fest** gilt ohne Rückfrage. Was beim Spielen dazukam, steht mi
 
 ## In einem Satz
 
-Vier weiche Kissen in Sicherheitskleidung behandeln einen Bankraub wie eine ordentlich angemeldete Baustelle.
+Vier weiche Kissen in Sicherheitskleidung behandeln einen Bankraub wie eine vollkommen seriöse, vorschriftsmässig abgesicherte Baustelle.
 
 ## Sieben Prinzipien (gelten ab der ersten Skizze)
 
@@ -58,7 +58,9 @@ Goofy Stylized 3D Cartoon in der Richtung von RV There Yet?, Moon Sweepers und F
 | **Gleichmut** | graues Fell, halb geschlossene Lider | bleibt auch kopfüber vollkommen gelassen |
 | **Pfropf** | dunkles Fell, Schwanz mit Klebeband | hält jedes Problem mit dem Schwanz zu |
 
-**Kelle.** So gross wie der ganze Oberkörper, Blatt wie eine flache Münze mit Kerbe. Von hinten immer seitlich am Körper sichtbar.
+**Statur und Gang.** Die vier sind auch von weitem und von hinten verschieden: Der Prokurist ist hoch und schmal und geht im Gleichschritt, der Klatscher kurz und rund und hüpft, der Gleichmut breit und wiegt, der Pfropf geht vornübergebeugt, als hielte er schon wieder etwas zu.
+
+**Schaufel und Kelle.** Die Kelle ist so gross wie der ganze Oberkörper, das Blatt wie eine flache Münze mit Kerbe. Jedes grosse Werkzeug hat zu jeder Zeit genau einen Platz: die Schlaufe am Rücken, die Hand, unter den Füssen beim Surfen oder den Halter am Fahrzeug. Dazwischen wandert es in einem Bogen, nie durch die Luft und nie doppelt. Der Stiel läuft durch die Handschuhe.
 
 **Statist.** Im Solo hängt ein Kollege am Haltegriff des Fahrzeugs. Er hat keine spielerische Wirkung. Er ist die Anzeige für Querkraft: aufrecht, dann schräg, dann waagrecht an den Zähnen.
 
@@ -69,6 +71,16 @@ Goofy Stylized 3D Cartoon in der Richtung von RV There Yet?, Moon Sweepers und F
 - **Streife:** dunkelblau und weiss, sehr kurz, mit einer Dienstmütze von halber Wagengrösse auf dem Dach.
 - Räder schauen unter Last breitbeinig nach aussen. Aufbau darf bis 14° wanken und 9° nicken. Lenkrichtung, Radkontakt und Aufprallstelle werden nie übertrieben.
 - Beim Anschnallen rastet eine sichtbare Schnalle ein. Verzurrtes Geld liegt im Sack rechts, loses Geld als Schüttung.
+
+## Münzen und Ladung (fest)
+
+Gold ist ein Haufen fester Metallscheiben. Es fliesst nicht, es rutscht.
+
+- **Münze:** dicke Scheibe mit gerilltem Rand, erhabener Kante und Biberzahn-Prägung. Rillen sind auf Armlänge und in der Verfolgerkamera zu sehen. Drei Detailstufen, die Silhouette bleibt gleich.
+- **Verhalten:** Haften, ruckartig rutschen, liegen bleiben. Eine Böschung hält bis 32°, in Bewegung bis 23°. Ein verrutschter Haufen bleibt verrutscht, es gibt keine Rückstellkraft und keine Welle.
+- **Einzelne Scheiben** kippen, klemmen und stellen sich auf. Was über die Bordwand fällt, ist dieselbe Münze, die vorher obenauf lag.
+- **Trennung:** Wie viel Geld wo liegt, rechnet die Simulation in 63 Zellen, für alle Rechner gleich. Das Bild legt darauf eigene Starrkörper und ändert nie einen Betrag.
+- Der **Goldstrom** in der Rinne ist davon getrennt. Er darf drücken und strömen, die Ladefläche nicht.
 
 ## Farben (fest)
 
@@ -114,7 +126,8 @@ Am Ziel sucht die Kamera vom Haltepunkt aus eine Seite, auf der weder Pfosten no
 
 - **Form:** Emailleschilder mit runden Ecken und zwei Schrauben, leicht schief montiert. Der Gurt ist der Balken: rote Webung = festgezurrt, Gold = lose, leere Rinne = freier Platz.
 - **Schrift:** Chango für Zahlen und Titel, Bricolage Grotesque für Sätze und Beschriftungen. Beide unter der SIL Open Font License, lokal eingebunden.
-- **Hierarchie auf der Fahrt:** Richtungspfeil oben, Tempo unten links, Beute unten rechts. Mehr nicht. Gefahr (Streife nah, Bordkante) erscheint dort, wo sie herkommt.
+- **Hierarchie auf der Fahrt:** Strasse, Hindernis, Wagen mit Ladung, Richtung, dann erst Tempo und Geld. Der Richtungspfeil steht als runde Verkehrstafel oben, weiss mit rotem Rand. Ist die Kurve für Tempo und Gewicht zu eng, füllt sie sich rot und zeigt «Bremsen». Tempo unten links und Beute unten rechts bleiben klein. Mehr nicht. Gefahr (Streife nah, Bordkante) erscheint dort, wo sie herkommt.
+- **Fluchtplan:** Die Kartenwahl zeigt gezeichnete Pläne aus den echten Strassendaten, keine Textkarten. Die Werkstatt ist ein Regal, ein gekaufter Ausbau trägt den Stempel «Gekauft».
 - **Drei Geldzustände:** an Bord = Münze, geschützt = Schnalle, ausgezahlt = Tresor. Ein Zustand hat immer dasselbe Symbol.
 - **Zu Fuss** steht nur der nächste sinnvolle Handgriff da, mit der passenden Taste.
 - **Weiss auf Rot** nur auf dem dunkleren Knopfrot `#D53A27`, damit Text 4.5:1 erreicht. Gurtrot `#E8402F` bleibt für Gegenstände und Flächen ohne Schrift.
@@ -142,7 +155,19 @@ Jeder Gag hat vier Teile: Absicht (0,2 s), Erwartung (0,3 s bis 0,6 s), Folge, N
 
 **Downtown** ist eng und schräg: kissenrunde Häuser, die sich zur Strasse neigen, in Rot, Pflaume, Türkis und Creme, mit gestreiften Markisen und Läden, die ihren Beruf ebenso ernst nehmen («Uhren, ungefähr»). Das Gold kommt von einer Hochbank über die Parkhausrampen oder durch einen Waschsalon.
 
-**Das Versteck** ist ein Hof, der bewohnt aussieht: Wäscheleine mit Warnwesten, Feuerstelle, Sofa, Milchkannen. Der Tresor ist viel zu gross. Der Goldhaufen darin wächst mit dem Guthaben.
+**Das Versteck** ist ein Hof, der bewohnt aussieht: Wäscheleine mit Warnwesten, Feuerstelle, Sofa, Milchkannen. Der Tresor ist viel zu gross. Das Ersparte darin steht als ordentlich gestapelte Münzsäulen, eine je 300 $. Ein Dollar ist eine einzelne Münze in der Mitte.
+
+**Spuren der Crew** ziehen sich durch alle drei Orte. Die Biber haben ihre eigene Fluchtstrecke gesichert: angenagte Bäume mit Lattenverband und Gurt, Felsen am Zurrgurt, geschiente Masten, handgemalte Tafeln, geflickte Zäune hinter alten Bremsspuren. Jede Spur hat eine Ursache, die man im Spiel selbst auslösen kann, und jede ist so fest, wie sie aussieht.
+
+**Was fest aussieht, ist fest.** Bäume, Büsche, Mais, Felsen und Strassenmöbel haben einen Körper in ihrer sichtbaren Grösse. Büsche und Mais geben nach und bremsen, Stämme nicht. Auf jeder vorgesehenen Strecke bleibt die Fahrbahn frei. Strassen sind eine geschlossene Fläche, und das Bild zeigt genau die Dreiecke, auf denen der Wagen rollt.
+
+## Drei Signaturszenen (fest)
+
+Alle drei entstehen aus vorhandenen Regeln, laufen ohne Ton und nehmen nie die Steuerung weg.
+
+1. **Anschnallen.** Eine Schnalle, grösser als der Biber, rastet über Crew und Ladung ein.
+2. **Wäsche im Wind.** In scharfen Kurven hängt der Kollege waagrecht am Haltegriff, nur noch an den Zähnen.
+3. **Abnahme.** Ein Biber hakt auf dem Klemmbrett zufrieden ab, während hinter ihm die Rinne bricht.
 
 ## Bestätigte Änderungen
 
@@ -161,6 +186,16 @@ Jede Zeile wurde bei gleicher Kamera, Ladung und Eingabe verglichen. «Beleg» n
 | **Raumcode** dauerhaft im Crew-Schild, bis die Fahrt beginnt | Der Code blitzte nur kurz auf. Wer jemanden einladen wollte, fand ihn nicht. | Vier Fenster im selben Raum: 1000 × 600, 390 × 780, 844 × 390, 660 × 640 |
 | **Crew-Schild auf Touch** kompakt links unter der Beute, während der Fahrt nur bei Ausfällen | Rechts deckte es die Tasten für Münze und Bretter zu. | wie oben, 0 Überlappungen |
 | **Handbremse** wirkt beim Losfahren erst nach neuem Drücken | Eine beim Einsteigen gehaltene Taste zog sie an. | `tools/pruefung/eingabe.mjs` |
+| **Münzen als feste Scheiben** auf der Ladefläche: Haft- und Gleitreibung je Zelle, einzelne Starrkörper obenauf | Die Ladung schwappte wie Wasser und lag als glatte Decke. Jetzt rutscht nur die obere Schicht, und zwischen den Scheiben bleiben Lücken. | `tests/ladung.test.ts`, `docs/bilder/vergleich-ladung.jpg`, `tools/pruefung/ladung.mjs` |
+| **Gerillter Rand** in drei Detailstufen | Auf Spieldistanz sahen Münzen aus wie gelbe Bohnen. | `modelle.mjs`, `docs/bilder/vergleich-ladung.jpg` |
+| **Feste Umgebung** in sichtbarer Grösse, ein Anstoss zählt einmal | Man fuhr durch Bäume, Büsche und Felder. | `tests/koerper.test.ts` |
+| **Geschlossenes Strassennetz** mit gerundeten Knoten, Gelände läuft als Böschung aus | Strassen endeten mit geraden Kanten, Erde stand durch den Belag. | `tools/pruefung/strassen.ts`, `tests/koerper.test.ts` |
+| **Werkzeug an Schlaufe, Hand oder Halter** | Die Schaufel schwebte neben dem Rücken. | `figuren.mjs`, `docs/bilder/vergleich-werkzeug.jpg` |
+| **Vier Staturen und Gangarten** | Die Biber unterschieden sich nur in der Farbe. | `figuren.mjs ruhe film:gang` |
+| **Spuren der Crew, Fassaden mit Putz und Ziegeln, geschichtete Felsen, Halme** | Die Welt war austauschbar. Jetzt erklärt sie, wer hier unterwegs ist. | `landstrasse`, `muehle`, `haupt`, `docs/bilder/vergleich-welt.jpg` |
+| **Richtungstafel warnt vor zu engen Kurven** | Die Kurve kam überladen ohne Ankündigung (Prinzip 3). | `landstrasse`, `eingabe.mjs` |
+| **Fluchtpläne, Regal, kleinere Fahranzeigen** | Tafeln wirkten wie ein Dashboard, Tempo und Beute verdeckten Strasse. | `flaechen.mjs` bei 1440 × 900, 390 × 844 und 844 × 390 |
+| **Endkamera beachtet auch Pfosten neben dem Wagen** | Die Abrechnung hing vor einem Mast. | `ziel`, `stadtziel` |
 
 **Farbsehschwäche und Graustufen:** `strom`, `bruecke30` und `sperre` wurden in simulierter Rot-, Grün- und Blaublindheit sowie in Grau angesehen. Gold bleibt über Glanz und Münzkanten lesbar, verzurrtes Geld über die Webung, freier Platz über Streifen und Helligkeit.
 

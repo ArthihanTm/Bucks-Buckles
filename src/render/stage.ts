@@ -127,7 +127,7 @@ export class Stage {
     this.truck.straps(held, v.cargo.sx, v.cargo.sz, dt); { // wirksame Schwerkraft im Fahrzeugraum: was die Münzen spüren
       const e = V(0, -9.81, 0).applyQuaternion(iq); if (drive) e.x -= clamp(acc.x, -13, 13), e.y -= clamp(acc.y, -14, 9), e.z -= clamp(acc.z, -13, 13); this.eff.lerp(e, 1 - Math.exp(-dt * 15)); this.heap?.update(free, held, v.cap.max, v.cargo.h, this.eff, dt); }
     this.carSet(this.police, v.police, dt, 'streife'); this.carSet(this.cars, v.cars, dt, 'car0');
-    this.flow.update(v.gold); if (v.gold.length) this.lastGold = v.gold; this.coin.update(v.coin, v.coinState, dt); this.piles.update(v.piles, dt, v.cap.max / (this.heap?.full ?? 200));
+    this.flow.update(v.gold); if (v.gold.length) this.lastGold = v.gold; this.coin.update(v.coin, v.coinState, dt); this.piles.update(v.piles, dt, v.cap.max / (this.heap?.full ?? 200), (x, z, y) => this.land.ground.floor(x, z, y));
     this.people(v, dt); this.ghosts(v); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(tq);
     const meA = this.crew.get(this.me); this.rig.update(v, { ...inp, dt, calm: this.o.calm, me: this.me }, this.land.ground, meA?.pos ?? null);
     this.land.update(v, dt, t, this.rig.cam.position, this.truck.root.position, v.truck.speed); this.wobble(dt); this.rustle(v, dt); this.motion(v, dt, f); this.fx.step(dt); this.home?.update(v, dt, t, this); this.gags(v, dt);

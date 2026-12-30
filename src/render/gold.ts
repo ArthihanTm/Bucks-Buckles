@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { clamp } from '../core/math';
 import { Rng } from '../core/rng';
 import { coinMesh } from './coins';
+import haufen from './haufen.json';
 import { make, type Inst } from './models';
 import type { PileView } from '../sim/types';
 
-const D = new THREE.Object3D(), Q = new THREE.Quaternion(), A = new THREE.Vector3();
+const D = new THREE.Object3D(), Q = new THREE.Quaternion(), A = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 /** Der Goldstrom: jede Wertgruppe der Simulation ist ein kleiner Schwarm Münzen. */
 export class Flow {
   mesh: THREE.InstancedMesh; per: number; off: { p: THREE.Vector3; q: THREE.Quaternion; a: THREE.Vector3; s: number }[] = []; last = new Map<number, { x: number; y: number; z: number; d: number }>();
@@ -34,18 +36,18 @@ export class Coin {
     this.pts.forEach((q, i) => { D.position.copy(q); D.quaternion.identity(); D.scale.setScalar(0.35 + (0.9 * i) / this.pts.length); D.updateMatrix(); this.trail.setMatrixAt(i, D.matrix); }); this.trail.count = this.pts.length; this.trail.instanceMatrix.needsUpdate = true;
   }
 }
-/** Haufen auf der Strasse: so viele Münzen, wie der Betrag hergibt. Ein Ring zeigt die Restzeit. */
-const SLOTS = (() => { const r = new Rng(9), l: { x: number; y: number; z: number; q: THREE.Quaternion; s: number }[] = []; let k = 0; for (let lay = 0; k < 90; lay++) for (let i = 0; i < Math.max(3, 34 - lay * 9); i++, k++) { const a = i * 2.4 + lay, d = Math.sqrt((i + 0.5) / 34) * 0.98; l.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: 0.05 + lay * 0.085 + r.range(0, 0.02), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(r.range(-1, 1) * (lay ? 0.28 : 0.1), r.range(0, 6.3), r.range(-1, 1) * (lay ? 0.28 : 0.1))), s: r.next() }); } return l.sort((p, q) => Math.hypot(p.x, p.z) + p.y * 2.3 - Math.hypot(q.x, q.z) - q.y * 2.3); })();
+/** Haufen auf der Strasse: so viele Münzen, wie der Betrag hergibt. Die Lagen stammen aus echtem Fallen (tools/haufen.ts), verdeckte Münzen sind dunkler. Ein Ring zeigt die Restzeit. */
+const SLOTS = (haufen as number[][]).map(([x, y, z, a, b, c, d], i) => ({ x, y, z, q: new THREE.Quaternion(a, b, c, d), s: (i * 0.618) % 1, over: (haufen as number[][]).flatMap((o, j) => (j > i && o[1] > y && Math.hypot(o[0] - x, o[2] - z) < 0.2 ? [j] : [])) }));
 export class Piles {
-  root = new THREE.Group(); mesh = coinMesh('muenze_mittel', 420); m = new Map<number, { ring: THREE.Mesh; s: number; y: number; q: THREE.Quaternion }>(); ringMat = new THREE.MeshBasicMaterial({ color: '#E8402F', transparent: true, opacity: 0.9, depthWrite: false });
+  root = new THREE.Group(); mesh = coinMesh('muenze_mittel', 420); m = new Map<number, { ring: THREE.Mesh; s: number; y: number; q: THREE.Quaternion; lay: THREE.Quaternion }>(); ringMat = new THREE.MeshBasicMaterial({ color: '#E8402F', transparent: true, opacity: 0.9, depthWrite: false });
   constructor() { this.root.add(this.mesh); }
-  /** per: so viele Dollar ist eine Münze im Bild wert */
-  update(l: PileView[], dt: number, per: number) {
+  /** per: so viele Dollar ist eine Münze im Bild wert. ground: Bodenhöhe, der Haufen legt sich an die Fahrbahn an. */
+  update(l: PileView[], dt: number, per: number, ground: (x: number, z: number, y: number) => number) {
     const keep = new Set<number>(); let k = 0; for (const p of l) {
-      keep.add(p.id); let e = this.m.get(p.id); if (!e) { const ring = new THREE.Mesh(new THREE.BufferGeometry(), this.ringMat); ring.renderOrder = 4; this.root.add(ring); e = { ring, s: 0.2, y: p.p[1], q: new THREE.Quaternion().setFromAxisAngle(A.set(0, 1, 0), p.id * 1.7) }; this.m.set(p.id, e); }
-      const fall = Math.abs(p.p[1] - e.y) / Math.max(dt, 0.004) > 1.2 && !p.pulled; e.y = p.p[1]; const on = !fall || p.age > 1.6; if (!on) e.s = 0.25; e.s += (1 - e.s) * Math.min(1, dt * 9); const n = Math.min(90, Math.max(5, Math.round(p.value / per))), R = Math.max(...SLOTS.slice(0, n).map((q) => Math.hypot(q.x, q.z))) + 0.16;
-      if (on) for (let i = 0; i < n && k < 420; i++) { const s = SLOTS[i]; A.set(s.x * e.s, s.y * (p.pulled ? 0.7 : 1) * e.s, s.z * e.s).applyQuaternion(e.q); D.position.set(p.p[0] + A.x, p.p[1] + A.y - 0.06, p.p[2] + A.z); D.quaternion.copy(e.q).multiply(s.q); D.scale.setScalar(0.9 * Math.min(1, e.s * 1.3)); D.updateMatrix(); this.mesh.setMatrixAt(k, D.matrix); this.mesh.geometry.getAttribute('inst').setXY(k++, 1, s.s); }
-      const left = Math.max(0, 1 - p.age / 8), W = Math.max(0.55, R); e.ring.geometry.dispose(); e.ring.geometry = new THREE.RingGeometry(W + 0.05, W + 0.16, 40, 1, Math.PI / 2, -Math.PI * 2 * left); e.ring.material = this.ringMat; e.ring.position.set(p.p[0], p.p[1] + 0.02, p.p[2]); e.ring.rotation.x = -Math.PI / 2; e.ring.visible = on && p.age > 0.5;
+      keep.add(p.id); let e = this.m.get(p.id); if (!e) { const ring = new THREE.Mesh(new THREE.BufferGeometry(), this.ringMat); ring.renderOrder = 4; this.root.add(ring); e = { ring, s: 0.2, y: p.p[1], q: new THREE.Quaternion().setFromAxisAngle(A.set(0, 1, 0), p.id * 1.7), lay: new THREE.Quaternion() }; this.m.set(p.id, e); }
+      const fall = Math.abs(p.p[1] - e.y) / Math.max(dt, 0.004) > 1.2 && !p.pulled; e.y = p.p[1]; const on = !fall || p.age > 1.6; if (!on) e.s = 0.25; if (e.s < 0.9) { const [x, y, z] = p.p, f = (dx: number, dz: number) => clamp(ground(x + dx, z + dz, y + 0.5) - ground(x - dx, z - dz, y + 0.5), -0.5, 0.5); e.lay.setFromUnitVectors(Y, A.set(-f(0.5, 0), 1, -f(0, 0.5)).normalize()); e.q.setFromAxisAngle(Y, p.id * 1.7).premultiply(e.lay); } e.s += (1 - e.s) * Math.min(1, dt * 9); const n = Math.min(90, Math.max(7, Math.round((p.value / per) * 1.5))), R = Math.max(...SLOTS.slice(0, n).map((q) => Math.hypot(q.x, q.z))) + 0.16;
+      if (on) for (let i = 0; i < n && k < 420; i++) { const s = SLOTS[i]; A.set(s.x * e.s, s.y * (p.pulled ? 0.8 : 1) * e.s, s.z * e.s).applyQuaternion(e.q); D.position.set(p.p[0] + A.x, p.p[1] + A.y - 0.01, p.p[2] + A.z); D.quaternion.copy(e.q).multiply(s.q); D.scale.setScalar(0.9 * Math.min(1, e.s * 1.3)); D.updateMatrix(); this.mesh.setMatrixAt(k, D.matrix); this.mesh.geometry.getAttribute('inst').setXY(k++, clamp(1 - s.over.filter((j) => j < n).length * 0.16, 0.4, 1), s.s); }
+      const left = Math.max(0, 1 - p.age / 8), W = Math.max(0.55, R); e.ring.geometry.dispose(); e.ring.geometry = new THREE.RingGeometry(W + 0.05, W + 0.16, 40, 1, Math.PI / 2, -Math.PI * 2 * left); e.ring.material = this.ringMat; e.ring.position.set(p.p[0], p.p[1] + 0.02, p.p[2]); e.ring.quaternion.copy(e.lay).multiply(FLAT); e.ring.visible = on && p.age > 0.5;
     }
     this.mesh.count = k; this.mesh.visible = k > 0; if (k) this.mesh.instanceMatrix.needsUpdate = this.mesh.geometry.getAttribute('inst').needsUpdate = true;
     for (const [id, e] of this.m) if (!keep.has(id)) { this.root.remove(e.ring); e.ring.geometry.dispose(); this.m.delete(id); }

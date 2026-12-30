@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MODELS, parseModels } from '../src/render/models';
+import { coarse, MODELS, parseModels, solid } from '../src/render/models';
 import { MAPS } from '../src/sim/maps';
 import type { MapDef } from '../src/sim/maps/types';
 
@@ -14,5 +14,12 @@ describe('Modelle', () => {
   });
   it('jede Requisite und jedes Hindernis der Karten hat ein Modell', () => {
     for (const m of Object.values(MAPS) as MapDef[]) { const a = new Set([...m.props.map((p) => p.asset), ...m.obstacles.flatMap((o) => (o.asset && !o.hidden ? [o.asset] : []))]); expect([...a].filter((n) => !MODELS[n]), m.id).toEqual([]); }
+  });
+  it('Fernmodelle behalten auch dünne Teile: kein Mast verschwindet unter seinem Laternenkopf', () => {
+    /** Breite des Umrisses in 14 Höhen, von vorn und von der Seite zusammen */
+    const cut = (g: ReturnType<typeof solid>) => { const p = g.getAttribute('position'), x = g.index!, b = g.boundingBox!, h = b.max.y - b.min.y; return Array.from({ length: 14 }, (_, k) => { const y = b.min.y + (h * (k + 0.5)) / 14; let l = 1e9, r = -1e9, f = 1e9, e = -1e9; for (let i = 0; i < x.count; i += 3) for (let j = 0; j < 3; j++) { const u = x.getX(i + j), v = x.getX(i + ((j + 1) % 3)), a = p.getY(u) - y, c = p.getY(v) - y; if (a * c > 0 || a === c) continue; const t = a / (a - c), X = p.getX(u) + (p.getX(v) - p.getX(u)) * t, Z = p.getZ(u) + (p.getZ(v) - p.getZ(u)) * t; l = Math.min(l, X); r = Math.max(r, X); f = Math.min(f, Z); e = Math.max(e, Z); } return r < l ? 0 : r - l + e - f; }); };
+    const bad: string[] = []; for (const n of new Set((Object.values(MAPS) as MapDef[]).flatMap((m) => [...m.props.map((p) => p.asset), ...m.obstacles.flatMap((o) => (o.asset && !o.hidden ? [o.asset] : []))]))) {
+      const g = solid(n), f = coarse(g).geo; if (f === g) continue; const a = cut(g), b = cut(f), w = a.map((x, i) => (x > 0.04 && b[i] < x * 0.4 ? `${n} auf Höhe ${i}/14: ${b[i].toFixed(2)} statt ${x.toFixed(2)} m` : '')).filter(Boolean); if (w.length > 2) bad.push(w[0] + ` (${w.length})`);
+    } expect(bad).toEqual([]);
   });
 });
